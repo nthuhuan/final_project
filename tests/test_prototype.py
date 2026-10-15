@@ -1,4 +1,5 @@
 import os
+import math
 import sys
 from pathlib import Path
 import unittest
@@ -68,26 +69,74 @@ class PrototypeTests(unittest.TestCase):
         quest.reset()
         self.assertFalse(quest.completed)
 
-    def test_slide_when_pushing_directly_into_vertical_and_diagonal_edges(self):
-        class VerticalWall:
-            def can_stand(self, p, radius):
-                return p.x + radius <= 20
+    def test_wall_slide_uses_only_tangential_velocity(self):
+        for wall_angle in (0, 27, 45, 90, 180):
+            normal = pygame.Vector2(1, 0).rotate(wall_angle)
+            tangent = normal.rotate(90)
 
-        class DiagonalWall:
-            def can_stand(self, p, radius):
-                return p.x + p.y + radius * 2**0.5 <= 30
+            class Wall:
+                def can_stand(self, p, radius):
+                    return p.dot(normal) <= 1e-9
 
-        for wall, direction, start in ((VerticalWall(), (1, 0), (15, 0)),
-                                        (DiagonalWall(), (1, 1), (10, 10))):
-            with self.subTest(wall=type(wall).__name__):
-                player = Player(start)
-                for _ in range(60):
-                    player.move(direction, 1/60, wall)
-                    self.assertTrue(wall.can_stand(player.position, player.radius))
-                self.assertGreater(player.position.distance_to(start), 40)
+            for incidence in (15, 30, 45, 75):
+                for sprint in (False, True):
+                    with self.subTest(wall=wall_angle, incidence=incidence, sprint=sprint):
+                        player = Player((0, 0))
+                        direction = normal.rotate(incidence)
+                        for _ in range(20):
+                            player.move(direction, 0.05, Wall(), sprint=sprint)
+                            self.assertTrue(Wall().can_stand(player.position, player.radius))
+                        expected = Player.SPEED * (1.65 if sprint else 1) * math.sin(math.radians(incidence))
+                        self.assertAlmostEqual(player.position.dot(tangent), expected, delta=0.05)
+                        before = player.position.copy()
+                        player.move((0, 0), 1, Wall())
+                        self.assertEqual(player.position, before)
+
+    def test_head_on_dead_zone_prevents_unwanted_sideways_movement(self):
+        for wall_angle in (0, 27, 45, 90, 180):
+            normal = pygame.Vector2(1, 0).rotate(wall_angle)
+
+            class Wall:
+                def can_stand(self, p, radius):
+                    return p.dot(normal) <= 1e-9
+
+            for incidence in (0, -1, 1, -2.9, 2.9):
+                with self.subTest(wall=wall_angle, incidence=incidence):
+                    player = Player((0, 0))
+                    for _ in range(30):
+                        player.move(normal.rotate(incidence), 1/60, Wall())
+                    self.assertLess(player.position.length(), 0.001)
+            for incidence in (-4, 4):
+                player = Player((0, 0))
+                player.move(normal.rotate(incidence), 0.1, Wall())
+                self.assertGreater(player.position.length(), 0.8)
+
+    def test_raster_walls_slide_without_sticking_or_penetration(self):
+        for wall_angle in (0, 27, 45, 90, 180):
+            normal = pygame.Vector2(1, 0).rotate(wall_angle)
+            tangent = normal.rotate(90)
+            campus = CampusMap.__new__(CampusMap)
+            campus.size = (400, 400)
+            campus.walkable = pygame.Mask(campus.size)
+            center = pygame.Vector2(200, 200)
+            for y in range(400):
+                for x in range(400):
+                    if (pygame.Vector2(x, y)-center).dot(normal) <= 0:
+                        campus.walkable.set_at((x, y))
+            player = Player(center-normal*5, radius=3)
+            start = player.position.copy()
+            for _ in range(60):
+                player.move(normal.rotate(45), 1/60, campus)
+                self.assertTrue(campus.can_stand(player.position, player.radius))
+            # One-pixel staircase geometry is approximate, but must not get
+            # stuck or restore the old full-speed sideways redirection.
+            expected = Player.SPEED / math.sqrt(2)
+            self.assertAlmostEqual((player.position-start).dot(tangent), expected, delta=expected*0.12)
+            if wall_angle in (0, 90, 180):
                 before = player.position.copy()
-                player.move((0, 0), 1, wall)
-                self.assertEqual(player.position, before)
+                for _ in range(60):
+                    player.move(normal, 1/60, campus)
+                self.assertAlmostEqual((player.position-before).dot(tangent), 0, delta=0.001)
 
     def test_camera_zoom_and_boundary_clamping(self):
         class Map:
