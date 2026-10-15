@@ -14,7 +14,7 @@ from nthu_quest.map_manager import CampusMap, contours
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest
 from svgelements import Path as SvgPath
-from nthu_quest.camera import FOLLOW_ZOOM, draw_follow_map
+from nthu_quest.camera import FOLLOW_ZOOM, Camera
 from nthu_quest import game
 
 
@@ -51,6 +51,7 @@ class PrototypeTests(unittest.TestCase):
         cardinal, diagonal = Player((0, 0)), Player((0, 0))
         cardinal.move((1, 0), 0.1, EmptyMap())
         diagonal.move((1, 1), 0.1, EmptyMap())
+        self.assertAlmostEqual(cardinal.position.length(), 135*0.65*0.1)
         self.assertAlmostEqual(cardinal.position.length(), diagonal.position.length())
         cardinal.move((1, 1), 10, EmptyMap(), sprint=True)
         self.assertLessEqual(cardinal.position.x, 20)
@@ -109,7 +110,7 @@ class PrototypeTests(unittest.TestCase):
             for incidence in (-4, 4):
                 player = Player((0, 0))
                 player.move(normal.rotate(incidence), 0.1, Wall())
-                self.assertGreater(player.position.length(), 0.8)
+                self.assertGreater(player.position.length(), Player.SPEED*0.1*math.sin(math.radians(4))*0.95)
 
     def test_raster_walls_slide_without_sticking_or_penetration(self):
         for wall_angle in (0, 5, 10, 15, 20, 27, 45, 70, 85, 90, 180):
@@ -147,14 +148,64 @@ class PrototypeTests(unittest.TestCase):
 
         screen = pygame.Surface((900, 800))
         viewport = pygame.Rect(0, 112, 880, 660)
-        zoom, origin = draw_follow_map(screen, Map(), (500, 500), viewport)
-        self.assertEqual(zoom, 2)
+        camera = Camera()
+        zoom, origin = camera.draw(screen, Map(), (500, 500), viewport)
+        self.assertAlmostEqual(zoom, 3)
         self.assertEqual(pygame.Vector2(500, 500)*zoom+origin, viewport.center)
-        self.assertEqual(FOLLOW_ZOOM, zoom)
-        _, origin = draw_follow_map(screen, Map(), (0, 0), viewport)
+        self.assertAlmostEqual(FOLLOW_ZOOM, zoom)
+        _, origin = camera.draw(screen, Map(), (0, 0), viewport)
         self.assertEqual(origin, viewport.topleft)
-        _, origin = draw_follow_map(screen, Map(), (1000, 1000), viewport)
+        _, origin = camera.draw(screen, Map(), (1000, 1000), viewport)
         self.assertEqual(pygame.Vector2(1000, 1000)*zoom+origin, viewport.bottomright)
+
+    def test_zoom_animation_is_smooth_reversible_and_frame_rate_independent(self):
+        viewport = pygame.Rect(0, 112, 880, 660)
+        camera = Camera()
+        camera.toggle()
+        self.assertEqual(camera.blend, 0)  # Toggling must not jump the view.
+        values = []
+        for _ in range(60):
+            camera.update(1/60)
+            values.append(camera.blend)
+        self.assertTrue(all(0 <= a <= b <= 1 for a, b in zip(values, values[1:])))
+        self.assertGreater(values[-1], 0.999)
+        other = Camera()
+        other.toggle()
+        for _ in range(30):
+            other.update(1/30)
+        self.assertAlmostEqual(camera.blend, other.blend, places=7)
+        before, velocity = camera.blend, camera.velocity
+        camera.toggle()
+        self.assertEqual((camera.blend, camera.velocity), (before, velocity))
+        for _ in range(120):
+            camera.update(1/60)
+        self.assertEqual(camera.blend, 0)
+        camera.toggle()
+        camera.update(2)
+        zoom, origin = camera.transform((4000, 4000), (200, 300), viewport)
+        self.assertLessEqual(4000*zoom, viewport.height-40+0.001)
+        self.assertEqual(pygame.Vector2(2000, 2000)*zoom+origin, viewport.center)
+        camera = Camera()
+        for _ in range(20):
+            before = camera.blend
+            camera.toggle()
+            self.assertEqual(camera.blend, before)
+            for _ in range(6):
+                camera.update(1/60)
+                self.assertTrue(0 <= camera.blend <= 1)
+
+    def test_zoom_rendering_at_intermediate_scales_preserves_ui_and_projection(self):
+        viewport = pygame.Rect(0, 112, 880, 660)
+        screen = pygame.Surface((1200, 820))
+        screen.fill("red")
+        camera = Camera()
+        for blend in (0, 0.1, 0.3, 0.5, 0.7, 0.9, 1):
+            camera.blend = blend
+            zoom, origin = camera.draw(screen, self.campus, (30, 30), viewport)
+            self.assertGreater(zoom, 0)
+            self.assertEqual(screen.get_at((900, 400)), pygame.Color("red"))
+            if blend == 1:
+                self.assertEqual(pygame.Vector2(self.campus.size)/2*zoom+origin, viewport.center)
 
     def test_shift_release_focus_recovery_and_escape_in_game_loop(self):
         distances = []
@@ -229,7 +280,8 @@ class PrototypeTests(unittest.TestCase):
         quest = FirstQuest()
         for node in reversed(route):
             waypoint = start + pygame.Vector2(node)*step
-            player.move(waypoint-player.position, step / player.SPEED, campus)
+            for _ in range(2):
+                player.move(waypoint-player.position, step / player.SPEED / 2, campus)
             self.assertLess(player.position.distance_to(waypoint), 0.01)
             quest.update(player.position, target)
         self.assertTrue(quest.completed)

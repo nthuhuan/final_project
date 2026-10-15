@@ -8,7 +8,7 @@ import pygame
 from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest
-from .camera import FOLLOW_ZOOM, draw_follow_map
+from .camera import FOLLOW_ZOOM, Camera
 
 
 def main():
@@ -45,7 +45,7 @@ def main():
     target = campus.landmarks["第四綜合大樓"].entrance
     player = Player(start, radius=math.ceil(Player.RADIUS / FOLLOW_ZOOM))
     quest = FirstQuest()
-    overview = False
+    camera = Camera()
     running = True
     clock = pygame.time.Clock()
     while running:
@@ -59,7 +59,7 @@ def main():
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_m:
-                    overview = not overview
+                    camera.toggle()
                 elif event.key == pygame.K_r:
                     player.position.update(start)
                     quest.reset()
@@ -71,13 +71,8 @@ def main():
         quest.update(player.position, target)
         screen.fill("#172b28")
         viewport = pygame.Rect(0, 112, 880, 660)
-        if overview:
-            map_rect = campus.overview.get_rect(center=viewport.center)
-            screen.blit(campus.overview, map_rect)
-            zoom = map_rect.width / campus.size[0]
-            origin = pygame.Vector2(map_rect.topleft)
-        else:
-            zoom, origin = draw_follow_map(screen, campus, player.position, viewport)
+        camera.update(dt)
+        zoom, origin = camera.draw(screen, campus, player.position, viewport)
         screen.set_clip(viewport)
 
         def project(point):
@@ -86,7 +81,7 @@ def main():
         for name, point, color in (("新齋 · 出發點", start, "#234c48"),
                                    ("第四綜合大樓 · 目的地", target, "#ffe59a")):
             p = project(point)
-            pygame.draw.circle(screen, color, p, 12 if not overview else 9, 3)
+            pygame.draw.circle(screen, color, p, 12, 3)
             label = small_font.render(name, True, "#ffffff")
             box = label.get_rect(midbottom=(p.x, p.y-17)).inflate(12, 6)
             pygame.draw.rect(screen, "#243c36", box, border_radius=5)
@@ -117,7 +112,7 @@ def main():
         text("已抵達第四綜合大樓" if quest.completed else "跟隨右上方箭頭探索校園", (904, 375), small=True)
         text(f"與目標直線距離：{vector.length():.0f}", (904, 410), small=True)
         text("距離單位為遊戲座標", (904, 437), "#c6d3b9", small=True)
-        for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  全圖 / 跟隨視角", "R  回新齋並重新開始", "Esc  離開遊戲")):
+        for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
             text(line, (904, 506+index*34), small=True)
         text("純色地圖原型  ·  建築與水域不可穿越  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()

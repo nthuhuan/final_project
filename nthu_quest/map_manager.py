@@ -117,7 +117,6 @@ class CampusMap:
         for name in ("新齋", "第四綜合大樓"):
             landmark = self.landmarks[name]
             landmark.entrance = self.find_entrance(landmark)
-        self.overview = pygame.transform.smoothscale(self.surface, (680, 680))
 
     def wall_normal(self, position, radius):
         """Use SVG edges, not individual raster stair steps, for wall direction.

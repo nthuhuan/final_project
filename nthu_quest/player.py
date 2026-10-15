@@ -3,7 +3,7 @@ import pygame
 
 
 class Player:
-    SPEED = 135
+    SPEED = 135 * 0.65
     RADIUS = 5
     HEAD_ON_DEAD_ZONE = 3  # Degrees away from the inward wall normal.
 
