@@ -1,4 +1,5 @@
 import argparse
+import math
 import os
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pygame
 from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest
+from .camera import FOLLOW_ZOOM, draw_follow_map
 
 
 def main():
@@ -18,6 +20,9 @@ def main():
         os.environ["SDL_VIDEODRIVER"] = "dummy"
     pygame.init()
     screen = pygame.display.set_mode((1200, 820))
+    # Gameplay has no text field. IME composition can consume Shift and later
+    # movement/Escape events, so opt out of SDL's default text-input mode.
+    pygame.key.stop_text_input()
     pygame.display.set_caption("清大冒險島 · 校園探索")
     font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
     font = pygame.font.Font(font_name, 19)
@@ -38,21 +43,18 @@ def main():
         raise SystemExit(f"無法載入校園地圖：{error}") from error
     start = campus.landmarks["新齋"].entrance
     target = campus.landmarks["第四綜合大樓"].entrance
-    player = Player(start)
+    player = Player(start, radius=math.ceil(Player.RADIUS / FOLLOW_ZOOM))
     quest = FirstQuest()
     overview = False
     running = True
     clock = pygame.time.Clock()
-    focused = True
     while running:
         dt = clock.tick(60) / 1000
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            elif event.type == pygame.WINDOWFOCUSLOST:
-                focused = False
             elif event.type == pygame.WINDOWFOCUSGAINED:
-                focused = True
+                pygame.key.stop_text_input()
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
@@ -62,7 +64,7 @@ def main():
                     player.position.update(start)
                     quest.reset()
         keys = pygame.key.get_pressed()
-        if focused:
+        if pygame.key.get_focused():
             direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                          int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
             player.move(direction, dt, campus, keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT])
@@ -75,13 +77,7 @@ def main():
             zoom = map_rect.width / campus.size[0]
             origin = pygame.Vector2(map_rect.topleft)
         else:
-            zoom = 1
-            camera = player.position - pygame.Vector2(viewport.size) / 2
-            camera.x = max(0, min(camera.x, campus.size[0]-viewport.width))
-            camera.y = max(0, min(camera.y, campus.size[1]-viewport.height))
-            origin = pygame.Vector2(viewport.topleft) - camera
-            screen.set_clip(viewport)
-            screen.blit(campus.surface, origin)
+            zoom, origin = draw_follow_map(screen, campus, player.position, viewport)
         screen.set_clip(viewport)
 
         def project(point):

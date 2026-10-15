@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 import unittest
 from collections import deque
+from collections import defaultdict
+from unittest.mock import patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
@@ -11,6 +13,8 @@ from nthu_quest.map_manager import CampusMap, contours
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest
 from svgelements import Path as SvgPath
+from nthu_quest.camera import FOLLOW_ZOOM, draw_follow_map
+from nthu_quest import game
 
 
 class PrototypeTests(unittest.TestCase):
@@ -63,6 +67,82 @@ class PrototypeTests(unittest.TestCase):
         self.assertTrue(quest.completed)
         quest.reset()
         self.assertFalse(quest.completed)
+
+    def test_slide_when_pushing_directly_into_vertical_and_diagonal_edges(self):
+        class VerticalWall:
+            def can_stand(self, p, radius):
+                return p.x + radius <= 20
+
+        class DiagonalWall:
+            def can_stand(self, p, radius):
+                return p.x + p.y + radius * 2**0.5 <= 30
+
+        for wall, direction, start in ((VerticalWall(), (1, 0), (15, 0)),
+                                        (DiagonalWall(), (1, 1), (10, 10))):
+            with self.subTest(wall=type(wall).__name__):
+                player = Player(start)
+                for _ in range(60):
+                    player.move(direction, 1/60, wall)
+                    self.assertTrue(wall.can_stand(player.position, player.radius))
+                self.assertGreater(player.position.distance_to(start), 40)
+                before = player.position.copy()
+                player.move((0, 0), 1, wall)
+                self.assertEqual(player.position, before)
+
+    def test_camera_zoom_and_boundary_clamping(self):
+        class Map:
+            size = (1000, 1000)
+            surface = pygame.Surface(size)
+
+        screen = pygame.Surface((900, 800))
+        viewport = pygame.Rect(0, 112, 880, 660)
+        zoom, origin = draw_follow_map(screen, Map(), (500, 500), viewport)
+        self.assertEqual(zoom, 2)
+        self.assertEqual(pygame.Vector2(500, 500)*zoom+origin, viewport.center)
+        self.assertEqual(FOLLOW_ZOOM, zoom)
+        _, origin = draw_follow_map(screen, Map(), (0, 0), viewport)
+        self.assertEqual(origin, viewport.topleft)
+        _, origin = draw_follow_map(screen, Map(), (1000, 1000), viewport)
+        self.assertEqual(pygame.Vector2(1000, 1000)*zoom+origin, viewport.bottomright)
+
+    def test_shift_release_focus_recovery_and_escape_in_game_loop(self):
+        distances = []
+
+        class RecordingPlayer(Player):
+            def move(self, *args, **kwargs):
+                before = self.position.copy()
+                super().move(*args, **kwargs)
+                distances.append(self.position.distance_to(before))
+
+        # Exercise the real loop: Shift alone, accelerated move, release,
+        # focus recovery, normal move, and Escape. Native IME behavior still
+        # requires a Windows desktop check; dummy SDL has no Chinese IME.
+        events = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT)],
+            [pygame.event.Event(pygame.WINDOWFOCUSGAINED)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
+        states = [
+            {pygame.K_LSHIFT: True},
+            {pygame.K_LSHIFT: True, pygame.K_d: True},
+            {pygame.K_d: True},
+            {pygame.K_d: True},
+            {},
+        ]
+        with patch.object(sys, "argv", ["main.py"]), \
+             patch.object(game, "CampusMap", return_value=self.campus), \
+             patch.object(game, "Player", RecordingPlayer), \
+             patch.object(pygame.event, "get", side_effect=events), \
+             patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, s) for s in states]), \
+             patch.object(pygame.key, "get_focused", return_value=True), \
+             patch.object(pygame.key, "stop_text_input", wraps=pygame.key.stop_text_input) as stop_text:
+            game.main()
+            self.assertEqual(stop_text.call_count, 2)
+        self.assertEqual(distances[0], 0)
+        self.assertTrue(all(d > 0 for d in distances[1:4]))
+        self.assertEqual(distances[4], 0)
 
     def test_walk_from_start_to_destination(self):
         """Find a real route, then replay it through the actual movement system."""
