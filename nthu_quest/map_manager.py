@@ -62,6 +62,7 @@ class CampusMap:
         self.surface = pygame.Surface(self.size)
         self.surface.fill("#243c36")
         self.walkable = pygame.Mask(self.size)
+        self.collision_edges = {}
         self.landmarks = {}
         self.shape_count = 0
         for layer in root.findall("{*}g"):
@@ -81,6 +82,15 @@ class CampusMap:
                 polygons = list(contours(shape))
                 if not polygons:
                     continue
+                if kind != "road":
+                    for polygon in polygons:
+                        for a, b in zip(polygon, polygon[1:] + polygon[:1]):
+                            if a == b:
+                                continue
+                            edge = (pygame.Vector2(a), pygame.Vector2(b))
+                            for gy in range((min(a[1], b[1])-16)//64, (max(a[1], b[1])+16)//64+1):
+                                for gx in range((min(a[0], b[0])-16)//64, (max(a[0], b[0])+16)//64+1):
+                                    self.collision_edges.setdefault((gx, gy), []).append(edge)
                 # Work in a local rectangle rather than allocating a map per building.
                 xs = [x for poly in polygons for x, _ in poly]
                 ys = [y for poly in polygons for _, y in poly]
@@ -108,6 +118,28 @@ class CampusMap:
             landmark = self.landmarks[name]
             landmark.entrance = self.find_entrance(landmark)
         self.overview = pygame.transform.smoothscale(self.surface, (680, 680))
+
+    def wall_normal(self, position, radius):
+        """Use SVG edges, not individual raster stair steps, for wall direction.
+
+        The mask still decides whether every proposed movement is safe.
+        """
+        position = pygame.Vector2(position)
+        edges = getattr(self, "collision_edges", {}).get((int(position.x)//64, int(position.y)//64), ())
+        nearest_distance = (radius + 3)**2
+        nearest = None
+        for start, end in edges:
+            along = end - start
+            fraction = max(0, min(1, (position-start).dot(along)/along.length_squared()))
+            offset = start + along*fraction - position
+            distance = offset.length_squared()
+            if 1e-12 < distance < nearest_distance:
+                normal = offset.normalize()
+                if self.can_stand(position + normal * 3, radius):
+                    continue
+                nearest_distance = distance
+                nearest = normal
+        return nearest
 
     def can_stand(self, position, radius=5):
         x, y = round(position[0]), round(position[1])

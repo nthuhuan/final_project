@@ -112,31 +112,33 @@ class PrototypeTests(unittest.TestCase):
                 self.assertGreater(player.position.length(), 0.8)
 
     def test_raster_walls_slide_without_sticking_or_penetration(self):
-        for wall_angle in (0, 27, 45, 90, 180):
+        for wall_angle in (0, 5, 10, 15, 20, 27, 45, 70, 85, 90, 180):
             normal = pygame.Vector2(1, 0).rotate(wall_angle)
             tangent = normal.rotate(90)
             campus = CampusMap.__new__(CampusMap)
             campus.size = (400, 400)
             campus.walkable = pygame.Mask(campus.size)
             center = pygame.Vector2(200, 200)
+            # The real loader indexes these SVG edges into nearby map cells.
+            edge = (center-tangent*500, center+tangent*500)
+            campus.collision_edges = {(x, y): [edge] for x in range(7) for y in range(7)}
             for y in range(400):
                 for x in range(400):
                     if (pygame.Vector2(x, y)-center).dot(normal) <= 0:
                         campus.walkable.set_at((x, y))
-            player = Player(center-normal*5, radius=3)
-            start = player.position.copy()
-            for _ in range(60):
-                player.move(normal.rotate(45), 1/60, campus)
-                self.assertTrue(campus.can_stand(player.position, player.radius))
-            # One-pixel staircase geometry is approximate, but must not get
-            # stuck or restore the old full-speed sideways redirection.
-            expected = Player.SPEED / math.sqrt(2)
-            self.assertAlmostEqual((player.position-start).dot(tangent), expected, delta=expected*0.12)
-            if wall_angle in (0, 90, 180):
-                before = player.position.copy()
-                for _ in range(60):
-                    player.move(normal, 1/60, campus)
-                self.assertAlmostEqual((player.position-before).dot(tangent), 0, delta=0.001)
+            for incidence in (15, 45, 75):
+                with self.subTest(wall=wall_angle, incidence=incidence):
+                    player = Player(center-normal*5, radius=3)
+                    start = player.position.copy()
+                    for _ in range(60):
+                        player.move(normal.rotate(incidence), 1/60, campus)
+                        self.assertTrue(campus.can_stand(player.position, player.radius))
+                    expected = Player.SPEED * math.sin(math.radians(incidence))
+                    self.assertAlmostEqual((player.position-start).dot(tangent), expected, delta=expected*0.05)
+                    before = player.position.copy()
+                    for _ in range(30):
+                        player.move(normal, 1/60, campus)
+                    self.assertAlmostEqual((player.position-before).dot(tangent), 0, delta=0.001)
 
     def test_camera_zoom_and_boundary_clamping(self):
         class Map:

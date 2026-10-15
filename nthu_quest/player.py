@@ -18,8 +18,13 @@ class Player:
         included. Refine the free/blocked transitions to avoid quantizing the
         wall direction to the sampling angles.
         """
+        if hasattr(campus, "wall_normal"):
+            normal = campus.wall_normal(contact, self.radius)
+            if normal is not None:
+                return normal
+
         def blocked(angle):
-            offset = pygame.Vector2(3, 0).rotate(angle)
+            offset = pygame.Vector2(8, 0).rotate(angle)
             return not campus.can_stand(contact + offset, self.radius)
 
         samples = [(angle, blocked(angle)) for angle in range(0, 360, 15)]
@@ -79,9 +84,9 @@ class Player:
                 self.position += slide
             else:
                 # Rounded mask coordinates make oblique edges stair-step. A
-                # bounded outward skin clears one pixel's rounding error while
+                # bounded outward skin clears pixel rounding on both axes while
                 # still checking the whole player against the collision mask.
-                for skin in (0.0001, 0.25, 0.5, 0.75):
+                for skin in (0.0001, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5):
                     candidate = self.position + slide - normal * skin
                     if campus.can_stand(candidate, self.radius):
                         self.position = candidate
