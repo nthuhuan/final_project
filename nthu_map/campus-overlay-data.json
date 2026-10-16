@@ -1,0 +1,2096 @@
+{
+  "survey_date": "2026-10-16",
+  "scope": "清華大學校本部；道路、樹冠與站點位置均為繪圖示意，不含南大校區。",
+  "sources": {
+    "google_maps": "https://www.google.com/maps/search/?api=1&query=國立清華大學",
+    "youbike": "https://www.youbike.com.tw/region/hccg/stations/",
+    "youbike_station_data": "https://apis.youbike.com.tw/json/station-min-yb2.json",
+    "campus_map": "https://campusmap.cc.nthu.edu.tw/",
+    "campus_marker_data": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+    "bus_routes": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+    "oloo_research_page": "https://cge.site.nthu.edu.tw/p/406-1573-297984%2Cr10609.php?Lang=zh-tw",
+    "oloo_research_pdf": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf"
+  },
+  "placement_note": "官方校園地標座標與既有建築對位作起點，Google 畫面描點再依既有道路、湖岸與建築輪廓目視調整。保留原有地形與建築；不是測量圖。",
+  "footpaths": [
+    {
+      "id": "supp-chem-east-trail",
+      "name": "化工館西側附屬建物旁小徑",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9243.79,
+          13984.52
+        ],
+        [
+          9250.16,
+          14092.75
+        ],
+        [
+          9249.48,
+          14183.74
+        ],
+        [
+          9242.12,
+          14283.04
+        ],
+        [
+          9234.84,
+          14353.2
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-library-plaza-arc",
+      "name": "旺宏館北側圓形廣場步道",
+      "kind": "footpath",
+      "width": 32,
+      "svg_points": [
+        [
+          8493.37,
+          14158.17
+        ],
+        [
+          8502.82,
+          14228.53
+        ],
+        [
+          8482.21,
+          14315.29
+        ],
+        [
+          8436.95,
+          14362.66
+        ],
+        [
+          8363.77,
+          14395.73
+        ],
+        [
+          8284.26,
+          14391.61
+        ],
+        [
+          8221.09,
+          14362.14
+        ],
+        [
+          8179.33,
+          14297.0
+        ],
+        [
+          8175.14,
+          14229.1
+        ],
+        [
+          8197.28,
+          14173.48
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-kunming-east",
+      "name": "昆明湖東岸步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9541.45,
+          12378.93
+        ],
+        [
+          9478.7,
+          12274.83
+        ],
+        [
+          9420.34,
+          12151.22
+        ],
+        [
+          9391.32,
+          12031.15
+        ],
+        [
+          9393.6,
+          11942.17
+        ],
+        [
+          9347.65,
+          11809.12
+        ],
+        [
+          9344.74,
+          11688.56
+        ],
+        [
+          9383.29,
+          11578.45
+        ],
+        [
+          9433.76,
+          11462.49
+        ],
+        [
+          9489.43,
+          11378.13
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gym-kunming-link",
+      "name": "桌球館旁往昆明湖連接",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9863.74,
+          11148.21
+        ],
+        [
+          9513.41,
+          11408.34
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen2-lake-crossway",
+      "name": "昆明湖至綜三館西側入口通路",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9513.41,
+          11408.34
+        ],
+        [
+          9153.61,
+          11698.3
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen3-north-link",
+      "name": "綜三館北側通路",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9199.58,
+          12374.15
+        ],
+        [
+          8995.61,
+          12568.14
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen3-north-steps",
+      "name": "綜三館北側階梯",
+      "kind": "stairs",
+      "width": 24,
+      "svg_points": [
+        [
+          9058.83,
+          12668.65
+        ],
+        [
+          8992.41,
+          12564.11
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen3-east-walk",
+      "name": "綜三館東側人行通廊",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          8992.41,
+          12564.11
+        ],
+        [
+          8919.45,
+          12509.78
+        ],
+        [
+          8601.66,
+          12134.49
+        ],
+        [
+          8449.22,
+          11975.86
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen3-courtyard",
+      "name": "綜三館中庭通路",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9029.16,
+          12167.81
+        ],
+        [
+          8973.66,
+          12093.73
+        ],
+        [
+          8845.28,
+          11936.17
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen2-south-steps",
+      "name": "綜二館南側廣場階梯",
+      "kind": "stairs",
+      "width": 24,
+      "svg_points": [
+        [
+          8657.19,
+          11465.41
+        ],
+        [
+          8587.5,
+          11385.97
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen2-bus-link",
+      "name": "綜二館南側至校巴道路步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          8587.5,
+          11385.97
+        ],
+        [
+          8534.26,
+          11323.09
+        ],
+        [
+          8432.3,
+          11319.9
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-gen2-central-link",
+      "name": "綜二館中庭北側連接",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          8967.65,
+          11839.82
+        ],
+        [
+          8827.14,
+          11675.34
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-fengyun-short-steps",
+      "name": "風雲樓南側短階梯",
+      "kind": "stairs",
+      "width": 22,
+      "svg_points": [
+        [
+          6166.69,
+          10477.53
+        ],
+        [
+          6103.87,
+          10402.56
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-shih-north-steps",
+      "name": "實齋北側短階梯",
+      "kind": "stairs",
+      "width": 22,
+      "svg_points": [
+        [
+          6227.67,
+          10195.26
+        ],
+        [
+          6177.43,
+          10123.63
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-shih-lounge-steps",
+      "name": "實齋交誼廳北側階梯",
+      "kind": "stairs",
+      "width": 22,
+      "svg_points": [
+        [
+          5917.61,
+          10389.21
+        ],
+        [
+          5816.97,
+          10404.4
+        ],
+        [
+          5737.2,
+          10416.64
+        ],
+        [
+          5681.36,
+          10388.05
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-jen-south-steps",
+      "name": "仁齋南側短階梯",
+      "kind": "stairs",
+      "width": 22,
+      "svg_points": [
+        [
+          5232.38,
+          10419.53
+        ],
+        [
+          5210.74,
+          10371.38
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-hsin-c-east-steps",
+      "name": "信齋C東側短階梯",
+      "kind": "stairs",
+      "width": 22,
+      "svg_points": [
+        [
+          4902.13,
+          9982.62
+        ],
+        [
+          4818.15,
+          10027.14
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-cheng-shih-walk",
+      "name": "誠齋至實齋西側通路",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          6626.41,
+          9449.16
+        ],
+        [
+          6495.3,
+          9555.39
+        ],
+        [
+          6179.83,
+          9805.16
+        ],
+        [
+          6114.7,
+          9919.34
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-cheng-east-link",
+      "name": "誠齋東側連接步道",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          6179.83,
+          9805.16
+        ],
+        [
+          6035.26,
+          9614.68
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-li-ru-walk",
+      "name": "禮齋至儒齋間步道",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          5243.89,
+          10216.91
+        ],
+        [
+          5391.8,
+          10081.73
+        ],
+        [
+          5409.21,
+          9990.93
+        ],
+        [
+          5379.17,
+          9907.17
+        ],
+        [
+          5344.53,
+          9830.13
+        ],
+        [
+          5365.61,
+          9739.77
+        ],
+        [
+          5452.61,
+          9586.33
+        ],
+        [
+          5451.82,
+          9535.23
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-hsin-ab-link",
+      "name": "信齋A與B間通路",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          5013.73,
+          10440.53
+        ],
+        [
+          4916.66,
+          10314.07
+        ],
+        [
+          4875.35,
+          10245.33
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-hsin-b-east-link",
+      "name": "信齋B往交清小徑連接",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          4758.66,
+          10269.52
+        ],
+        [
+          4568.17,
+          10388.63
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-hsin-c-east-link",
+      "name": "信齋C往交清小徑連接",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          4818.15,
+          10027.14
+        ],
+        [
+          4600.6,
+          10153.92
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-ching-chiao-trail",
+      "name": "交清小徑宿舍區段",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          4626.75,
+          10696.24
+        ],
+        [
+          4554.62,
+          10492.64
+        ],
+        [
+          4566.1,
+          10390.2
+        ],
+        [
+          4588.65,
+          10259.95
+        ],
+        [
+          4600.6,
+          10153.92
+        ],
+        [
+          4613.49,
+          10040.72
+        ],
+        [
+          4604.73,
+          9879.37
+        ],
+        [
+          4595.69,
+          9734.38
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-ching-courtyard-walk",
+      "name": "清齋北側庭園中段步道",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          6822.5,
+          9015.6
+        ],
+        [
+          6673.01,
+          9048.58
+        ],
+        [
+          6598.14,
+          9208.95
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-ching-garden-entry",
+      "name": "清齋庭園入口通路",
+      "kind": "footpath",
+      "width": 22,
+      "svg_points": [
+        [
+          6673.01,
+          9048.58
+        ],
+        [
+          6620.05,
+          8969.33
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-acacia-north-walk",
+      "name": "相思湖北側林間步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9575.85,
+          7332.61
+        ],
+        [
+          9686.89,
+          7280.43
+        ],
+        [
+          9797.53,
+          7202.69
+        ],
+        [
+          9966.03,
+          7080.93
+        ],
+        [
+          10141.19,
+          6950.86
+        ],
+        [
+          10336.67,
+          6850.57
+        ],
+        [
+          10519.29,
+          6763.29
+        ],
+        [
+          10693.52,
+          6640.4
+        ],
+        [
+          10805.96,
+          6577.45
+        ],
+        [
+          10906.93,
+          6516.77
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-acacia-west-walk",
+      "name": "相思湖西側林間步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          10906.93,
+          6516.77
+        ],
+        [
+          10941.86,
+          6477.26
+        ],
+        [
+          10954.14,
+          6425.92
+        ],
+        [
+          10946.48,
+          6370.35
+        ],
+        [
+          10920.04,
+          6316.16
+        ],
+        [
+          10868.6,
+          6268.06
+        ],
+        [
+          10802.03,
+          6221.79
+        ],
+        [
+          10763.19,
+          6177.03
+        ],
+        [
+          10731.95,
+          6116.8
+        ],
+        [
+          10724.57,
+          6044.87
+        ],
+        [
+          10737.11,
+          5977.16
+        ],
+        [
+          10781.78,
+          5891.47
+        ],
+        [
+          10830.26,
+          5747.95
+        ],
+        [
+          10878.93,
+          5617.21
+        ],
+        [
+          10916.81,
+          5497.91
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-acacia-south-east-walk",
+      "name": "相思湖東南側步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9299.8,
+          7122.64
+        ],
+        [
+          9268.7,
+          7004.14
+        ],
+        [
+          9237.33,
+          6901.99
+        ],
+        [
+          9168.06,
+          6747.92
+        ],
+        [
+          9116.76,
+          6641.55
+        ],
+        [
+          9082.86,
+          6544.57
+        ],
+        [
+          9069.28,
+          6477.36
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-acacia-north-branch",
+      "name": "相思湖北側林間支線",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          10336.67,
+          6850.57
+        ],
+        [
+          10371.78,
+          6924.02
+        ],
+        [
+          10416.75,
+          6993.19
+        ],
+        [
+          10495.17,
+          7062.76
+        ],
+        [
+          10581.86,
+          7126.03
+        ],
+        [
+          10699.2,
+          7211.22
+        ],
+        [
+          10773.29,
+          7271.15
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    },
+    {
+      "id": "supp-acacia-water-tower-trail",
+      "name": "相思湖往蓄水設施林間步道",
+      "kind": "footpath",
+      "width": 24,
+      "svg_points": [
+        [
+          9575.85,
+          7332.61
+        ],
+        [
+          9617.4,
+          7485.17
+        ],
+        [
+          9651.23,
+          7611.28
+        ],
+        [
+          9688.72,
+          7737.85
+        ],
+        [
+          9730.35,
+          7861.26
+        ],
+        [
+          9774.7,
+          7992.29
+        ]
+      ],
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "Google 標準地圖／衛星目視，依既有輪廓調整；踏階數量為符號示意"
+    }
+  ],
+  "tree_canopies": [
+    {
+      "id": "canopy-001",
+      "svg_center": [
+        8223.59,
+        13642.96
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-002",
+      "svg_center": [
+        8252.96,
+        13717.54
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-003",
+      "svg_center": [
+        8255.87,
+        13838.1
+      ],
+      "radius": 36.35,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-004",
+      "svg_center": [
+        8243.13,
+        13893.03
+      ],
+      "radius": 36.35,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-005",
+      "svg_center": [
+        8230.58,
+        13960.74
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-006",
+      "svg_center": [
+        8220.77,
+        14036.06
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-007",
+      "svg_center": [
+        8228.62,
+        14104.4
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-008",
+      "svg_center": [
+        8454.61,
+        14355.68
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-009",
+      "svg_center": [
+        8219.03,
+        14363.71
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-010",
+      "svg_center": [
+        8217.18,
+        14277.88
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-011",
+      "svg_center": [
+        8214.67,
+        14182.86
+      ],
+      "radius": 49.33,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-012",
+      "svg_center": [
+        8652.8,
+        14363.18
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-013",
+      "svg_center": [
+        8018.31,
+        13446.99
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-014",
+      "svg_center": [
+        8022.5,
+        13514.89
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-015",
+      "svg_center": [
+        8023.01,
+        13582.35
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-016",
+      "svg_center": [
+        8027.66,
+        13646.66
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-017",
+      "svg_center": [
+        8026.58,
+        13712.1
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-018",
+      "svg_center": [
+        8025.5,
+        13777.55
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-019",
+      "svg_center": [
+        8031.75,
+        13843.87
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-020",
+      "svg_center": [
+        8029.07,
+        13907.3
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-021",
+      "svg_center": [
+        8030.52,
+        13967.59
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-022",
+      "svg_center": [
+        8029.44,
+        14033.03
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-023",
+      "svg_center": [
+        8022.63,
+        14099.6
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-024",
+      "svg_center": [
+        8028.41,
+        14169.51
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-025",
+      "svg_center": [
+        8029.13,
+        14249.75
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-026",
+      "svg_center": [
+        8035.57,
+        14328.85
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-027",
+      "svg_center": [
+        7476.91,
+        13787.91
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-028",
+      "svg_center": [
+        7481.56,
+        13852.23
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-029",
+      "svg_center": [
+        7483.21,
+        13925.28
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-030",
+      "svg_center": [
+        7484.86,
+        13998.34
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-031",
+      "svg_center": [
+        7490.64,
+        14068.26
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-032",
+      "svg_center": [
+        7492.76,
+        14137.73
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-033",
+      "svg_center": [
+        7494.87,
+        14207.2
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-034",
+      "svg_center": [
+        7502.25,
+        14279.13
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-035",
+      "svg_center": [
+        7505.31,
+        14341.42
+      ],
+      "radius": 25.96,
+      "source": "https://www.google.com/maps/@24.7959,120.9954,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-036",
+      "svg_center": [
+        9990.06,
+        11850.14
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-037",
+      "svg_center": [
+        9919.44,
+        11777.87
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-038",
+      "svg_center": [
+        9852.28,
+        11693.28
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-039",
+      "svg_center": [
+        9789.46,
+        11618.31
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-040",
+      "svg_center": [
+        9712.64,
+        11550.76
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-041",
+      "svg_center": [
+        9631.21,
+        11489.94
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-042",
+      "svg_center": [
+        9574.32,
+        11426.62
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-043",
+      "svg_center": [
+        9617.83,
+        12349.89
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-044",
+      "svg_center": [
+        9545.33,
+        12291.97
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-045",
+      "svg_center": [
+        9485.97,
+        12204.67
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-046",
+      "svg_center": [
+        9436.28,
+        12100.32
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-047",
+      "svg_center": [
+        9411.58,
+        11989.87
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-048",
+      "svg_center": [
+        9398.55,
+        11889.94
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-049",
+      "svg_center": [
+        9382.78,
+        11782.39
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-050",
+      "svg_center": [
+        9392.86,
+        11690.71
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-051",
+      "svg_center": [
+        9429.8,
+        11578.59
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-052",
+      "svg_center": [
+        9471.27,
+        11488.87
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-053",
+      "svg_center": [
+        9768.54,
+        11278.81
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-054",
+      "svg_center": [
+        9868.53,
+        11154.25
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-055",
+      "svg_center": [
+        9954.65,
+        11079.03
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-056",
+      "svg_center": [
+        10035.04,
+        11004.93
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-057",
+      "svg_center": [
+        9134.86,
+        11227.92
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-058",
+      "svg_center": [
+        9046.75,
+        11275.58
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-059",
+      "svg_center": [
+        8730.37,
+        11432.34
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-060",
+      "svg_center": [
+        8625.8,
+        11463.45
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-061",
+      "svg_center": [
+        8359.14,
+        11895.78
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7947,120.9928,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-062",
+      "svg_center": [
+        6758.71,
+        9047.98
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-063",
+      "svg_center": [
+        6650.68,
+        9091.42
+      ],
+      "radius": 36.35,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-064",
+      "svg_center": [
+        6520.21,
+        9307.03
+      ],
+      "radius": 36.35,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-065",
+      "svg_center": [
+        6089.75,
+        9725.08
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-066",
+      "svg_center": [
+        6054.01,
+        9813.67
+      ],
+      "radius": 49.33,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-067",
+      "svg_center": [
+        5955.39,
+        9756.24
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-068",
+      "svg_center": [
+        5945.5,
+        9589.29
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-069",
+      "svg_center": [
+        5300.91,
+        9679.15
+      ],
+      "radius": 54.53,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-070",
+      "svg_center": [
+        5203.95,
+        9694.78
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-071",
+      "svg_center": [
+        5227.98,
+        9796.04
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-072",
+      "svg_center": [
+        5109.56,
+        9776.3
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-073",
+      "svg_center": [
+        4753.85,
+        9992.07
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-074",
+      "svg_center": [
+        4706.25,
+        10057.37
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-075",
+      "svg_center": [
+        4626.14,
+        10115.1
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-076",
+      "svg_center": [
+        4595.0,
+        10196.96
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-077",
+      "svg_center": [
+        5701.61,
+        10446.96
+      ],
+      "radius": 18.18,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-078",
+      "svg_center": [
+        5635.29,
+        10484.5
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-079",
+      "svg_center": [
+        5575.37,
+        10530.1
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-080",
+      "svg_center": [
+        5774.12,
+        10404.7
+      ],
+      "radius": 20.77,
+      "source": "https://www.google.com/maps/@24.7913,120.9945,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-081",
+      "svg_center": [
+        10639.84,
+        6480.92
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-082",
+      "svg_center": [
+        10570.65,
+        6569.12
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-083",
+      "svg_center": [
+        10492.79,
+        6638.06
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-084",
+      "svg_center": [
+        10388.42,
+        6681.94
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-085",
+      "svg_center": [
+        10299.57,
+        6749.55
+      ],
+      "radius": 49.33,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-086",
+      "svg_center": [
+        10223.79,
+        6816.92
+      ],
+      "radius": 57.12,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-087",
+      "svg_center": [
+        10143.87,
+        6887.43
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-088",
+      "svg_center": [
+        10059.35,
+        6964.67
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-089",
+      "svg_center": [
+        9973.7,
+        7036.31
+      ],
+      "radius": 49.33,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-090",
+      "svg_center": [
+        9254.46,
+        7199.15
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-091",
+      "svg_center": [
+        9196.95,
+        7197.68
+      ],
+      "radius": 44.14,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-092",
+      "svg_center": [
+        9150.58,
+        7139.26
+      ],
+      "radius": 51.93,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    },
+    {
+      "id": "canopy-093",
+      "svg_center": [
+        9105.81,
+        7082.86
+      ],
+      "radius": 46.74,
+      "source": "https://www.google.com/maps/@24.79145,120.98923,19z",
+      "position_basis": "可辨識樹冠的代表性圓形示意；未鑑定樹種，非完整樹籍／株數調查"
+    }
+  ],
+  "youbike": [
+    {
+      "id": "yb-500401004",
+      "name": "清華大學(小吃部)",
+      "lat": 24.79307,
+      "lon": 120.99335,
+      "address": "光復路二段101號(小吃部左側廣場)",
+      "source_updated_at": "2026-10-16 16:20:41",
+      "status": "官方站點資料列出",
+      "source": "https://apis.youbike.com.tw/json/station-min-yb2.json",
+      "svg_center": [
+        7829.53,
+        10510.7
+      ],
+      "label_svg_offset": [
+        90,
+        -80
+      ]
+    },
+    {
+      "id": "yb-500401008",
+      "name": "清華大學(北校門)",
+      "lat": 24.79684,
+      "lon": 120.99669,
+      "address": "光復路二段101號(面校門右側人行道)",
+      "source_updated_at": "2026-10-16 16:20:41",
+      "status": "官方站點資料列出",
+      "source": "https://apis.youbike.com.tw/json/station-min-yb2.json",
+      "svg_center": [
+        7732.19,
+        15587.33
+      ]
+    },
+    {
+      "id": "yb-500401016",
+      "name": "清華大學(台達館)",
+      "lat": 24.79535,
+      "lon": 120.99197,
+      "address": "光復路二段101號(南側)",
+      "source_updated_at": "2026-10-16 16:20:41",
+      "status": "官方站點資料列出",
+      "source": "https://apis.youbike.com.tw/json/station-min-yb2.json",
+      "svg_center": [
+        10389.81,
+        11587.77
+      ]
+    }
+  ],
+  "oloo": [
+    {
+      "id": "oloo-guest-house",
+      "name": "清華會館站",
+      "lat": 24.7978579,
+      "lon": 120.9912659,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+清華會館站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        12579.06,
+        13249.59
+      ]
+    },
+    {
+      "id": "oloo-materials",
+      "name": "材料科技館站",
+      "lat": 24.7964542,
+      "lon": 120.9921607,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+材料科技館站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        10967.99,
+        12612.98
+      ]
+    },
+    {
+      "id": "oloo-chemistry",
+      "name": "化學館站",
+      "lat": 24.7963955,
+      "lon": 120.9955018,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+化學館站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        8355.63,
+        14523.08
+      ]
+    },
+    {
+      "id": "oloo-jen",
+      "name": "仁齋站",
+      "lat": 24.7917045,
+      "lon": 120.9956362,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+仁齋站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        5171.68,
+        10721.36
+      ]
+    },
+    {
+      "id": "oloo-engineering1",
+      "name": "工程一館站",
+      "lat": 24.7945714,
+      "lon": 120.9958099,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+工程一館站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        6920.46,
+        13194.76
+      ]
+    },
+    {
+      "id": "oloo-mong",
+      "name": "蒙民偉樓站",
+      "lat": 24.7937712,
+      "lon": 120.9918959,
+      "status": "Google 地圖有站點項目；未確認即時營運",
+      "symbol": "listed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+蒙民偉樓站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        9410.15,
+        10238.31
+      ]
+    },
+    {
+      "id": "oloo-food-court",
+      "name": "小吃部站",
+      "lat": 24.7932285,
+      "lon": 120.9931806,
+      "status": "Google 地圖標示永久歇業",
+      "symbol": "closed",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+小吃部站",
+      "position_basis": "Google 地圖站點座標，對位至既有圖面",
+      "svg_center": [
+        8064.11,
+        10542.51
+      ]
+    },
+    {
+      "id": "oloo-education",
+      "name": "教育館站",
+      "lat": 24.795557,
+      "lon": 120.993703,
+      "status": "研究紀錄，現況及精確位置待確認",
+      "symbol": "historical",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+教育館站",
+      "position_basis": "官方地標位置附近概略標示，非已確認站柱座標",
+      "svg_center": [
+        9270,
+        12690
+      ]
+    },
+    {
+      "id": "oloo-police",
+      "name": "駐警隊站",
+      "lat": 24.79169,
+      "lon": 120.99168,
+      "status": "研究紀錄，現況及精確位置待確認",
+      "symbol": "historical",
+      "source": "https://cge.site.nthu.edu.tw/var/file/573/1573/img/4943/465870543.pdf",
+      "map_source": "https://www.google.com/maps/search/?api=1&query=oloo+清華大學+駐警隊站",
+      "position_basis": "官方地標位置附近概略標示，非已確認站柱座標",
+      "svg_center": [
+        8300,
+        8520
+      ]
+    }
+  ],
+  "bus_stops": [
+    {
+      "id": "bus-north",
+      "name": "北校門",
+      "lat": 24.79589,
+      "lon": 120.99633,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        7385.68,
+        14590.43
+      ]
+    },
+    {
+      "id": "bus-gen2",
+      "name": "綜二館",
+      "lat": 24.794176,
+      "lon": 120.99376,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        8239.96,
+        11665.96
+      ]
+    },
+    {
+      "id": "bus-maple",
+      "name": "楓林小徑（女舍）",
+      "lat": 24.791388889,
+      "lon": 120.991388889,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        8236.34,
+        7970.38
+      ]
+    },
+    {
+      "id": "bus-life",
+      "name": "人社院／生科院",
+      "lat": 24.79,
+      "lon": 120.990277778,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        8180.25,
+        6170.1
+      ]
+    },
+    {
+      "id": "bus-tsmc",
+      "name": "台積館",
+      "lat": 24.78695,
+      "lon": 120.9884,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        7623.97,
+        2546.26
+      ]
+    },
+    {
+      "id": "bus-yi",
+      "name": "奕園停車場",
+      "lat": 24.788284441920126,
+      "lon": 120.99246131713849,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "校園地圖公車站地標座標",
+      "svg_center": [
+        5371.62,
+        6031.01
+      ]
+    },
+    {
+      "id": "bus-education",
+      "name": "竹師館／南門停車場",
+      "lat": 24.785606,
+      "lon": 120.991198,
+      "source": "https://affairs.site.nthu.edu.tw/p/412-1165-20978.php?Lang=zh-tw",
+      "coordinate_source": "https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml",
+      "route_period": "2026-10-05 至 2026-11-07 紅線／綠線停靠站聯集",
+      "position_basis": "竹師館前道路概略位置，非站柱精確座標",
+      "svg_center": [
+        4100,
+        2920
+      ]
+    }
+  ]
+}
