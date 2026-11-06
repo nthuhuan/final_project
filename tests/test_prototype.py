@@ -1,9 +1,9 @@
-import os
+import heapq
 import math
+import os
 import sys
 from pathlib import Path
 import unittest
-from collections import deque
 from collections import defaultdict
 from unittest.mock import patch
 
@@ -11,6 +11,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 from nthu_quest.map_manager import CampusMap, contours
+from nthu_quest.building_styles import BUILDING_STYLES
 from nthu_quest.player import Player
 from nthu_quest.player_art import StudentSprite
 from nthu_quest.quest import FirstQuest
@@ -37,10 +38,27 @@ class PrototypeTests(unittest.TestCase):
             "打造未來的清華": 1, "小徑與階梯": 18, "腳踏車停靠點": 9,
         })
         self.assertEqual(len(self.campus.landmarks), 101)
+        self.assertEqual(BUILDING_STYLES.keys(),
+                         {name for name in self.campus.landmarks if not name.startswith("unknown ")})
         for name in ("新齋", "第四綜合大樓"):
             self.assertTrue(self.campus.can_stand(self.campus.landmarks[name].entrance))
         self.assertFalse(self.campus.can_stand((-1, 0)))
         self.assertFalse(self.campus.can_stand((0, 0)))
+
+    def test_chenggong_lake_boardwalk_and_solid_terrain(self):
+        campus = self.campus
+        # A segment of footpath-chenggong-loop that crosses the shoreline.
+        shore = pygame.Vector2(1660, 2732)
+        over_water = pygame.Vector2(1650, 2734)
+        player = Player(shore, radius=math.ceil(Player.RADIUS / FOLLOW_ZOOM))
+        distance = shore.distance_to(over_water)
+        for _ in range(2):
+            player.move(over_water - player.position, distance / player.SPEED / 2, campus)
+        self.assertLess(player.position.distance_to(over_water), 0.01)
+        for name, point in (("open water", (1650, 3010)), ("cliff", (1648, 2089)),
+                            ("tree", (1871, 3445))):
+            with self.subTest(terrain=name):
+                self.assertFalse(campus.can_stand(point, radius=0))
 
     def test_curves_and_separate_contours(self):
         polygons = list(contours(SvgPath("M0 0 h100 v100 h-100 z M20 20 h20 v20 h-20 z")))
@@ -276,14 +294,17 @@ class PrototypeTests(unittest.TestCase):
         campus = self.campus
         start = campus.landmarks["新齋"].entrance
         target = campus.landmarks["第四綜合大樓"].entrance
-        step = 10
-        frontier = deque([(0, 0)])
+        # Use the radius in the live game and a grid fine enough for the
+        # corridors between the newly solid slopes and buildings.
+        radius = math.ceil(Player.RADIUS / FOLLOW_ZOOM)
+        step = 4
+        frontier = [(start.distance_to(target), (0, 0))]
         previous = {(0, 0): None}
         found = None
         while frontier:
-            node = frontier.popleft()
+            distance, node = heapq.heappop(frontier)
             point = start + pygame.Vector2(node) * step
-            if point.distance_to(target) <= 18:
+            if distance <= 18:
                 found = node
                 break
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -291,17 +312,16 @@ class PrototypeTests(unittest.TestCase):
                 if neighbor in previous:
                     continue
                 candidate = start + pygame.Vector2(neighbor)*step
-                # Radius 7 covers the swept corridor between adjacent samples.
-                if not campus.can_stand(candidate, radius=7):
+                if not all(campus.can_stand(p, radius) for p in (point.lerp(candidate, 0.5), candidate)):
                     continue
                 previous[neighbor] = node
-                frontier.append(neighbor)
+                heapq.heappush(frontier, (candidate.distance_to(target), neighbor))
         self.assertIsNotNone(found, "The first quest must have a traversable route")
         route = []
         while found is not None:
             route.append(found)
             found = previous[found]
-        player = Player(start)
+        player = Player(start, radius=radius)
         quest = FirstQuest()
         for node in reversed(route):
             waypoint = start + pygame.Vector2(node)*step

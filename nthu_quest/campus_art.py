@@ -4,18 +4,17 @@ from random import Random
 
 import pygame
 
+from .building_art import draw_building
+
 
 # Each texture is a repeatable hand-sized patch in world pixels.
 PALETTES = {
     "terrain": ("#83a358", "#73924e", "#95b662"),
     "lawn": ("#9db85e", "#87a653", "#b4c976"),
     "road": ("#d6bd95", "#c5a782", "#e4cda8"),
-    "cliff": ("#789153", "#687d4b", "#9ba769"),
+    "cliff": ("#5e794b", "#506640", "#788f54"),
     "water": ("#4ba1aa", "#3b8799", "#79c4bc"),
-    "roof": ("#617fa0", "#53708e", "#7794b2"),
-    "slate": ("#73839a", "#647187", "#889db0"),
-    "tile": ("#a06f5d", "#8c5f55", "#b28067"),
-    "purple": ("#77649a", "#665285", "#9885b3"),
+    "deck": ("#c69a68", "#9c734e", "#dbb280"),
 }
 
 
@@ -24,12 +23,10 @@ def make_texture(kind, colors):
     base, dark, light = colors
     tile = pygame.Surface((96, 96), pygame.SRCALPHA)
     tile.fill(base)
-    if kind in ("roof", "slate", "tile", "purple"):
-        for y in range(0, 96, 6):
+    if kind == "deck":
+        for y in range(0, 96, 3):
             pygame.draw.line(tile, dark, (0, y), (95, y))
-            for x in range((y // 6 % 2) * 6, 96, 12):
-                pygame.draw.line(tile, dark, (x, y), (x, y + 5))
-                pygame.draw.line(tile, light, (x + 1, y + 1), (x + 7, y + 1))
+            pygame.draw.line(tile, light, (0, y + 1), (95, y + 1))
     else:
         for _ in range(65):
             x, y = rng.randrange(88), rng.randrange(91)
@@ -66,6 +63,12 @@ def tint(mask, color):
 def masked(image, mask):
     image.blit(tint(mask, "white"), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
     return image
+
+
+def rounded_stroke(image, points, color, width):
+    pygame.draw.lines(image, color, False, points, width)
+    for point in points:
+        pygame.draw.circle(image, color, point, max(1, width // 2))
 
 
 @dataclass
@@ -122,6 +125,28 @@ class CampusArt:
             inset = inset.overlap_mask(mask, offset)
         self.surface.blit(tint(inset, "#9aa89b"), bounds)
 
+    def trail(self, points, width, water):
+        # Use the outer visible edge for collision. The minimum width leaves
+        # room for the player's feet even on diagonal sections of a boardwalk.
+        width = max(7, width)
+        xs, ys = zip(*points)
+        bounds = pygame.Rect(min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)
+        bounds.inflate_ip(width + 4, width + 4)
+        local = [(x - bounds.x, y - bounds.y) for x, y in points]
+        image = pygame.Surface(bounds.size, pygame.SRCALPHA)
+        rounded_stroke(image, local, "#827551", width + 2)
+        footprint = pygame.mask.from_surface(image)
+        rounded_stroke(image, local, "#ead0a1", width)
+        wet = footprint.overlap_mask(water, (-bounds.x, -bounds.y))
+        if wet.count():
+            deck = pygame.Surface(bounds.size, pygame.SRCALPHA)
+            rounded_stroke(deck, local, "white", width)
+            boards = wet.overlap_mask(pygame.mask.from_surface(deck), (0, 0))
+            image.blit(tint(wet, "#634d3c"), (0, 0))
+            image.blit(self.texture("deck", boards, bounds.topleft), (0, 0))
+        self.surface.blit(image, bounds)
+        return footprint, bounds
+
     def stroke(self, kind, points, width, fill=None):
         if kind == "planned":
             # Carry the dash phase across corners so the perimeter reads as one outline.
@@ -143,59 +168,18 @@ class CampusArt:
         if fill and len(points) >= 3:
             pygame.draw.polygon(self.surface, fill, points)
         colors = {
-            "trail": ("#827551", "#ead0a1"),
             "tread": ("#a08867", "#bea580"),
             "rack": ("#375f61", "#83a8a2"),
         }
         border, light = colors[kind]
-        for color, thickness in ((border, width + 2), (light, width)):
-            pygame.draw.lines(self.surface, color, False, points, thickness)
-            for point in points:
-                pygame.draw.circle(self.surface, color, point, max(1, thickness // 2))
+        rounded_stroke(self.surface, points, border, width + 2)
+        rounded_stroke(self.surface, points, light, width)
 
-    def building(self, mask, bounds, name, identifier):
-        rng = Random(identifier)
-        height = max(7, min(24, round(min(bounds.size) * 0.35)))
-        slant = height // 5
-        roof_bounds = bounds.move(-slant, -height)
-        rect = bounds.union(roof_bounds)
-        silhouette = pygame.Mask(rect.size)
-        for y in range(height + 1):
-            silhouette.draw(mask, (round(slant * y / height), y))
-        shadow = tint(silhouette, (42, 55, 52, 78))
-        self.surface.blit(shadow, rect.move(height // 2 + 4, height // 2 + 3))
-
-        walls = pygame.Surface(rect.size, pygame.SRCALPHA)
-        walls.fill("#dbd3b6")
-        for y in range(2, rect.height, 7):
-            pygame.draw.line(walls, "#b9b298", (0, y + 5), (rect.width, y + 5))
-            for x in range(2, rect.width, 7):
-                pygame.draw.rect(walls, "#526f7d", (x, y, 4, 4))
-                pygame.draw.line(walls, "#92b5b4", (x, y), (x + 3, y))
-        image = masked(walls, silhouette)
-        shade = silhouette.copy()
-        shade.erase(silhouette, (-4, 0))
-        image.blit(tint(shade, (55, 64, 83, 72)), (0, 0))
-        base_trim = silhouette.copy()
-        base_trim.erase(silhouette, (0, -2))
-        image.blit(tint(base_trim, "#687775"), (0, 0))
-
-        roof = ("purple" if name == "第四綜合大樓" else
-                "slate" if name == "新齋" else rng.choice(("roof", "roof", "slate", "tile")))
-        image.blit(self.texture(roof, mask, roof_bounds.topleft), (0, 0))
-        for offset, color in (((1, 1), "#b6c6c9"), ((-1, -1), "#374f69")):
-            edge = mask.copy()
-            edge.erase(mask, offset)
-            image.blit(tint(edge, color), (0, 0))
-        # Rooftop utility boxes, only where their full rectangle fits.
-        if min(bounds.size) >= 24:
-            fixture = pygame.Mask((9, 7), fill=True)
-            for _ in range(min(6, bounds.width * bounds.height // 1100)):
-                x, y = rng.randrange(4, bounds.width - 13), rng.randrange(4, bounds.height - 11)
-                if mask.overlap_area(fixture, (x, y)) == fixture.count():
-                    pygame.draw.rect(image, "#455b70", (x, y + 1, 9, 6))
-                    pygame.draw.rect(image, "#b8c5c3", (x, y, 8, 4))
-                    pygame.draw.line(image, "#839998", (x + 1, y + 2), (x + 6, y + 2))
+    def building(self, mask, bounds, polygons, name, identifier):
+        image, rect = draw_building(mask, bounds, polygons, name, identifier)
+        height = bounds.y - rect.y
+        shadow = tint(mask, (42, 55, 52, 82))
+        self.surface.blit(shadow, bounds.move(height // 2 + 3, height // 3 + 2))
         self.props.append(Prop(image, rect, bounds.bottom))
 
     def tree(self, bounds, identifier):
@@ -216,16 +200,35 @@ class CampusArt:
             ("#335c47", "#487d4a", "#689c4e", "#9dbf63"),
             ("#365d51", "#498365", "#63a473", "#98c686"),
         ))
-        pygame.draw.ellipse(image, outline, (0, 1, width, crown + 2))
+        pygame.draw.ellipse(image, outline, (0, 2, width, crown))
         pygame.draw.ellipse(image, shade, (1, 1, width - 2, crown))
-        pygame.draw.ellipse(image, mid, (1, 0, width * 2 // 3, crown * 3 // 4))
-        pygame.draw.ellipse(image, mid, (width // 3, crown // 6, width * 2 // 3 - 1, crown // 2))
-        pygame.draw.ellipse(image, highlight, (width // 7, crown // 7, width // 3, max(2, crown // 4)))
+        for leaf_x, leaf_y, w, h in ((1, crown // 8, width * 3 // 5, crown * 3 // 5),
+                                     (width // 4, 0, width * 2 // 3, crown * 2 // 3),
+                                     (width // 2, crown // 4, width // 2 - 1, crown // 2)):
+            pygame.draw.ellipse(image, mid, (leaf_x, leaf_y, w, h))
+            pygame.draw.ellipse(image, highlight, (leaf_x + 1, leaf_y + 1, max(2, w // 2), max(2, h // 3)))
         for _ in range(width * crown // 50):
             px, py = rng.randrange(1, width - 1), rng.randrange(crown)
             if image.get_at((px, py)) in (pygame.Color(shade), pygame.Color(mid)):
                 image.set_at((px, py), highlight if py < crown // 2 else mid)
         self.props.append(Prop(image, rect, y))
+
+    def forest(self, mask, bounds, excluded):
+        rng = Random(str(bounds.topleft))
+        campus = self.surface.get_rect()
+        for row in range(0, bounds.height, 13):
+            for column in range(0, bounds.width, 13):
+                x = column + rng.randrange(13)
+                y = row + rng.randrange(13)
+                if x >= bounds.width or y >= bounds.height or not mask.get_at((x, y)):
+                    continue
+                root = (bounds.x + x, bounds.y + y)
+                if not campus.collidepoint(root) or excluded.get_at(root):
+                    continue
+                width = rng.choice((9, 12, 16, 19, 23, 29))
+                tree = pygame.Rect(0, 0, width, rng.randint(width * 2 // 3, width))
+                tree.center = root
+                self.tree(tree, f"forest-{root}")
 
     def finish(self):
         self.props.sort(key=lambda prop: prop.depth)

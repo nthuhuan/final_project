@@ -110,6 +110,10 @@ class CampusMap:
         self.art = CampusArt(self.size)
         self.surface = self.art.surface
         self.walkable = pygame.Mask(self.size)
+        water = pygame.Mask(self.size)
+        roads = pygame.Mask(self.size)
+        solids = pygame.Mask(self.size)
+        cliffs = []
         self.collision_edges = {}
         self.landmarks = {}
         self.layer_counts = {}
@@ -133,33 +137,57 @@ class CampusMap:
                     width = max(1, round(float(element_style.get("stroke-width", "1")) * SCALE))
                     stroke_kind = "tread" if kind == "trail" and "tread" in identifier else kind
                     for points in strokes:
-                        fill = "#76938b" if kind == "rack" and element_style.get("fill") != "none" else None
-                        self.art.stroke(stroke_kind, points, width, fill)
+                        if stroke_kind == "trail":
+                            mask, bounds = self.art.trail(points, width, water)
+                            roads.draw(mask, bounds.topleft)
+                        else:
+                            fill = "#76938b" if kind == "rack" and element_style.get("fill") != "none" else None
+                            self.art.stroke(stroke_kind, points, width, fill)
                     count += bool(strokes)
                     continue
                 polygons = list(contours(path))
                 if not polygons:
                     continue
                 mask, bounds = rasterize(polygons)
-                if kind in ("terrain", "water", "building"):
+                if kind in ("terrain", "water", "building", "cliff", "tree"):
                     self.index_edges(polygons)
                 if kind == "terrain":
                     self.walkable.draw(mask, bounds.topleft)
-                elif kind in ("water", "building"):
-                    self.walkable.erase(mask, bounds.topleft)
+                elif kind == "water":
+                    water.draw(mask, bounds.topleft)
+                elif kind == "road":
+                    roads.draw(mask, bounds.topleft)
+                elif kind == "cliff":
+                    cliffs.append((mask, bounds))
+                elif kind in ("building", "tree"):
+                    solids.draw(mask, bounds.topleft)
                 if kind == "building":
                     name = element.get(LABEL, identifier)
                     self.landmarks[name] = Landmark(name, mask, bounds)
-                    self.art.building(mask, bounds, name, identifier)
+                    self.art.building(mask, bounds, polygons, name, identifier)
                 elif kind == "tree":
                     self.art.tree(bounds, identifier)
                 elif kind == "parking":
                     self.art.parking(mask, bounds)
                 else:
                     self.art.ground(kind, mask, bounds)
+                    if kind == "water":
+                        crossing = mask.overlap_mask(roads, (-bounds.x, -bounds.y))
+                        if crossing.count():
+                            self.art.ground("road", crossing, bounds)
                 count += 1
             self.layer_counts[label] = self.layer_counts.get(label, 0) + count
         self.shape_count = sum(self.layer_counts.values())
+        forest_exclusions = solids.copy()
+        forest_exclusions.draw(roads, (0, 0))
+        forest_exclusions.draw(water, (0, 0))
+        for mask, bounds in cliffs:
+            self.art.forest(mask, bounds, forest_exclusions)
+            solids.draw(mask, bounds.topleft)
+        # Roads only cut through water. Buildings, trees, and cliffs stay solid.
+        water.erase(roads, (0, 0))
+        self.walkable.erase(water, (0, 0))
+        self.walkable.erase(solids, (0, 0))
         self.art.finish()
         for name in ("新齋", "第四綜合大樓"):
             landmark = self.landmarks[name]

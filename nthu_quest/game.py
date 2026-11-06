@@ -133,7 +133,7 @@ def main():
         text("距離單位為遊戲座標", (918, 434), "#c6d3b9", small=True)
         for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
             text(line, (904, 506+index*34), small=True)
-        text("像素校園  ·  建築與水域不可穿越  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
+        text("建築、山壁與樹木不可穿越  ·  水上步道可走  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()
         if args.smoke_test:
             running = False
