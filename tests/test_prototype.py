@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 from nthu_quest.map_manager import CampusMap, contours
 from nthu_quest.player import Player
+from nthu_quest.player_art import StudentSprite
 from nthu_quest.quest import FirstQuest
 from svgelements import Path as SvgPath
 from nthu_quest.camera import FOLLOW_ZOOM, Camera
@@ -30,7 +31,11 @@ class PrototypeTests(unittest.TestCase):
 
     def test_real_svg_and_approaches(self):
         self.assertEqual(self.campus.size, (4000, 4000))
-        self.assertEqual(self.campus.shape_count, 107)
+        self.assertEqual(self.campus.layer_counts, {
+            "terrain": 1, "road": 1, "water": 6, "buildings": 101,
+            "山壁": 12, "草皮": 23, "樹木": 93, "停車位": 65,
+            "打造未來的清華": 1, "小徑與階梯": 18, "腳踏車停靠點": 9,
+        })
         self.assertEqual(len(self.campus.landmarks), 101)
         for name in ("新齋", "第四綜合大樓"):
             self.assertTrue(self.campus.can_stand(self.campus.landmarks[name].entrance))
@@ -43,6 +48,26 @@ class PrototypeTests(unittest.TestCase):
         curve = list(contours(SvgPath("M0 0 C0 100 100 100 100 0 Z")))[0]
         self.assertGreater(len(curve), 10)
         self.assertGreater(max(y for _, y in curve), 15)
+
+    def test_student_faces_each_direction_and_walks(self):
+        class OpenMap:
+            def can_stand(self, position, radius):
+                return True
+
+        player = Player((100, 100))
+        sprite = StudentSprite()
+        images = set()
+        for direction, facing in (((0, 1), "down"), ((0, -1), "up"),
+                                  ((-1, 0), "left"), ((1, 0), "right")):
+            player.move(direction, 0.04, OpenMap())
+            self.assertEqual(player.facing, facing)
+            walking = sprite.place(player).image
+            player.move((0, 0), 0.04, OpenMap())
+            idle = sprite.place(player)
+            self.assertEqual(idle.rect.midbottom, (round(player.position.x), round(player.position.y) + 2))
+            self.assertIsNot(walking, idle.image)
+            images.add(pygame.image.tobytes(idle.image, "RGBA"))
+        self.assertEqual(len(images), 4)
 
     def test_normalized_speed_and_collision(self):
         class EmptyMap:

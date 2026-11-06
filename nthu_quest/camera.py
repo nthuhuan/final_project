@@ -1,8 +1,9 @@
-"""Continuous map zoom; player and interface sizes remain in screen pixels."""
+"""Continuous map zoom with nearest-neighbor scaling of world pixels."""
 import math
 import pygame
 
 FOLLOW_ZOOM = 3.0
+SPRITE_ZOOM = 0.7
 
 
 class Camera:
@@ -38,7 +39,7 @@ class Camera:
             center[axis] = size[axis]/2 if half >= size[axis]/2 else max(half, min(center[axis], size[axis]-half))
         return zoom, pygame.Vector2(viewport.center) - center*zoom
 
-    def draw(self, screen, campus, position, viewport):
+    def draw(self, screen, campus, position, viewport, actor=None):
         zoom, origin = self.transform(campus.size, position, viewport)
         corner = (pygame.Vector2(viewport.topleft)-origin)/zoom
         source = pygame.Rect(math.floor(corner.x), math.floor(corner.y),
@@ -49,7 +50,9 @@ class Camera:
         screen.fill("#172b28", viewport)
         if source.width and source.height:
             destination = origin + pygame.Vector2(source.topleft)*zoom
-            image = pygame.transform.scale(campus.surface.subsurface(source),
+            region = (campus.art.with_actor(source, actor) if actor is not None and zoom >= SPRITE_ZOOM
+                      else campus.surface.subsurface(source))
+            image = pygame.transform.scale(region,
                                            (max(1, round(source.width*zoom)), max(1, round(source.height*zoom))))
             screen.blit(image, (round(destination.x), round(destination.y)))
         screen.set_clip(previous_clip)

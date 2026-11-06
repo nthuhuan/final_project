@@ -10,6 +10,8 @@ class Player:
     def __init__(self, position, radius=RADIUS):
         self.position = pygame.Vector2(position)
         self.radius = radius
+        self.facing = "down"
+        self.stride = 0.0
 
     def _wall_normal(self, contact, campus):
         """Estimate the local collision boundary, including oblique SVG edges.
@@ -54,7 +56,13 @@ class Player:
     def move(self, direction, dt, campus, sprint=False):
         direction = pygame.Vector2(direction)
         if not direction.length_squared():
+            self.stride = 0.0
             return
+        if abs(direction.x) > abs(direction.y):
+            self.facing = "right" if direction.x > 0 else "left"
+        else:
+            self.facing = "down" if direction.y > 0 else "up"
+        start = self.position.copy()
         delta = direction.normalize() * self.SPEED * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
         # Small steps prevent tunneling. Project the remaining movement onto the
         # local wall tangent; do not redirect the entire speed along the wall.
@@ -91,3 +99,5 @@ class Player:
                     if campus.can_stand(candidate, self.radius):
                         self.position = candidate
                         break
+        distance = self.position.distance_to(start)
+        self.stride = self.stride + distance if distance > 0.001 else 0.0

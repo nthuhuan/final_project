@@ -7,8 +7,9 @@ import pygame
 
 from .map_manager import CampusMap
 from .player import Player
+from .player_art import StudentSprite
 from .quest import FirstQuest
-from .camera import FOLLOW_ZOOM, Camera
+from .camera import FOLLOW_ZOOM, SPRITE_ZOOM, Camera
 
 
 def main():
@@ -27,6 +28,7 @@ def main():
     font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
     font = pygame.font.Font(font_name, 19)
     title_font = pygame.font.Font(font_name, 28)
+    title_font.set_bold(True)
     small_font = pygame.font.Font(font_name, 16)
 
     def text(message, xy, color="#edf2e8", small=False, large=False):
@@ -44,6 +46,7 @@ def main():
     start = campus.landmarks["新齋"].entrance
     target = campus.landmarks["第四綜合大樓"].entrance
     player = Player(start, radius=math.ceil(Player.RADIUS / FOLLOW_ZOOM))
+    student = StudentSprite()
     quest = FirstQuest()
     camera = Camera()
     running = True
@@ -62,17 +65,21 @@ def main():
                     camera.toggle()
                 elif event.key == pygame.K_r:
                     player.position.update(start)
+                    player.facing = "down"
+                    player.stride = 0.0
                     quest.reset()
         keys = pygame.key.get_pressed()
         if pygame.key.get_focused():
             direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                          int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
             player.move(direction, dt, campus, keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT])
+        else:
+            player.stride = 0.0
         quest.update(player.position, target)
         screen.fill("#172b28")
         viewport = pygame.Rect(0, 112, 880, 660)
         camera.update(dt)
-        zoom, origin = camera.draw(screen, campus, player.position, viewport)
+        zoom, origin = camera.draw(screen, campus, player.position, viewport, student.place(player))
         screen.set_clip(viewport)
 
         def project(point):
@@ -81,15 +88,18 @@ def main():
         for name, point, color in (("新齋 · 出發點", start, "#234c48"),
                                    ("第四綜合大樓 · 目的地", target, "#ffe59a")):
             p = project(point)
-            pygame.draw.circle(screen, color, p, 12, 3)
+            is_start = point is start
+            pygame.draw.circle(screen, color, p, 12, 2 if is_start else 3)
             label = small_font.render(name, True, "#ffffff")
-            box = label.get_rect(midbottom=(p.x, p.y-17)).inflate(12, 6)
+            height = max(17, round(20 * zoom) + 4) if is_start else 17
+            box = label.get_rect(midbottom=(p.x, p.y-height)).inflate(12, 6)
             pygame.draw.rect(screen, "#243c36", box, border_radius=5)
             screen.blit(label, label.get_rect(center=box.center))
-        p = project(player.position)
-        pygame.draw.circle(screen, "#173936", p+(0, 3), 10)
-        pygame.draw.circle(screen, "#ffffff", p, 9)
-        pygame.draw.circle(screen, "#df744d", p, 6)
+        if zoom < SPRITE_ZOOM:
+            p = project(player.position)
+            pygame.draw.circle(screen, "#30273d", p, 8)
+            pygame.draw.circle(screen, "#eedbc4", p, 6)
+            pygame.draw.circle(screen, "#a984c7", p, 4)
         # Compass remains visible when the destination lies outside the camera.
         vector = target - player.position
         if vector.length_squared() > 1 and not quest.completed:
@@ -101,20 +111,29 @@ def main():
                                                        center-heading*10-side*9])
         screen.set_clip(None)
         pygame.draw.rect(screen, "#203a34", (880, 112, 320, 660))
-        text("NTHU / CAMPUS QUEST", (26, 16), "#c6d3b9", small=True)
-        text("清大冒險島", (24, 43), large=True)
-        text("01  校園初探", (904, 135), "#ffe59a", large=True)
+        pygame.draw.rect(screen, "#736349", (880, 112, 4, 660))
+        pygame.draw.rect(screen, "#b89a61", (0, 108, 1200, 4))
+        pygame.draw.rect(screen, "#496051", (0, 772, 1200, 2))
+        pygame.draw.rect(screen, "#a98bc3", (24, 46, 5, 35))
+        text("NTHU / CAMPUS QUEST", (24, 16), "#cfba8a", small=True)
+        text("清大冒險島", (40, 44), "#fff1d0", large=True)
+        text("校園全圖" if camera.overview else "校園探索", (1083, 55), "#cfba8a", small=True)
+        text("01  校園初探", (904, 137), "#ffe59a", large=True)
         text("從新齋出發", (904, 193))
         text("走到第四綜合大樓", (904, 225))
         text("在黃色圓圈附近即可完成", (904, 265), "#c6d3b9", small=True)
-        text("任務完成！" if quest.completed else "任務進行中", (904, 325),
+        status = pygame.Rect(904, 310, 272, 159)
+        pygame.draw.rect(screen, "#172d29", status)
+        pygame.draw.rect(screen, "#596d55", status, 2)
+        pygame.draw.rect(screen, "#c8a369", (status.x, status.y, 4, 23))
+        text("任務完成！" if quest.completed else "任務進行中", (918, 322),
              "#ffe59a" if quest.completed else "#edf2e8", large=True)
-        text("已抵達第四綜合大樓" if quest.completed else "跟隨右上方箭頭探索校園", (904, 375), small=True)
-        text(f"與目標直線距離：{vector.length():.0f}", (904, 410), small=True)
-        text("距離單位為遊戲座標", (904, 437), "#c6d3b9", small=True)
+        text("已抵達第四綜合大樓" if quest.completed else "跟隨右上方箭頭探索校園", (918, 371), small=True)
+        text(f"與目標直線距離：{vector.length():.0f}", (918, 407), small=True)
+        text("距離單位為遊戲座標", (918, 434), "#c6d3b9", small=True)
         for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
             text(line, (904, 506+index*34), small=True)
-        text("純色地圖原型  ·  建築與水域不可穿越  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
+        text("像素校園  ·  建築與水域不可穿越  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()
         if args.smoke_test:
             running = False
