@@ -2,11 +2,12 @@
 import math
 import pygame
 
-FOLLOW_ZOOM = 3.0
+from .settings import load_follow_zoom
 
 
 class Camera:
-    def __init__(self):
+    def __init__(self, follow_zoom=None):
+        self.follow_zoom = load_follow_zoom() if follow_zoom is None else follow_zoom
         self.overview = False
         self.blend = 0.0
         self.velocity = 0.0
@@ -31,7 +32,7 @@ class Camera:
     def transform(self, size, position, viewport):
         far_zoom = min((viewport.width-40)/size[0], (viewport.height-40)/size[1])
         # Log interpolation gives a steady perceived zoom across a large range.
-        zoom = math.exp(math.log(FOLLOW_ZOOM)*(1-self.blend) + math.log(far_zoom)*self.blend)
+        zoom = math.exp(math.log(self.follow_zoom)*(1-self.blend) + math.log(far_zoom)*self.blend)
         center = pygame.Vector2(position).lerp(pygame.Vector2(size)/2, self.blend)
         for axis, extent in ((0, viewport.width), (1, viewport.height)):
             half = extent / zoom / 2

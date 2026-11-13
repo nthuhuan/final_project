@@ -8,7 +8,7 @@ import pygame
 from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest
-from .camera import FOLLOW_ZOOM, Camera
+from .camera import Camera
 
 
 def main():
@@ -37,15 +37,15 @@ def main():
     text("正在解析 SVG 校園地圖…", (50, 50), large=True)
     pygame.display.flip()
     try:
+        camera = Camera()
         campus = CampusMap()
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
         raise SystemExit(f"無法載入校園地圖：{error}") from error
     start = campus.landmarks["新齋"].entrance
     target = campus.landmarks["第四綜合大樓"].entrance
-    player = Player(start, radius=math.ceil(Player.RADIUS / FOLLOW_ZOOM))
+    player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom))
     quest = FirstQuest()
-    camera = Camera()
     running = True
     clock = pygame.time.Clock()
     while running:
@@ -114,7 +114,7 @@ def main():
         text("距離單位為遊戲座標", (904, 437), "#c6d3b9", small=True)
         for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
             text(line, (904, 506+index*34), small=True)
-        text("純色地圖原型  ·  建築與水域不可穿越  ·  黃圈為任務抵達點", (24, 787), "#c6d3b9", small=True)
+        text("白色施工區禁止通行 · 道路、小徑、階梯可走 · 其餘建築、水域、山壁阻擋", (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()
         if args.smoke_test:
             running = False

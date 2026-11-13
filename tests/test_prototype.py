@@ -3,18 +3,19 @@ import math
 import sys
 from pathlib import Path
 import unittest
-from collections import deque
+import heapq
 from collections import defaultdict
 from unittest.mock import patch
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
-from nthu_quest.map_manager import CampusMap, contours
+from nthu_quest.map_manager import CampusMap, MAP_LAYERS, contours
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest
 from svgelements import Path as SvgPath
-from nthu_quest.camera import FOLLOW_ZOOM, Camera
+from nthu_quest.camera import Camera
+from nthu_quest.settings import load_follow_zoom
 from nthu_quest import game
 
 
@@ -30,12 +31,14 @@ class PrototypeTests(unittest.TestCase):
 
     def test_real_svg_and_approaches(self):
         self.assertEqual(self.campus.size, (4000, 4000))
-        self.assertEqual(self.campus.shape_count, 107)
-        self.assertEqual(len(self.campus.landmarks), 101)
+        self.assertEqual(set(self.campus.layer_counts), MAP_LAYERS)
+        self.assertTrue(all(count > 0 for count in self.campus.layer_counts.values()))
         for name in ("新齋", "第四綜合大樓"):
+            self.assertIn(name, self.campus.landmarks)
             self.assertTrue(self.campus.can_stand(self.campus.landmarks[name].entrance))
         self.assertFalse(self.campus.can_stand((-1, 0)))
         self.assertFalse(self.campus.can_stand((0, 0)))
+        self.assertTrue(self.campus.can_stand((20, 20)))  # Outside terrain is otherwise passable.
 
     def test_curves_and_separate_contours(self):
         polygons = list(contours(SvgPath("M0 0 h100 v100 h-100 z M20 20 h20 v20 h-20 z")))
@@ -150,9 +153,9 @@ class PrototypeTests(unittest.TestCase):
         viewport = pygame.Rect(0, 112, 880, 660)
         camera = Camera()
         zoom, origin = camera.draw(screen, Map(), (500, 500), viewport)
-        self.assertAlmostEqual(zoom, 3)
+        self.assertAlmostEqual(zoom, load_follow_zoom())
         self.assertEqual(pygame.Vector2(500, 500)*zoom+origin, viewport.center)
-        self.assertAlmostEqual(FOLLOW_ZOOM, zoom)
+        self.assertAlmostEqual(camera.follow_zoom, zoom)
         _, origin = camera.draw(screen, Map(), (0, 0), viewport)
         self.assertEqual(origin, viewport.topleft)
         _, origin = camera.draw(screen, Map(), (1000, 1000), viewport)
@@ -251,32 +254,40 @@ class PrototypeTests(unittest.TestCase):
         campus = self.campus
         start = campus.landmarks["新齋"].entrance
         target = campus.landmarks["第四綜合大樓"].entrance
-        step = 10
-        frontier = deque([(0, 0)])
+        radius = math.ceil(Player.RADIUS / load_follow_zoom())
+        step = 4
+        frontier = [(start.distance_to(target)/step, 0, (0, 0))]
         previous = {(0, 0): None}
+        costs = {(0, 0): 0}
         found = None
         while frontier:
-            node = frontier.popleft()
+            _, cost, node = heapq.heappop(frontier)
+            if cost != costs[node]:
+                continue
             point = start + pygame.Vector2(node) * step
             if point.distance_to(target) <= 18:
                 found = node
                 break
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 neighbor = (node[0]+dx, node[1]+dy)
-                if neighbor in previous:
+                next_cost = cost + 1
+                if next_cost >= costs.get(neighbor, math.inf):
                     continue
                 candidate = start + pygame.Vector2(neighbor)*step
-                # Radius 7 covers the swept corridor between adjacent samples.
-                if not campus.can_stand(candidate, radius=7):
+                # Use the same character radius as the configured game. The
+                # extra half-step covers the swept corridor between samples.
+                if not campus.can_stand(candidate, radius=radius+step//2):
                     continue
                 previous[neighbor] = node
-                frontier.append(neighbor)
+                costs[neighbor] = next_cost
+                heapq.heappush(frontier, (next_cost+candidate.distance_to(target)/step,
+                                         next_cost, neighbor))
         self.assertIsNotNone(found, "The first quest must have a traversable route")
         route = []
         while found is not None:
             route.append(found)
             found = previous[found]
-        player = Player(start)
+        player = Player(start, radius=radius)
         quest = FirstQuest()
         for node in reversed(route):
             waypoint = start + pygame.Vector2(node)*step
