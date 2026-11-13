@@ -16,11 +16,12 @@ SCALE = 0.25
 # This selects layers only; their paint order comes from the SVG document.
 MAP_LAYERS = frozenset({
     "打造未來的清華", "階梯", "小徑", "樹木", "停車位", "特別渲染",
-    "buildings", "road", "草皮", "water", "山壁", "terrain",
+    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁",
 })
 CONSTRUCTION = "打造未來的清華"
+BARRIERS = "圍欄障壁"
 WALKWAYS = {"階梯", "小徑", "road"}
-OBSTACLES = {"山壁", "water", "buildings"}
+OBSTACLES = {"山壁", "water", "buildings", "樹木"}
 SHAPES = {
     "rect": Rect, "circle": Circle, "ellipse": Ellipse,
     "line": SimpleLine, "polygon": Polygon, "polyline": Polyline,
@@ -211,7 +212,7 @@ def _fill_mask(polygons, bounds, fill_rule="nonzero", union=False):
     return pygame.mask.from_surface(surface)
 
 
-def _geometry(element, style, matrix, construction=False):
+def _geometry(element, style, matrix, construction=False, stroke_only=False):
     tag = element.tag.rsplit("}", 1)[-1]
     if tag == "path":
         shape = Path(element.get("d", ""))
@@ -225,7 +226,7 @@ def _geometry(element, style, matrix, construction=False):
     resolution = SCALE * max(math.hypot(matrix.a, matrix.b), math.hypot(matrix.c, matrix.d))
     subpaths = list(_subpaths(shape, resolution))
     fills = [_transform(points, matrix) for points, _ in subpaths if len(points) >= 3]
-    if not construction and style["fill"] == "none":
+    if stroke_only or (not construction and style["fill"] == "none"):
         fills = []
     strokes = []
     if not construction and style["stroke"] != "none" and _number(style["stroke-width"]) > 0:
@@ -233,13 +234,33 @@ def _geometry(element, style, matrix, construction=False):
             raise ValueError(f"Unsupported dashed stroke: {element.get('id')}")
         strokes = [_transform(poly, matrix) for poly in
                    _stroke_polygons(subpaths, _number(style["stroke-width"]), style, resolution)]
-    return fills, strokes
+    lines = [(_transform(points, matrix), closed) for points, closed in subpaths] if stroke_only else []
+    return fills, strokes, lines
 
 
 def _paint(surface, mask, bounds, color, opacity):
     color = Color(color)
     rgba = (color.red, color.green, color.blue, round(color.alpha*opacity))
     surface.blit(mask.to_surface(setcolor=rgba, unsetcolor=(0, 0, 0, 0)), bounds)
+
+
+def _segments_intersect(start, end, a, b):
+    """Include endpoint contact and collinear overlap for thin fence lines."""
+    direction, fence = end-start, b-a
+    cross = direction.cross(fence)
+    offset = a-start
+    epsilon = 1e-9
+    if abs(cross) > epsilon:
+        along = offset.cross(fence)/cross
+        across = offset.cross(direction)/cross
+        return -epsilon <= along <= 1+epsilon and -epsilon <= across <= 1+epsilon
+    if abs(offset.cross(direction)) > epsilon:
+        return False
+    length = direction.length_squared()
+    if length < epsilon:
+        return False
+    first, last = (a-start).dot(direction)/length, (b-start).dot(direction)/length
+    return max(min(first, last), 0) <= min(max(first, last), 1)+epsilon
 
 
 class CampusMap:
@@ -255,9 +276,10 @@ class CampusMap:
         self.size = (round(viewbox[2] * SCALE), round(viewbox[3] * SCALE))
         self.surface = pygame.Surface(self.size)
         self.surface.fill("white")
-        self.walkable = pygame.Mask(self.size, fill=True)
-        obstacles, walkways, construction = (pygame.Mask(self.size) for _ in range(3))
+        self.walkable = pygame.Mask(self.size)
+        terrain, obstacles, walkways, construction, barriers = (pygame.Mask(self.size) for _ in range(5))
         self.collision_edges = {}
+        self.barrier_lines = {}
         self.landmarks = {}
         self.shape_count = 0
         # SVG paints siblings in document order: later layers cover earlier
@@ -271,7 +293,8 @@ class CampusMap:
         for kind, layer in layers:
             for element, style, matrix, opacity in _elements(
                     layer, inherited, root.get("transform", ""), _opacity(root_style.get("opacity", "1"))):
-                fills, strokes = _geometry(element, style, matrix, kind == CONSTRUCTION)
+                fills, strokes, lines = _geometry(element, style, matrix,
+                                                  kind == CONSTRUCTION, kind == BARRIERS)
                 polygons = fills + strokes
                 if not polygons:
                     continue
@@ -301,7 +324,13 @@ class CampusMap:
                         obstacles.draw(mask, bounds.topleft)
                     elif kind in WALKWAYS:
                         walkways.draw(mask, bounds.topleft)
-                if kind in OBSTACLES | WALKWAYS | {CONSTRUCTION}:
+                    elif kind == BARRIERS:
+                        barriers.draw(stroke, bounds.topleft)
+                        for points, closed in lines:
+                            self._index_edges([points], self.barrier_lines, closed)
+                    elif kind == "terrain":
+                        terrain.draw(fill, bounds.topleft)
+                if kind in OBSTACLES | WALKWAYS | {CONSTRUCTION, BARRIERS, "terrain"}:
                     self._index_edges(polygons)
                 if kind == "buildings":
                     name = element.get(LABEL, element.get("id"))
@@ -309,18 +338,25 @@ class CampusMap:
                 self.shape_count += 1
                 self.layer_counts[kind] += 1
         # Traversal is independent of paint order: roads can cross buildings
-        # even when a building is visually above the road. Construction wins.
+        # even when a building is visually above the road. Construction and
+        # fences still block roads, and no layer can make terrain's exterior walkable.
+        if not terrain.count():
+            raise ValueError("地圖缺少有效的 terrain 範圍。")
+        self.walkable.draw(terrain, (0, 0))
         self.walkable.erase(obstacles, (0, 0))
         self.walkable.draw(walkways, (0, 0))
         self.walkable.erase(construction, (0, 0))
+        self.walkable.erase(barriers, (0, 0))
+        self.walkable = self.walkable.overlap_mask(terrain, (0, 0))
         for name in ("新齋", "第四綜合大樓"):
             if name in self.landmarks:
                 landmark = self.landmarks[name]
                 landmark.entrance = self.find_entrance(landmark)
 
-    def _index_edges(self, polygons):
+    def _index_edges(self, polygons, index=None, closed=True):
+        index = self.collision_edges if index is None else index
         for polygon in polygons:
-            for a, b in zip(polygon, polygon[1:]+polygon[:1]):
+            for a, b in zip(polygon, polygon[1:]+(polygon[:1] if closed else [])):
                 if pygame.Vector2(a).distance_squared_to(b) < 1e-12:
                     continue
                 edge = (pygame.Vector2(a), pygame.Vector2(b))
@@ -328,7 +364,7 @@ class CampusMap:
                                 min((self.size[1]-1)//64, math.floor((max(a[1], b[1])+16)/64))+1):
                     for gx in range(max(0, math.floor((min(a[0], b[0])-16)/64)),
                                     min((self.size[0]-1)//64, math.floor((max(a[0], b[0])+16)/64))+1):
-                        self.collision_edges.setdefault((gx, gy), []).append(edge)
+                        index.setdefault((gx, gy), []).append(edge)
 
     def _walkable_pixel(self, position):
         x, y = round(position[0]), round(position[1])
@@ -337,10 +373,12 @@ class CampusMap:
     def wall_normal(self, position, radius):
         """Use active SVG boundaries, ignoring edges covered by passable roads."""
         position = pygame.Vector2(position)
-        edges = getattr(self, "collision_edges", {}).get((int(position.x)//64, int(position.y)//64), ())
+        cell = (int(position.x)//64, int(position.y)//64)
+        edges = [(edge, False) for edge in getattr(self, "collision_edges", {}).get(cell, ())]
+        edges.extend((edge, True) for edge in getattr(self, "barrier_lines", {}).get(cell, ()))
         nearest_distance = (radius + 3)**2
         nearest = None
-        for start, end in edges:
+        for (start, end), fence in edges:
             along = end - start
             fraction = max(0, min(1, (position-start).dot(along)/along.length_squared()))
             contact = start + along*fraction
@@ -348,10 +386,11 @@ class CampusMap:
             distance = offset.length_squared()
             if 1e-12 < distance < nearest_distance:
                 across = along.rotate(90).normalize()*1.5
-                if self._walkable_pixel(contact+across) == self._walkable_pixel(contact-across):
+                if not fence and self._walkable_pixel(contact+across) == self._walkable_pixel(contact-across):
                     continue
                 normal = offset.normalize()
-                if self.can_stand(position + normal * 3, radius):
+                approach = position + normal * 3
+                if (self.can_move(position, approach, radius) if fence else self.can_stand(approach, radius)):
                     continue
                 nearest_distance = distance
                 nearest = normal
@@ -369,6 +408,19 @@ class CampusMap:
                 if not self.walkable.get_at((px, py)):
                     return False
         return True
+
+    def can_move(self, start, end, radius=5):
+        """Check the swept move so narrow fences and terrain gaps cannot be skipped."""
+        start, end = pygame.Vector2(start), pygame.Vector2(end)
+        if not self.can_stand(end, radius):
+            return False
+        for gy in range(math.floor(min(start.y, end.y)/64), math.floor(max(start.y, end.y)/64)+1):
+            for gx in range(math.floor(min(start.x, end.x)/64), math.floor(max(start.x, end.x)/64)+1):
+                for a, b in getattr(self, "barrier_lines", {}).get((gx, gy), ()):
+                    if _segments_intersect(start, end, a, b):
+                        return False
+        steps = max(1, math.ceil(start.distance_to(end)*2))
+        return all(self.can_stand(start.lerp(end, step/steps), radius) for step in range(steps))
 
     def find_entrance(self, landmark):
         """Choose a walkable approach; the SVG has no real door metadata."""

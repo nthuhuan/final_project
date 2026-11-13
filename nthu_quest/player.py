@@ -60,14 +60,20 @@ class Player:
         # local wall tangent; do not redirect the entire speed along the wall.
         steps = max(1, math.ceil(delta.length() / 2))
         delta /= steps
+
+        def can_move_to(candidate, start=None):
+            if hasattr(campus, "can_move"):
+                return campus.can_move(self.position if start is None else start, candidate, self.radius)
+            return campus.can_stand(candidate, self.radius)
+
         for _ in range(steps):
-            if campus.can_stand(self.position + delta, self.radius):
+            if can_move_to(self.position + delta):
                 self.position += delta
                 continue
             low, high = 0.0, 1.0
             for _ in range(10):
                 middle = (low + high) / 2
-                if campus.can_stand(self.position + delta * middle, self.radius):
+                if can_move_to(self.position + delta * middle):
                     low = middle
                 else:
                     high = middle
@@ -80,14 +86,15 @@ class Player:
             # sin(angle from the normal) is the fraction of tangential speed.
             if slide.length() <= remaining.length() * math.sin(math.radians(self.HEAD_ON_DEAD_ZONE)):
                 break
-            if campus.can_stand(self.position + slide, self.radius):
+            if can_move_to(self.position + slide):
                 self.position += slide
             else:
-                # Rounded mask coordinates make oblique edges stair-step. A
-                # bounded outward skin clears pixel rounding on both axes while
-                # still checking the whole player against the collision mask.
+                # Clear a raster stair step outward first, then slide. A single
+                # diagonal shortcut can cut across the stair even if its end is
+                # free, so check both legs of this bounded correction.
                 for skin in (0.0001, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5):
-                    candidate = self.position + slide - normal * skin
-                    if campus.can_stand(candidate, self.radius):
+                    outside = self.position - normal * skin
+                    candidate = outside + slide
+                    if can_move_to(outside) and can_move_to(candidate, start=outside):
                         self.position = candidate
                         break

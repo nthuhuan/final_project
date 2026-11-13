@@ -114,7 +114,7 @@ def main():
         text("距離單位為遊戲座標", (904, 437), "#c6d3b9", small=True)
         for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
             text(line, (904, 506+index*34), small=True)
-        text("白色施工區禁止通行 · 道路、小徑、階梯可走 · 其餘建築、水域、山壁阻擋", (24, 787), "#c6d3b9", small=True)
+        text("施工區與圍欄禁止穿越 · 只能在校地範圍內活動 · 道路可穿越建築、水域、山壁與樹木", (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()
         if args.smoke_test:
             running = False

@@ -38,7 +38,7 @@ class PrototypeTests(unittest.TestCase):
             self.assertTrue(self.campus.can_stand(self.campus.landmarks[name].entrance))
         self.assertFalse(self.campus.can_stand((-1, 0)))
         self.assertFalse(self.campus.can_stand((0, 0)))
-        self.assertTrue(self.campus.can_stand((20, 20)))  # Outside terrain is otherwise passable.
+        self.assertFalse(self.campus.can_stand((20, 20)))  # Inside the canvas, outside terrain.
 
     def test_curves_and_separate_contours(self):
         polygons = list(contours(SvgPath("M0 0 h100 v100 h-100 z M20 20 h20 v20 h-20 z")))
