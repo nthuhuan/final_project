@@ -97,7 +97,7 @@ class PixelRendererTests(unittest.TestCase):
                   for y in range(0, image.get_height(), 3) for x in range(0, image.get_width(), 3)}
         self.assertGreater(len(colors), 10)
 
-    def test_foreground_fades_only_near_player_and_uses_ground_depth(self):
+    def test_foreground_stays_opaque_and_uses_ground_depth(self):
         renderer = CampusRenderer(self.scene([]))
         ground = pygame.Surface((512, 512)); ground.fill("black")
         roof = pygame.Surface((80, 65), pygame.SRCALPHA); roof.fill("red")
@@ -108,11 +108,10 @@ class PixelRendererTests(unittest.TestCase):
             behind = renderer._region(pygame.Rect(0, 0, 60, 50), (30, 30), actor)
             self.assertEqual(behind.get_at((25, 20)), pygame.Color("red"))
             overlap = behind.get_at((60, 50))
-            self.assertAlmostEqual(overlap.r, 102, delta=2)
-            self.assertAlmostEqual(overlap.b, 153, delta=2)
+            self.assertEqual(overlap, pygame.Color("red"))
             in_front = renderer._region(pygame.Rect(0, 0, 60, 50), (30, 35), actor)
             self.assertEqual(in_front.get_at((60, 60)), pygame.Color("blue"))
-        self.assertEqual(roof.get_at((40, 40)), pygame.Color("red"), "Fade must not mutate cached art")
+        self.assertEqual(roof.get_at((40, 40)), pygame.Color("red"))
 
     def test_construction_erases_foreground_actor_and_later_world_labels(self):
         campus = self.scene([("打造未來的清華", '<rect x="200" y="200" width="200" height="200"/>')])

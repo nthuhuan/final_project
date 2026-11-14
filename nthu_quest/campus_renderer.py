@@ -236,22 +236,9 @@ class CampusRenderer:
             image.blit(self._ground_chunk(cell), (cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y))
         props = self.visible_props(native)
         player_rect = None
-        fade_rect = fade_image = None
         if player_image is not None and position is not None:
             player_rect = player_image.get_rect(midbottom=(round(position[0]*S)-native.x,
                                                           round(position[1]*S)-native.y))
-            fade_rect = player_rect.inflate(18, 16)
-            fade_image = pygame.Surface(fade_rect.size, pygame.SRCALPHA)
-            fade_image.fill("white")
-            # A few hard-edged opacity steps suit the pixel grid and avoid
-            # cutting a conspicuous rectangular hole through tree crowns.
-            for inset, alpha in ((0, 220), (2, 164), (4, 102)):
-                box = fade_image.get_rect().inflate(-inset*2, -inset*2)
-                l, t, r, b = box.left, box.top, box.right-1, box.bottom-1
-                cut = min(4, box.w//3, box.h//3)
-                pygame.draw.polygon(fade_image, (255, 255, 255, alpha),
-                    [(l+cut,t),(r-cut,t),(r,t+cut),(r,b-cut),
-                     (r-cut,b),(l+cut,b),(l,b-cut),(l,t+cut)])
         drawn = False
         for prop in props:
             foreground = position is not None and prop.depth > position[1]
@@ -259,18 +246,7 @@ class CampusRenderer:
                 image.blit(player_image, player_rect)
                 drawn = True
             local = prop.rect.move(-native.x, -native.y)
-            if foreground and player_rect is not None and local.colliderect(fade_rect):
-                # Only a pixel-stepped window around the actor is translucent.
-                # Blending the entire roof would destroy the depth of the scene.
-                art = prop.image.copy()
-                window = fade_rect.clip(local)
-                if window.w and window.h:
-                    art.blit(fade_image, window.move(-local.x, -local.y),
-                             window.move(-fade_rect.x, -fade_rect.y),
-                             special_flags=pygame.BLEND_RGBA_MULT)
-                image.blit(art, local)
-            else:
-                image.blit(prop.image, local)
+            image.blit(prop.image, local)
         if player_rect is not None and not drawn:
             image.blit(player_image, player_rect)
         return image
@@ -325,7 +301,7 @@ class CampusRenderer:
             overview = self.overview
             if player_image is not None:
                 # Render the actor's surroundings again so overview retains
-                # proper depth and local fading instead of an always-on-top dot.
+                # proper depth instead of an always-on-top dot.
                 factor = max(1, 12/(player_image.get_height()*zoom/S))
                 actor = pygame.transform.scale(player_image, (round(player_image.get_width()*factor),
                                                                round(player_image.get_height()*factor)))
