@@ -7,11 +7,16 @@ class Player:
     RADIUS = 5
     HEAD_ON_DEAD_ZONE = 3  # Degrees away from the inward wall normal.
 
-    def __init__(self, position, radius=RADIUS):
+    def __init__(self, position, radius=RADIUS, speed=SPEED):
         self.position = pygame.Vector2(position)
         self.radius = radius
+        self.speed = float(speed)
+        if not math.isfinite(self.speed) or self.speed <= 0:
+            raise ValueError("移動速度必須是大於 0 的有限數字。")
+        self._contact_normal = None
+        self._contact_map = None
 
-    def _wall_normal(self, contact, campus):
+    def _wall_normal(self, contact, campus, direction=None):
         """Estimate the local collision boundary, including oblique SVG edges.
 
         Probe the player-center free space, so the character radius is already
@@ -19,7 +24,7 @@ class Player:
         wall direction to the sampling angles.
         """
         if hasattr(campus, "wall_normal"):
-            normal = campus.wall_normal(contact, self.radius)
+            normal = campus.wall_normal(contact, self.radius, direction=direction)
             if normal is not None:
                 return normal
 
@@ -49,45 +54,76 @@ class Player:
         else:
             # At corners or raster irregularities use the average blocked side.
             normal = inward
-        return normal.normalize() if normal.length_squared() > 1e-12 else None
+        if normal.length_squared() <= 1e-12:
+            return None
+        normal = normal.normalize()
+        if direction is not None and normal.dot(direction) <= 1e-10:
+            return None
+        return normal
 
     def move(self, direction, dt, campus, sprint=False):
         direction = pygame.Vector2(direction)
         if not direction.length_squared():
             return
-        delta = direction.normalize() * self.SPEED * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
+        delta = direction.normalize() * self.speed * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
         # Small steps prevent tunneling. Project the remaining movement onto the
         # local wall tangent; do not redirect the entire speed along the wall.
         steps = max(1, math.ceil(delta.length() / 2))
         delta /= steps
+
+        def can_move_to(candidate, start=None):
+            if hasattr(campus, "can_move"):
+                return campus.can_move(self.position if start is None else start, candidate, self.radius)
+            return campus.can_stand(candidate, self.radius)
+
+        def slide_along(remaining, normal):
+            slide = remaining - normal * remaining.dot(normal)
+            # sin(angle from the normal) is the fraction of tangential speed.
+            if slide.length() <= remaining.length() * math.sin(math.radians(self.HEAD_ON_DEAD_ZONE)):
+                return True
+            if can_move_to(self.position + slide):
+                self.position += slide
+                return True
+            # Clear a raster stair step outward first, then slide. Both legs
+            # remain swept collision checks, so a diagonal correction cannot
+            # cut a fence, a terrain hole, or a finite-radius corner.
+            for skin in (0.0001, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5):
+                outside = self.position - normal * skin
+                candidate = outside + slide
+                if can_move_to(outside) and can_move_to(candidate, start=outside):
+                    self.position = candidate
+                    return True
+            return False
+
         for _ in range(steps):
-            if campus.can_stand(self.position + delta, self.radius):
+            # A continuing contact constrains the input before it advances.
+            # Re-entering the raster edge every frame would alternate an
+            # inward move and an outward correction, visibly shaking the camera.
+            if self._contact_map is campus and self._contact_normal is not None:
+                previous = self._contact_normal
+                normal = (campus.wall_normal(self.position, self.radius, direction=delta)
+                          if hasattr(campus, "wall_normal") else None)
+                self._contact_normal = None
+                if normal is not None and normal.dot(previous) > .25:
+                    self._contact_normal = normal
+                    if slide_along(delta, normal):
+                        continue
+            if can_move_to(self.position + delta):
                 self.position += delta
+                self._contact_normal = None
                 continue
             low, high = 0.0, 1.0
             for _ in range(10):
                 middle = (low + high) / 2
-                if campus.can_stand(self.position + delta * middle, self.radius):
+                if can_move_to(self.position + delta * middle):
                     low = middle
                 else:
                     high = middle
             self.position += delta * low
             remaining = delta * (1 - low)
-            normal = self._wall_normal(self.position, campus)
+            normal = self._wall_normal(self.position, campus, delta)
             if normal is None:
+                self._contact_normal = None
                 break
-            slide = remaining - normal * remaining.dot(normal)
-            # sin(angle from the normal) is the fraction of tangential speed.
-            if slide.length() <= remaining.length() * math.sin(math.radians(self.HEAD_ON_DEAD_ZONE)):
-                break
-            if campus.can_stand(self.position + slide, self.radius):
-                self.position += slide
-            else:
-                # Rounded mask coordinates make oblique edges stair-step. A
-                # bounded outward skin clears pixel rounding on both axes while
-                # still checking the whole player against the collision mask.
-                for skin in (0.0001, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5):
-                    candidate = self.position + slide - normal * skin
-                    if campus.can_stand(candidate, self.radius):
-                        self.position = candidate
-                        break
+            self._contact_map, self._contact_normal = campus, normal
+            slide_along(remaining, normal)
