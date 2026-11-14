@@ -199,11 +199,16 @@ class PixelRendererTests(unittest.TestCase):
         court = next(s for s in campus.render_shapes if s.id == "court")
         art = special_ground(court)
         center = pygame.Vector2(70, 110)
-        # Two points on the long upper sideline should follow the 30° rectangle.
-        for u in (.30, .70):
-            point = (pygame.Vector2(30+80*u, 90+40*.0815)-center).rotate(30)+center
-            local = (point-pygame.Vector2(court.bounds.topleft))*ART_SCALE
-            self.assert_near_color(art, local, "#e1e4cb", radius=3)
+        # Four lanes span the source long axis; each court's long sideline
+        # follows the perpendicular, 120° source-short-axis direction.
+        lane_width = (1-2*.025-3*.016)/4
+        for lane in range(4):
+            across = .025+lane*(lane_width+.016)+lane_width*.05
+            for length in (.30, .70):
+                point = pygame.Vector2(30+80*across, 90+40*(.04+.92*length))
+                point = (point-center).rotate(30)+center
+                local = (point-pygame.Vector2(court.bounds.topleft))*ART_SCALE
+                self.assert_near_color(art, local, "#e1e4cb", radius=2)
 
     def test_render_and_character_are_repeatable_across_cache_order(self):
         campus = self.scene([("草皮", '<rect id="green" x="40" y="40" width="600" height="600"/>')])

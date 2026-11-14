@@ -112,6 +112,25 @@ def _court(image, p, box, kind):
             _line(image, q, white, ((u, .05), (u, .95)))
 
 
+def _basketball_courts(p):
+    """Four parallel courts across u; each court runs along source v.
+
+    A court-local point is (length, width). Sharing these mappings between
+    markings and equipment keeps the eight hoops at their own short ends.
+    """
+    margin, gutter = .025, .016
+    width = (1-2*margin-3*gutter)/4
+    courts = []
+    for index in range(4):
+        start = margin+index*(width+gutter)
+
+        def court(length, across, start=start):
+            return p(start+width*across, .04+.92*length)
+
+        courts.append(court)
+    return tuple(courts)
+
+
 def special_ground(shape):
     """Ground surface in the exact local native-art bounds of the SVG shape."""
     image = pygame.Surface((shape.bounds.width*ART_SCALE,
@@ -147,8 +166,9 @@ def special_ground(shape):
         _box(image, p, "#d4d5b6", .65, .40, .71, .60, 1)
         _line(image, p, "#f1ddbc", ((.66, .04), (.66, .25)), 2)
     elif name == "籃球場":
-        _box(image, p, "#a4aa9a", .03, .04, .97, .96)
-        _court(image, p, (.035, .035, .965, .965), "basketball")
+        for court in _basketball_courts(p):
+            _box(image, court, "#a4aa9a", 0, 0, 1, 1)
+            _court(image, court, (0, 0, 1, 1), "basketball")
     elif name == "排球場":
         for box in ((.03, .025, .97, .455), (.03, .545, .97, .975)):
             _box(image, p, "#c3c3ae", *box)
@@ -229,25 +249,34 @@ def special_props(shape):
     p = _frame(shape)
     props = []
     if shape.name == "籃球場":
-        for u in (.08, .92):
-            root = p(u, .5)
-            up = pygame.Vector2(0, -20)
-            direction = (p(0, 1)-p(0, 0)).normalize()
-            a, b = root+up-direction*7, root+up+direction*7
+        for court in _basketball_courts(p):
+            for end in (.015, .985):
+                root = court(end, .5)
+                up = pygame.Vector2(0, -20)
+                inward = (court(.5, .5)-root).normalize()
+                board = court(.08 if end < .5 else .92, .5)+up
+                across = (court(.5, 1)-court(.5, 0)).normalize()
+                half_width = min(7, court(.5, 0).distance_to(court(.5, 1))*.18)
+                a, b = board-across*half_width, board+across*half_width
+                ring = board+inward*3+pygame.Vector2(0, 3)
 
-            def draw(image, local, root=root, a=a, b=b):
-                r, aa, bb = local(root), local(a), local(b)
-                pygame.draw.line(image, "#5a6b64", r+pygame.Vector2(2, 1), r+up+pygame.Vector2(2, 0), 3)
-                pygame.draw.line(image, "#e2e3ce", r, r+up, 2)
-                pygame.draw.line(image, "#485f60", aa+pygame.Vector2(0, -6), bb+pygame.Vector2(0, -6), 3)
-                pygame.draw.polygon(image, "#e3e5cf", [aa, bb, bb+pygame.Vector2(0, -6), aa+pygame.Vector2(0, -6)])
-                pygame.draw.line(image, "#84918a", aa, bb)
-                pygame.draw.ellipse(image, "#a56147", (r.x-3, r.y-18, 7, 3), 1)
-                pygame.draw.line(image, "#e0d8bc", (r.x-2, r.y-15), (r.x-1, r.y-12))
-                pygame.draw.line(image, "#e0d8bc", (r.x+2, r.y-15), (r.x+1, r.y-12))
+                def draw(image, local, root=root, a=a, b=b, board=board, ring=ring):
+                    r, aa, bb, center, rim = map(local, (root, a, b, board, ring))
+                    pygame.draw.line(image, "#5a6b64", r+pygame.Vector2(2, 1), r+up+pygame.Vector2(2, 0), 3)
+                    pygame.draw.line(image, "#e2e3ce", r, r+up, 2)
+                    pygame.draw.line(image, "#e2e3ce", r+up, center, 2)
+                    pygame.draw.line(image, "#485f60", aa+pygame.Vector2(0, -6), bb+pygame.Vector2(0, -6), 3)
+                    pygame.draw.polygon(image, "#e3e5cf", [aa, bb, bb+pygame.Vector2(0, -6), aa+pygame.Vector2(0, -6)])
+                    pygame.draw.line(image, "#84918a", aa, bb)
+                    pygame.draw.rect(image, "#86918a", (round(center.x)-2, round(center.y)-5, 4, 3), 1)
+                    pygame.draw.ellipse(image, "#a56147", (rim.x-3, rim.y-1, 7, 3), 1)
+                    pygame.draw.line(image, "#e0d8bc", (rim.x-2, rim.y+2), (rim.x-1, rim.y+5))
+                    pygame.draw.line(image, "#e0d8bc", (rim.x+2, rim.y+2), (rim.x+1, rim.y+5))
 
-            props.append(_object(shape, [root, a, b, a+pygame.Vector2(0, -7), b+pygame.Vector2(0, -7)],
-                                 draw, root.y, "basketball-hoop"))
+                points = [root, root+up, a, b, a+pygame.Vector2(0, -7),
+                          b+pygame.Vector2(0, -7), ring+pygame.Vector2(-4, -2),
+                          ring+pygame.Vector2(4, 6)]
+                props.append(_object(shape, points, draw, root.y, "basketball-hoop"))
     elif shape.name in ("網球場", "排球場"):
         for low, high in ((.055, .45), (.55, .945)):
             props.extend(_net(shape, p(.5, low), p(.5, high),
