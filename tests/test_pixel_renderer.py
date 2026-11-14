@@ -1,0 +1,246 @@
+"""Small rendered scenes checking visual behavior and movement independence."""
+import math
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
+import pygame
+
+from nthu_quest.art_types import ART_SCALE, Prop
+from nthu_quest.building_art import building_props
+from nthu_quest.campus_renderer import CampusRenderer
+from nthu_quest.map_manager import CampusMap
+from nthu_quest.player_art import PlayerArt
+from nthu_quest.special_art import special_ground
+
+
+class PixelRendererTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pygame.init()
+
+    @classmethod
+    def tearDownClass(cls):
+        pygame.quit()
+
+    def scene(self, layers, terrain='<rect width="800" height="800" fill="#117733"/>'):
+        contents = f'<g inkscape:label="terrain">{terrain}</g>'
+        contents += ''.join(f'<g inkscape:label="{kind}">{art}</g>' for kind, art in layers)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "small.svg"
+            path.write_text('<svg xmlns="http://www.w3.org/2000/svg" '
+                            'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+                            f'viewBox="0 0 800 800">{contents}</svg>', encoding="utf-8")
+            return CampusMap(path)
+
+    @staticmethod
+    def pixels(image):
+        return pygame.image.tobytes(image, "RGBA")
+
+    def assert_near_color(self, image, point, color, radius=2):
+        x, y = map(round, point)
+        wanted = pygame.Color(color)
+        matches = [image.get_at((px, py)) == wanted
+                   for py in range(max(0, y-radius), min(image.get_height(), y+radius+1))
+                   for px in range(max(0, x-radius), min(image.get_width(), x+radius+1))]
+        self.assertTrue(any(matches), f"{color} missing near {(x, y)}")
+
+    def test_species_remain_obstacles_and_preserve_walkway_priorities(self):
+        campus = self.scene([
+            ("樹木", '<circle id="tree" cx="160" cy="240" r="40"/>'),
+            ("櫻花樹", '<circle id="cherry" cx="320" cy="240" r="40"/>'),
+            ("梅樹", '<circle id="plum" cx="480" cy="240" r="40"/>'),
+            ("road", '<rect x="80" y="232" width="560" height="16"/>'),
+            ("打造未來的清華", '<rect x="300" y="220" width="40" height="40"/>'),
+            ("圍欄障壁", '<path d="M400 220 V260" fill="none" stroke="black" stroke-width="4"/>'),
+        ])
+        self.assertEqual([campus.layer_counts[k] for k in ("樹木", "櫻花樹", "梅樹")], [1, 1, 1])
+        for x in (40, 80, 120):
+            self.assertFalse(campus.can_stand((x, 67), radius=0))
+        self.assertTrue(campus.can_stand((40, 60), radius=0))
+        self.assertTrue(campus.can_stand((120, 60), radius=0))
+        self.assertFalse(campus.can_stand((80, 60), radius=0))
+        self.assertFalse(campus.can_stand((100, 60), radius=0))
+        renderer = CampusRenderer(campus)
+        self.assertEqual({p.kind for p in renderer.props if p.kind in ("樹木", "櫻花樹", "梅樹")},
+                         {"樹木", "櫻花樹", "梅樹"})
+
+    def test_lawn_trees_have_depth_without_changing_traversal(self):
+        campus = self.scene([("草皮", '<rect id="lawn" x="20" y="20" width="740" height="740"/>')])
+        before = campus.walkable.copy()
+        renderer = CampusRenderer(campus)
+        trees = [p for p in renderer.props if p.kind == "樹木"]
+        self.assertTrue(trees, "The lawn fixture should receive decorative trees")
+        for prop in trees:
+            self.assertTrue(campus.can_stand((prop.rect.centerx / ART_SCALE, prop.depth), radius=0))
+        renderer._region(pygame.Rect(0, 0, 190, 190))
+        self.assertEqual(campus.walkable.count(), before.count())
+        self.assertEqual(campus.walkable.overlap_area(before, (0, 0)), before.count())
+
+    def test_exterior_forest_fills_views_past_map_and_inside_terrain_holes(self):
+        campus = self.scene([], terrain='<rect x="240" y="240" width="320" height="320"/>')
+        renderer = CampusRenderer(campus)
+        self.assertTrue(renderer._forest_allowed(10, 10))
+        self.assertFalse(campus.can_stand((10, 10), radius=0))
+        self.assertTrue(renderer._forest((0, 0)))
+        world = pygame.Rect(4100, 4100, 80, 70)
+        self.assertFalse(campus.can_stand(world.center, radius=0))
+        props = renderer.visible_props(pygame.Rect(world.x*2, world.y*2, world.w*2, world.h*2))
+        self.assertTrue(props, "The forest must continue beyond the original 4000-unit canvas")
+        image = renderer._region(world)
+        colors = {image.get_at((x, y))[:3]
+                  for y in range(0, image.get_height(), 3) for x in range(0, image.get_width(), 3)}
+        self.assertGreater(len(colors), 10)
+
+    def test_foreground_fades_only_near_player_and_uses_ground_depth(self):
+        renderer = CampusRenderer(self.scene([]))
+        ground = pygame.Surface((512, 512)); ground.fill("black")
+        roof = pygame.Surface((80, 65), pygame.SRCALPHA); roof.fill("red")
+        prop = Prop(roof, pygame.Rect(20, 10, 80, 65), 31, "roof")
+        actor = pygame.Surface((10, 20), pygame.SRCALPHA); actor.fill("blue")
+        with patch.object(renderer, "visible_props", return_value=[prop]), \
+                patch.object(renderer, "_ground_chunk", return_value=ground):
+            behind = renderer._region(pygame.Rect(0, 0, 60, 50), (30, 30), actor)
+            self.assertEqual(behind.get_at((25, 20)), pygame.Color("red"))
+            overlap = behind.get_at((60, 50))
+            self.assertAlmostEqual(overlap.r, 102, delta=2)
+            self.assertAlmostEqual(overlap.b, 153, delta=2)
+            in_front = renderer._region(pygame.Rect(0, 0, 60, 50), (30, 35), actor)
+            self.assertEqual(in_front.get_at((60, 60)), pygame.Color("blue"))
+        self.assertEqual(roof.get_at((40, 40)), pygame.Color("red"), "Fade must not mutate cached art")
+
+    def test_construction_erases_foreground_actor_and_later_world_labels(self):
+        campus = self.scene([("打造未來的清華", '<rect x="200" y="200" width="200" height="200"/>')])
+        renderer = CampusRenderer(campus)
+        screen = pygame.Surface((240, 240)); screen.fill("magenta")
+        roof = pygame.Surface((200, 200), pygame.SRCALPHA); roof.fill("green")
+        prop = Prop(roof, pygame.Rect(30, 30, 200, 200), 190, "roof")
+        actor = pygame.Surface((16, 24), pygame.SRCALPHA); actor.fill("blue")
+        class FixedCamera:
+            def transform(self, size, position, viewport):
+                return 2.0, pygame.Vector2(0, 0)
+        viewport = screen.get_rect()
+        with patch.object(renderer, "visible_props", return_value=[prop]):
+            renderer.draw(screen, FixedCamera(), (75, 75), viewport, actor)
+        self.assertEqual(screen.get_at((150, 150)), pygame.Color("white"))
+        pygame.draw.rect(screen, "yellow", (80, 80, 140, 140))
+        renderer.apply_construction(screen, 2.0, pygame.Vector2(0, 0), viewport)
+        self.assertEqual(screen.get_at((150, 150)), pygame.Color("white"))
+        self.assertEqual(screen.get_at((90, 90)), pygame.Color("yellow"))
+
+    def test_stroke_only_stadium_gets_full_art_without_changing_raw_svg_paint(self):
+        campus = self.scene([("特別渲染", '<rect id="stadium" inkscape:label="操場" '
+                            'x="80" y="80" width="480" height="240" fill="none" '
+                            'stroke="black" stroke-width="4"/>')])
+        shape = next(s for s in campus.render_shapes if s.id == "stadium")
+        self.assertTrue(shape.mask.get_at((80-shape.bounds.x, 50-shape.bounds.y)))
+        self.assertEqual(campus.surface.get_at((80, 50)), pygame.Color("#117733"))
+        art = special_ground(shape)
+        colors = {art.get_at((x, y))[:3] for y in range(art.get_height()) for x in range(art.get_width())}
+        self.assertIn(pygame.Color("#9d5549")[:3], colors)
+        self.assertIn(pygame.Color("#6f955d")[:3], colors)
+        self.assertTrue(campus.can_stand((80, 50), radius=0))
+
+    def test_l_shaped_building_facades_never_pierce_its_own_raised_roof(self):
+        campus = self.scene([("buildings", '<path id="complex" inkscape:label="test-building" '
+                            'd="M160 160 H640 V640 H480 V320 H160 Z"/>')])
+        shape = next(s for s in campus.render_shapes if s.id == "complex")
+        props = building_props(shape)
+        roofs = [p for p in props if p.kind == "building-roof"]
+        walls = [p for p in props if p.kind == "building-wall"]
+        self.assertTrue(roofs)
+        self.assertTrue(walls)
+        roof_mask = pygame.Mask((400, 400))
+        for prop in roofs:
+            roof_mask.draw(pygame.mask.from_surface(prop.image), prop.rect.topleft)
+        self.assertGreater(sum(pygame.mask.from_surface(p.image).count() for p in walls), 0)
+        for prop in walls:
+            wall_mask = pygame.mask.from_surface(prop.image)
+            self.assertEqual(roof_mask.overlap_area(wall_mask, prop.rect.topleft), 0,
+                             "A facade must not cover its own building's projected roof plane")
+
+    def test_rotated_parking_and_court_keep_authored_orientation(self):
+        campus = self.scene([
+            ("停車位", '<rect id="park" x="160" y="120" width="240" height="80" '
+             'transform="rotate(30 280 160)"/>'),
+            ("特別渲染", '<rect id="court" inkscape:label="籃球場" '
+             'x="120" y="360" width="320" height="160" transform="rotate(30 280 440)"/>'),
+        ])
+        renderer = CampusRenderer(campus)
+        parking = next(s for s in campus.render_shapes if s.id == "park")
+        points, closed = parking.lines[0]
+        edge = pygame.Vector2(points[1])-points[0]
+        self.assertTrue(closed)
+        self.assertAlmostEqual(math.degrees(math.atan2(edge.y, edge.x)), 30, delta=.01)
+        chunk = renderer._ground_chunk((0, 0))
+        for a, b in zip(points, points[1:]+points[:1]):
+            middle = (pygame.Vector2(a)+pygame.Vector2(b)) / 2 * ART_SCALE
+            self.assert_near_color(chunk, middle, "#eeeeda")
+        court = next(s for s in campus.render_shapes if s.id == "court")
+        art = special_ground(court)
+        center = pygame.Vector2(70, 110)
+        # Two points on the long upper sideline should follow the 30° rectangle.
+        for u in (.30, .70):
+            point = (pygame.Vector2(30+80*u, 90+40*.0815)-center).rotate(30)+center
+            local = (point-pygame.Vector2(court.bounds.topleft))*ART_SCALE
+            self.assert_near_color(art, local, "#e1e4cb", radius=3)
+
+    def test_render_and_character_are_repeatable_across_cache_order(self):
+        campus = self.scene([("草皮", '<rect id="green" x="40" y="40" width="600" height="600"/>')])
+        renderer = CampusRenderer(campus)
+        actor = PlayerArt()
+        actor.update((1, 0), .15, moving=True)
+        moving = self.pixels(actor.render())
+        self.assertEqual(actor.facing, "right")
+        first = renderer._region(pygame.Rect(0, 0, 120, 120), (60, 60), actor.render())
+        renderer._region(pygame.Rect(-150, -150, 120, 120))
+        again = renderer._region(pygame.Rect(0, 0, 120, 120), (60, 60), actor.render())
+        self.assertEqual(self.pixels(first), self.pixels(again))
+        actor.update((1, 0), .1, moving=False)
+        self.assertEqual(actor.frame, 0)
+        self.assertNotEqual(moving, self.pixels(actor.render()))
+        actor.update((0, 0), .2, moving=False)
+        self.assertEqual(actor.render().get_size(), (16, 24))
+
+    def test_equal_depth_props_keep_order_when_viewport_candidates_change(self):
+        renderer = CampusRenderer(self.scene([]))
+        renderer.props = []
+        renderer.prop_cells.clear()
+        # Seven distant props change the spatial candidate set but must never
+        # change which of the two overlapping equal-depth props is in front.
+        for index in range(9):
+            art = pygame.Surface((60, 60), pygame.SRCALPHA)
+            art.fill("red" if index == 7 else "blue")
+            bounds = pygame.Rect(300 if index < 7 else 20, 20, 60, 60)
+            renderer.props.append(Prop(art, bounds, 10 if index < 7 else 20, "fixture"))
+            for cell in renderer._cells(bounds, 256):
+                renderer.prop_cells[cell].append(index)
+        with patch.object(renderer, "_forest", return_value=[]):
+            narrow = renderer._region(pygame.Rect(0, 0, 40, 40))
+            wide = renderer._region(pygame.Rect(0, 0, 200, 40))
+        self.assertEqual(narrow.get_at((40, 40)), pygame.Color("blue"))
+        self.assertEqual(self.pixels(narrow), self.pixels(wide.subsurface(narrow.get_rect())))
+
+    def test_overview_actor_patch_keeps_ground_filtering_and_global_alignment(self):
+        renderer = CampusRenderer(self.scene([]))
+        class FixedCamera:
+            def transform(self, size, position, viewport):
+                return .5, pygame.Vector2(0, 0)
+        reference = pygame.Surface((100, 100))
+        with_actor = reference.copy()
+        invisible_actor = pygame.Surface((16, 24), pygame.SRCALPHA)
+        # With no raised objects and a transparent actor, drawing the actor's
+        # surroundings must not leave a differently filtered terrain rectangle.
+        with patch.object(renderer, "visible_props", return_value=[]):
+            renderer.draw(reference, FixedCamera(), (100, 100), reference.get_rect())
+            renderer.draw(with_actor, FixedCamera(), (100, 100), with_actor.get_rect(), invisible_actor)
+        self.assertEqual(self.pixels(reference), self.pixels(with_actor))
+
+
+if __name__ == "__main__":
+    unittest.main()

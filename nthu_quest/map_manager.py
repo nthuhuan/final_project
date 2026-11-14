@@ -6,6 +6,8 @@ import re
 import xml.etree.ElementTree as ET
 
 import pygame
+
+from .art_types import RenderShape
 from svgelements import (
     Path, Circle, Ellipse, Rect, SimpleLine, Polygon, Polyline, Matrix,
     Color, Close, Line, CubicBezier, QuadraticBezier,
@@ -16,12 +18,12 @@ SCALE = 0.25
 # This selects layers only; their paint order comes from the SVG document.
 MAP_LAYERS = frozenset({
     "打造未來的清華", "階梯", "小徑", "樹木", "停車位", "特別渲染",
-    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁",
+    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹",
 })
 CONSTRUCTION = "打造未來的清華"
 BARRIERS = "圍欄障壁"
 WALKWAYS = {"階梯", "小徑", "road"}
-OBSTACLES = {"山壁", "water", "buildings", "樹木"}
+OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹"}
 SHAPES = {
     "rect": Rect, "circle": Circle, "ellipse": Ellipse,
     "line": SimpleLine, "polygon": Polygon, "polyline": Polyline,
@@ -234,7 +236,7 @@ def _geometry(element, style, matrix, construction=False, stroke_only=False):
             raise ValueError(f"Unsupported dashed stroke: {element.get('id')}")
         strokes = [_transform(poly, matrix) for poly in
                    _stroke_polygons(subpaths, _number(style["stroke-width"]), style, resolution)]
-    lines = [(_transform(points, matrix), closed) for points, closed in subpaths] if stroke_only else []
+    lines = [(_transform(points, matrix), closed) for points, closed in subpaths]
     return fills, strokes, lines
 
 
@@ -281,6 +283,7 @@ class CampusMap:
         self.collision_edges = {}
         self.barrier_lines = {}
         self.landmarks = {}
+        self.render_shapes = []
         self.shape_count = 0
         # SVG paints siblings in document order: later layers cover earlier
         # ones. Keep each layer in place, including repeated layer names.
@@ -310,6 +313,16 @@ class CampusMap:
                 stroke = _fill_mask(strokes, bounds, union=True)
                 mask = fill.copy()
                 mask.draw(stroke, (0, 0))
+                render_mask, render_fills = mask, fills
+                if kind == "特別渲染":
+                    # The stadium's authoring rectangle is stroke-only. Its
+                    # interior still describes the full decorative venue.
+                    render_fills, _, _ = _geometry(element, style, matrix, construction=True)
+                    render_mask = _fill_mask(render_fills, bounds, style["fill-rule"])
+                self.render_shapes.append(RenderShape(
+                    element.get("id", f"shape-{self.shape_count}"), kind,
+                    element.get(LABEL, element.get("id", "")), bounds.copy(), render_mask,
+                    tuple(lines), tuple(render_fills)))
                 if kind == CONSTRUCTION:
                     _paint(self.surface, mask, bounds, "white", 1)
                     construction.draw(mask, bounds.topleft)
@@ -342,6 +355,9 @@ class CampusMap:
         # fences still block roads, and no layer can make terrain's exterior walkable.
         if not terrain.count():
             raise ValueError("地圖缺少有效的 terrain 範圍。")
+        self.terrain_mask = terrain
+        self.construction_mask = construction
+        self.walkway_mask = walkways
         self.walkable.draw(terrain, (0, 0))
         self.walkable.erase(obstacles, (0, 0))
         self.walkable.draw(walkways, (0, 0))

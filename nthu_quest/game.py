@@ -9,12 +9,16 @@ from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest
 from .camera import Camera
+from .campus_renderer import CampusRenderer
+from .player_art import PlayerArt
 
 
 def main():
     parser = argparse.ArgumentParser(description="清大冒險島：校園探索原型")
     parser.add_argument("--smoke-test", action="store_true", help="離屏渲染一幀並結束")
     parser.add_argument("--screenshot", type=Path, help="儲存畫面到指定 PNG 路徑")
+    parser.add_argument("--overview", action="store_true", help="從校園全圖開始")
+    parser.add_argument("--at", nargs=2, type=float, metavar=("X", "Y"), help="預覽指定遊戲座標")
     args = parser.parse_args()
     if args.smoke_test:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -39,12 +43,22 @@ def main():
     try:
         camera = Camera()
         campus = CampusMap()
+        renderer = CampusRenderer(campus)
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
         raise SystemExit(f"無法載入校園地圖：{error}") from error
     start = campus.landmarks["新齋"].entrance
     target = campus.landmarks["第四綜合大樓"].entrance
     player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom))
+    if args.at:
+        if not all(math.isfinite(value) for value in args.at):
+            pygame.quit()
+            raise SystemExit("預覽座標必須是有限數字。")
+        player.position.update(args.at)
+    if args.overview:
+        camera.toggle()
+        camera.update(2)
+    player_art = PlayerArt()
     quest = FirstQuest()
     running = True
     clock = pygame.time.Clock()
@@ -64,15 +78,19 @@ def main():
                     player.position.update(start)
                     quest.reset()
         keys = pygame.key.get_pressed()
+        before = player.position.copy()
+        direction = (0, 0)
+        sprint = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
         if pygame.key.get_focused():
             direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                          int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
-            player.move(direction, dt, campus, keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT])
+            player.move(direction, dt, campus, sprint)
+        player_art.update(direction, dt, moving=player.position.distance_squared_to(before) > 1e-8, sprint=sprint)
         quest.update(player.position, target)
         screen.fill("#172b28")
         viewport = pygame.Rect(0, 112, 880, 660)
         camera.update(dt)
-        zoom, origin = camera.draw(screen, campus, player.position, viewport)
+        zoom, origin = renderer.draw(screen, camera, player.position, viewport, player_art.render())
         screen.set_clip(viewport)
 
         def project(point):
@@ -83,13 +101,12 @@ def main():
             p = project(point)
             pygame.draw.circle(screen, color, p, 12, 3)
             label = small_font.render(name, True, "#ffffff")
-            box = label.get_rect(midbottom=(p.x, p.y-17)).inflate(12, 6)
+            actor = project(player.position)
+            label_height = max(17, player_art.render().get_height()*zoom/2+12) if p.distance_to(actor) < 100 else 17
+            box = label.get_rect(midbottom=(p.x, p.y-label_height)).inflate(12, 6)
             pygame.draw.rect(screen, "#243c36", box, border_radius=5)
             screen.blit(label, label.get_rect(center=box.center))
-        p = project(player.position)
-        pygame.draw.circle(screen, "#173936", p+(0, 3), 10)
-        pygame.draw.circle(screen, "#ffffff", p, 9)
-        pygame.draw.circle(screen, "#df744d", p, 6)
+        renderer.apply_construction(screen, zoom, origin, viewport)
         # Compass remains visible when the destination lies outside the camera.
         vector = target - player.position
         if vector.length_squared() > 1 and not quest.completed:
