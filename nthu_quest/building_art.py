@@ -76,89 +76,302 @@ def _native_mask(mask):
         (mask.get_size()[0]*ART_SCALE, mask.get_size()[1]*ART_SCALE)))
 
 
+def _erode(mask, radius):
+    """Inset all outer boundaries and courtyard edges by a square clearance."""
+    result = mask.copy()
+    for _ in range(radius):
+        previous = result
+        result = previous.copy()
+        for offset in ((-1, -1), (0, -1), (1, -1), (-1, 0),
+                       (1, 0), (-1, 1), (0, 1), (1, 1)):
+            result = result.overlap_mask(previous, offset)
+    return result
+
+
+def _largest_rectangle(mask, minimum=8):
+    """Largest usable rectangle, rather than the footprint's bounding box."""
+    width, height = mask.get_size()
+    heights = [0] * width
+    best, best_area = None, 0
+    # Read the binary footprint once. Avoid a Python -> Pygame call for every
+    # pixel of every rectangle pass during the initial campus render.
+    bitmap = pygame.Surface(mask.get_size(), depth=8)
+    mask.to_surface(bitmap, setcolor=(255, 255, 255), unsetcolor=(0, 0, 0))
+    pixels, pitch = bitmap.get_buffer().raw, bitmap.get_pitch()
+    for y in range(height):
+        row = pixels[y*pitch:y*pitch+width]
+        heights = [value+1 if inside else 0 for value, inside in zip(heights, row)]
+        stack = []
+        for x in range(width+1):
+            level = heights[x] if x < width else 0
+            start = x
+            while stack and stack[-1][1] > level:
+                left, tall = stack.pop()
+                wide = x-left
+                area = wide*tall
+                if min(wide, tall) >= minimum and area > best_area:
+                    best, best_area = pygame.Rect(left, y-tall+1, wide, tall), area
+                start = left
+            if not stack or stack[-1][1] < level:
+                stack.append((start, level))
+    return best
+
+
+def _roof_layout(mask, rings):
+    """Find straight wing regions inside a rotated, already inset footprint."""
+    edges = [b-a for ring in rings for a, b in zip(ring, ring[1:]+ring[:1])
+             if a.distance_squared_to(b) > .01]
+    along = max(edges, key=lambda v: v.length_squared()).normalize() if edges else pygame.Vector2(1, 0)
+    if along.x < 0 or (along.x == 0 and along.y < 0):
+        along = -along
+    angle = math.degrees(math.atan2(along.y, along.x))
+    safe = _erode(mask, 4)
+    stencil = safe.to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0))
+    aligned = pygame.mask.from_surface(pygame.transform.rotate(stencil, angle))
+    center, aligned_center = pygame.Vector2(mask.get_size())/2, pygame.Vector2(aligned.get_size())/2
+
+    def point(x, y):
+        return center+(pygame.Vector2(x, y)-aligned_center).rotate(angle)
+
+    # The partition is a placement guide, not the rendered outline. Search a
+    # conservative coarse occupancy grid and validate every actual fixture in
+    # native pixels afterwards. This keeps 100+ roofs from doing six full-size
+    # Python histogram scans during loading.
+    step = 4 if min(aligned.get_size()) >= 40 else 2 if min(aligned.get_size()) >= 20 else 1
+    conservative = _erode(aligned, step-1) if step > 1 else aligned
+    coarse_size = tuple(max(1, math.ceil(d/step)) for d in aligned.get_size())
+    available = pygame.mask.from_surface(pygame.transform.scale(
+        conservative.to_surface(setcolor=(255, 255, 255, 255), unsetcolor=(0, 0, 0, 0)), coarse_size))
+    scale_x, scale_y = aligned.get_size()[0]/coarse_size[0], aligned.get_size()[1]/coarse_size[1]
+    regions = []
+    for _ in range(6):
+        region = _largest_rectangle(available, minimum=max(2, math.ceil(8/step)))
+        if region is None or region.width*region.height*scale_x*scale_y < 100:
+            break
+        regions.append(pygame.Rect(round(region.x*scale_x), round(region.y*scale_y),
+                                   round(region.width*scale_x), round(region.height*scale_y)))
+        available.erase(pygame.Mask(region.size, fill=True), region.topleft)
+        if available.count()*scale_x*scale_y < 100:
+            break
+    return safe, regions, point
+
+
+def _curved_hall_bounds(rings):
+    """Find a run of short traced edges beside a building's straight wing."""
+    candidates = []
+    for ring in rings:
+        lengths = [a.distance_to(b) for a, b in zip(ring, ring[1:]+ring[:1])]
+        if not lengths:
+            continue
+        threshold = max(lengths)*.22
+        short = [length <= threshold for length in lengths]
+        # A fully rounded contour has no long straight wing to compare with.
+        if len(ring) >= 16 and max(lengths) <= min(lengths)*1.8:
+            candidates.append(ring)
+            continue
+        run = []
+        for index in range(len(ring)*2):
+            if short[index % len(ring)]:
+                run.append(ring[index % len(ring)])
+                if len(run) > len(ring):
+                    run.pop(0)
+            else:
+                if len(run) >= 6:
+                    candidates.append(run+[ring[index % len(ring)]])
+                run = []
+    if not candidates:
+        return None
+    curve = max(candidates, key=len)
+    xs, ys = [p.x for p in curve], [p.y for p in curve]
+    return pygame.Rect(math.floor(min(xs)), math.floor(min(ys)),
+                       math.ceil(max(xs)-min(xs)), math.ceil(max(ys)-min(ys)))
+
+
+def _roof_features(mask, rings, profile, identifier, layout=None):
+    """Return only complete roof fixtures, each with an inset footprint fit.
+
+    The returned canvases deliberately keep their alpha outlines for regression
+    tests: a skylight, planter, shadow or rooftop machine is never merely cut
+    off at a concave footprint edge.
+    """
+    safe, regions, point = layout if layout is not None else _roof_layout(mask, rings)
+    features = []
+    occupied = pygame.Mask(mask.get_size())
+    base, dark, light = ROOFS[profile.roof_color]
+    rng = Random(seed_for((identifier, "roof-fixtures")))
+
+    def canvas():
+        return pygame.Surface(mask.get_size(), pygame.SRCALPHA)
+
+    def panel(image, color, rect, inset=0, shift=(0, 0)):
+        rect = rect.inflate(-inset*2, -inset*2).move(shift)
+        if rect.width < 1 or rect.height < 1:
+            return
+        pygame.draw.polygon(image, color, [point(x, y) for x, y in
+            (rect.topleft, (rect.right-1, rect.top),
+             (rect.right-1, rect.bottom-1), (rect.left, rect.bottom-1))])
+
+    def add(kind, image):
+        ink = pygame.mask.from_surface(image)
+        if (ink.count() and safe.overlap_area(ink, (0, 0)) == ink.count()
+                and occupied.overlap(ink, (0, 0)) is None):
+            features.append((kind, image))
+            occupied.draw(ink, (0, 0))
+            return True
+        return False
+
+    def fit_rect(region, wide, tall, across=0, along=0):
+        # Small fixtures follow the wing's own long axis, including transverse
+        # arms of an L/U shape after the dominant orientation is resolved.
+        vertical = region.height > region.width
+        w, h = (tall, wide) if vertical else (wide, tall)
+        center = pygame.Vector2(region.center)
+        center += pygame.Vector2(across, along) if vertical else pygame.Vector2(along, across)
+        return pygame.Rect(round(center.x-w/2), round(center.y-h/2), w, h)
+
+    treatment = profile.roof
+    hall_placed = False
+    if treatment == "library":
+        curve = _curved_hall_bounds(rings)
+        if curve is not None:
+            # The circular reading hall belongs to the curved source wing,
+            # rather than the center of the rectangular library footprint.
+            for fraction in (.82, .74, .66, .58):
+                image = canvas()
+                center = pygame.Vector2(curve.center)
+                wide, tall = curve.width*fraction, curve.height*fraction
+                for color, factor, delta in ((dark, 1, (1, 2)),
+                    ("#c8c9b8", .97, (0, 0)), ("#81959a", .55, (0, 0)),
+                    ("#a6b6b1", .34, (0, 0))):
+                    middle = center+pygame.Vector2(delta)
+                    pygame.draw.polygon(image, color, [
+                        middle+pygame.Vector2(wide*factor/2*math.cos(i*math.tau/64),
+                                              tall*factor/2*math.sin(i*math.tau/64))
+                        for i in range(64)])
+                if add("library-hall", image):
+                    hall_placed = True
+                    break
+    for region_index, region in enumerate(regions):
+        length, breadth = max(region.size), min(region.size)
+        if breadth < 12 or length < 19:
+            continue
+        if treatment == "library" and region_index == 0 and not hall_placed:
+            # Place the characteristic rounded hall within a genuinely usable
+            # part of the library footprint, with the rectangular wing beside
+            # it. Neither is a clipped stamp over the whole building's box.
+            hall = fit_rect(region, min(round(length*.65), 72), min(round(breadth*.72), 50))
+            image = canvas()
+            center = pygame.Vector2(hall.center)
+            def oval(color, width, height, delta=(0, 0)):
+                middle = center+pygame.Vector2(delta)
+                points = [point(middle.x+width/2*math.cos(i*math.tau/64),
+                                middle.y+height/2*math.sin(i*math.tau/64)) for i in range(64)]
+                pygame.draw.polygon(image, color, points)
+            oval(dark, hall.width, hall.height, (1, 2))
+            oval("#c8c9b8", max(4, hall.width-3), max(4, hall.height-4))
+            oval("#81959a", max(3, round(hall.width*.51)), max(3, round(hall.height*.44)))
+            oval("#a6b6b1", max(2, round(hall.width*.32)), max(2, round(hall.height*.26)))
+            hall_placed = add("library-hall", image)
+        if treatment == "skylight" or (treatment == "library" and region_index == 0):
+            fixture = fit_rect(region, min(42, max(10, round(length*.56))),
+                               min(16, max(6, round(breadth*.42))))
+            image = canvas()
+            panel(image, dark, fixture, shift=(1, 2))
+            panel(image, "#b2c0ba", fixture)
+            panel(image, "#4d7181", fixture, inset=1)
+            panel(image, "#95b1b4", fixture, inset=2)
+            vertical = fixture.height > fixture.width
+            total = fixture.height if vertical else fixture.width
+            for distance in range(6, total-2, 6):
+                start = (fixture.left+1, fixture.top+distance) if vertical else (fixture.left+distance, fixture.top+1)
+                stop = (fixture.right-2, fixture.top+distance) if vertical else (fixture.left+distance, fixture.bottom-2)
+                pygame.draw.line(image, "#5e7a88", point(*start), point(*stop))
+            add("skylight", image)
+        if treatment == "garden":
+            for across in (-max(3, breadth//5), max(3, breadth//5)):
+                fixture = fit_rect(region, min(35, max(10, round(length*.56))), 5, across=across)
+                image = canvas()
+                panel(image, dark, fixture, shift=(1, 2))
+                panel(image, "#cec8a6", fixture)
+                panel(image, "#46674f", fixture, inset=1)
+                panel(image, "#8f9e67", fixture, inset=2)
+                add("roof-garden", image)
+        if treatment in ("terrace", "parapet", "mechanical", "flat"):
+            count = min(3 if treatment == "mechanical" else 2, max(1, length//40))
+            for index in range(count):
+                distance = (index-(count-1)/2)*min(20, length/(count+1))
+                fixture = fit_rect(region, 9, 6, along=distance,
+                                   across=rng.choice((-1, 1))*min(3, max(0, breadth//7)))
+                image = canvas()
+                panel(image, dark, fixture.inflate(2, 1), shift=(1, 2))
+                panel(image, "#c8c9b7", fixture)
+                panel(image, "#87988f", fixture, inset=1)
+                if fixture.width > fixture.height:
+                    for x in range(fixture.left+2, fixture.right-1, 2):
+                        pygame.draw.line(image, "#5d766f", point(x, fixture.top+2), point(x, fixture.bottom-2))
+                else:
+                    for y in range(fixture.top+2, fixture.bottom-1, 2):
+                        pygame.draw.line(image, "#5d766f", point(fixture.left+2, y), point(fixture.right-2, y))
+                add("roof-machine", image)
+    return features
+
+
 def _roof(mask, rings, profile, identifier):
     base, dark, light = ROOFS[profile.roof_color]
     image = pygame.Surface(mask.get_size(), pygame.SRCALPHA)
     image.fill(base)
-    rng = Random(seed_for(identifier))
     width, height = image.get_size()
-    # Small connected pixel clusters, never a smooth noise or gradient filter.
-    for _ in range(max(1, width*height//42)):
-        x, y = rng.randrange(width), rng.randrange(height)
-        pygame.draw.rect(image, rng.choice((dark, light, base)),
-                         (x, y, rng.choice((1, 2, 3)), 1))
-    edges = [b-a for ring in rings for a, b in zip(ring, ring[1:]+ring[:1])]
-    along = max(edges, key=lambda v: v.length_squared()).normalize()
-    if along.x < 0:
-        along = -along
-    across = along.rotate(90)
-    points = [p for ring in rings for p in ring]
-    us, vs = [p.dot(along) for p in points], [p.dot(across) for p in points]
-    left, top, right, bottom = min(us), min(vs), max(us), max(vs)
-    w, h = right-left, bottom-top
-
-    def panel(color, u0, v0, u1, v1):
-        pygame.draw.polygon(image, color, [along*(left+w*u)+across*(top+h*v)
-                            for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
-
+    rng = Random(seed_for(identifier))
+    layout = _roof_layout(mask, rings)
+    safe, regions, point = layout
     treatment = profile.roof
-    if treatment in ("ridge", "metal", "barrel"):
-        if treatment == "ridge":
-            panel(light, 0, 0, 1, .48)
-            panel(dark, 0, .51, 1, 1)
-        elif treatment == "barrel":
-            for i, color in enumerate((dark, base, light, light, base, dark)):
-                panel(color, 0, i/6, 1, (i+1)/6)
-        for v in range(math.floor(top), math.ceil(bottom), 4):
-            pygame.draw.line(image, dark, along*left+across*v,
-                             along*right+across*v)
-            pygame.draw.line(image, light, along*left+across*(v+1),
-                             along*right+across*(v+1))
-        if treatment == "ridge":
-            pygame.draw.line(image, "#d2d4ba", along*left+across*((top+bottom)/2),
-                             along*right+across*((top+bottom)/2), 2)
-    else:
-        for v in range(math.floor(top), math.ceil(bottom), 12):
-            pygame.draw.line(image, dark, along*left+across*v, along*right+across*v)
-        if treatment in ("terrace", "garden", "parapet", "mechanical"):
-            panel(dark, .12, .17, .88, .83)
-            panel(light, .12, .13, .88, .74)
-            panel(base, .17, .20, .83, .69)
-        if treatment == "garden":
-            for lo, hi in ((.22, .46), (.54, .78)):
-                panel("#3c6050", lo, .29, hi, .65)
-                panel("#829864", lo+.02, .30, hi-.02, .58)
-        if treatment == "skylight":
-            panel("#384f64", .24, .29, .76, .65)
-            panel("#8ca9b1", .26, .30, .74, .58)
-            for u in (.35, .46, .57, .68):
-                panel("#4e6979", u, .30, u+.018, .61)
-        if treatment == "library":
-            # Curved front hall and the tall, rectangular rear library wing.
-            pygame.draw.ellipse(image, dark, (width*.05, height*.08, width*.57, height*.66))
-            pygame.draw.ellipse(image, "#c4c8b7", (width*.07, height*.06, width*.52, height*.58))
-            pygame.draw.ellipse(image, "#718d95", (width*.18, height*.19, width*.29, height*.29))
-            panel(light, .17, .61, .91, .89)
-            panel("#6f8d8e", .20, .65, .88, .82)
-        if treatment in ("parapet", "terrace", "mechanical", "flat"):
-            count = min(10, max(1, width*height//3200))
-            for _ in range(count):
-                if width < 15 or height < 13:
-                    break
-                x, y = rng.randrange(4, width-10), rng.randrange(4, height-9)
-                if not mask.get_at((x+4, y+3)):
-                    continue
-                pygame.draw.rect(image, dark, (x+2, y+3, 8, 6))
-                pygame.draw.rect(image, "#c0c5b3", (x, y, 8, 5))
-                pygame.draw.line(image, "#7d8d87", (x+1, y+2), (x+6, y+2))
-    # Large flat roof panels still need hand-sized pixel clusters after the
-    # inset/terrace fills above. Sparse paired pixels keep their broad color
-    # masses while avoiding a perfectly uniform vector-looking center.
+    # Recesses trace every outer/courtyard boundary, including each wing and
+    # concave corner. They cannot turn into a clipped bounding-box rectangle.
+    if treatment in ("terrace", "garden", "parapet", "mechanical", "library"):
+        _erode(mask, 3).to_surface(image, setcolor=dark, unsetcolor=None)
+        _erode(mask, 5).to_surface(image, setcolor=light, unsetcolor=None)
+        _erode(mask, 7).to_surface(image, setcolor=base, unsetcolor=None)
+    pattern = pygame.Surface(mask.get_size(), pygame.SRCALPHA)
+    for region in regions:
+        vertical = region.height > region.width
+        length, breadth = max(region.size), min(region.size)
+        # Wing-local transverse ribs. No long line crosses a courtyard or cuts
+        # diagonally through an unrelated wing of a concave building.
+        pitch = 4 if treatment in ("ridge", "barrel", "metal") else 11
+        start = region.left if vertical else region.top
+        stop = region.right if vertical else region.bottom
+        for value in range(start+2, stop-2, pitch):
+            a = (value, region.top+1) if vertical else (region.left+1, value)
+            b = (value, region.bottom-2) if vertical else (region.right-2, value)
+            pygame.draw.line(pattern, dark, point(*a), point(*b))
+            if treatment in ("ridge", "barrel", "metal"):
+                a2, b2 = pygame.Vector2(a), pygame.Vector2(b)
+                shift = pygame.Vector2(1, 0) if vertical else pygame.Vector2(0, 1)
+                pygame.draw.line(pattern, light, point(*(a2+shift)), point(*(b2+shift)))
+        if treatment in ("ridge", "barrel") and breadth >= 12:
+            middle = region.centerx if vertical else region.centery
+            a = (middle, region.top+1) if vertical else (region.left+1, middle)
+            b = (middle, region.bottom-2) if vertical else (region.right-2, middle)
+            pygame.draw.line(pattern, "#d4d8be", point(*a), point(*b), 2)
+            # Tight neighboring planes supply a pitched roof rather than a
+            # large light/dark rectangle pasted over the complete footprint.
+            shift = pygame.Vector2(3, 0) if vertical else pygame.Vector2(0, 3)
+            pygame.draw.line(pattern, dark, point(*(pygame.Vector2(a)+shift)),
+                             point(*(pygame.Vector2(b)+shift)), 2)
+    pattern.blit(safe.to_surface(setcolor=(255, 255, 255, 255),
+                                unsetcolor=(0, 0, 0, 0)), (0, 0),
+                 special_flags=pygame.BLEND_RGBA_MULT)
+    image.blit(pattern, (0, 0))
+    for _, detail in _roof_features(mask, rings, profile, identifier, layout):
+        image.blit(detail, (0, 0))
+    # Pixel clusters remain subordinate to the usable roof surfaces and seams.
     for _ in range(max(1, width*height//32)):
         x, y = rng.randrange(width), rng.randrange(height)
-        color = image.get_at((x, y))
-        color = _shade(color, rng.choice((.92, 1.07)))
-        pygame.draw.line(image, color, (x, y), (min(width-1, x+rng.choice((0, 1, 2))), y))
+        if safe.get_at((x, y)):
+            color = _shade(image.get_at((x, y)), rng.choice((.94, 1.05)))
+            image.set_at((x, y), color)
+            if x+1 < width and safe.get_at((x+1, y)) and rng.random() < .55:
+                image.set_at((x+1, y), color)
     for offset, color in (((-2, -2), dark), ((1, 1), light)):
         rim = mask.copy()
         rim.erase(mask, offset)
