@@ -7,9 +7,12 @@ class Player:
     RADIUS = 5
     HEAD_ON_DEAD_ZONE = 3  # Degrees away from the inward wall normal.
 
-    def __init__(self, position, radius=RADIUS):
+    def __init__(self, position, radius=RADIUS, speed=SPEED):
         self.position = pygame.Vector2(position)
         self.radius = radius
+        self.speed = float(speed)
+        if not math.isfinite(self.speed) or self.speed <= 0:
+            raise ValueError("移動速度必須是大於 0 的有限數字。")
 
     def _wall_normal(self, contact, campus):
         """Estimate the local collision boundary, including oblique SVG edges.
@@ -55,7 +58,7 @@ class Player:
         direction = pygame.Vector2(direction)
         if not direction.length_squared():
             return
-        delta = direction.normalize() * self.SPEED * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
+        delta = direction.normalize() * self.speed * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
         # Small steps prevent tunneling. Project the remaining movement onto the
         # local wall tangent; do not redirect the entire speed along the wall.
         steps = max(1, math.ceil(delta.length() / 2))

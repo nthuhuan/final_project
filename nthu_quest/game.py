@@ -11,6 +11,7 @@ from .quest import FirstQuest
 from .camera import Camera
 from .campus_renderer import CampusRenderer
 from .player_art import PlayerArt
+from .settings import load_move_speed
 
 
 def main():
@@ -42,6 +43,7 @@ def main():
     pygame.display.flip()
     try:
         camera = Camera()
+        move_speed = load_move_speed()
         campus = CampusMap()
         renderer = CampusRenderer(campus)
     except (ValueError, OSError, KeyError) as error:
@@ -49,7 +51,7 @@ def main():
         raise SystemExit(f"無法載入校園地圖：{error}") from error
     start = campus.landmarks["新齋"].entrance
     target = campus.landmarks["第四綜合大樓"].entrance
-    player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom))
+    player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom), speed=move_speed)
     if args.at:
         if not all(math.isfinite(value) for value in args.at):
             pygame.quit()
