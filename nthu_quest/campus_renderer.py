@@ -13,6 +13,7 @@ from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
                              fence_props)
 from .building_art import building_props
 from .special_art import special_ground, special_props
+from .path_materials import PathMaterials
 
 CHUNK = 256
 FOREST_CELL = 128
@@ -48,6 +49,7 @@ class CampusRenderer:
         self.overview = None
         self._background_tile = None
         self._edges = {}
+        self.path_materials = PathMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
         self.built_mask = pygame.Mask(campus.size)
         self.white_patches = []
@@ -214,8 +216,6 @@ class CampusRenderer:
                 self._texture(image, material, mask, origin)
                 if kind == "water":
                     self._rim(image, shape, rect, 2, "#789b79")
-                elif kind == "小徑" and material != "deck":
-                    self._rim(image, shape, rect, 1, "#8c7c57")
             if kind == "停車位":
                 markings = pygame.Surface(image.get_size(), pygame.SRCALPHA)
                 for points, closed in shape.lines:
@@ -224,6 +224,7 @@ class CampusRenderer:
                         pygame.draw.lines(markings, "#eeeeda", True, local, 1)
                 markings.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
                 image.blit(markings, (0, 0))
+        self.path_materials.finish(image, rect)
         self.chunks[cell] = image
         if len(self.chunks) > 48:
             self.chunks.popitem(last=False)
