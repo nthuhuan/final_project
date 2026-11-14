@@ -102,6 +102,7 @@ class PixelRendererTests(unittest.TestCase):
     def test_overview_margins_are_plain_and_use_prepared_cache(self):
         renderer = CampusRenderer(self.scene([], terrain='<rect x="240" y="240" width="320" height="320"/>'))
         class FixedCamera:
+            overview = True
             def transform(self, size, position, viewport):
                 return .5, pygame.Vector2(50, 50)
         screen = pygame.Surface((200, 200))
@@ -111,7 +112,8 @@ class PixelRendererTests(unittest.TestCase):
             self.assertEqual(build.call_count, 1)
         self.assertEqual(screen.get_at((20, 70)), pygame.Color("#172b28"))
         self.assertEqual(screen.get_at((170, 100)), pygame.Color("#172b28"))
-        self.assertNotEqual(screen.get_at((55, 55)), pygame.Color("#172b28"))
+        self.assertEqual(screen.get_at((55, 55)), pygame.Color("#172b28"))
+        self.assertNotEqual(screen.get_at((85, 85)), pygame.Color("#172b28"))
 
     def test_foreground_stays_opaque_and_uses_ground_depth(self):
         renderer = CampusRenderer(self.scene([]))

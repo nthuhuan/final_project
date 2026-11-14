@@ -49,11 +49,14 @@ class CampusRenderer:
         self.specials = {}
         self.decks = {}
         self.overview = None
+        self.normal_overview = None
+        self.terrain_only = False
         self._edges = {}
         self.path_materials = PathMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
         self.built_mask = pygame.Mask(campus.size)
         self.white_patches = []
+        self.terrain_white_patches = []
         for shape in self.shapes:
             if shape.kind == "山壁":
                 self.forest_mask.draw(shape.mask, shape.bounds.topleft)
@@ -61,6 +64,9 @@ class CampusRenderer:
                 self.built_mask.draw(shape.mask, shape.bounds.topleft)
             if shape.kind == "打造未來的清華":
                 self.white_patches.append((shape.bounds, _mask_image(shape.mask)))
+                local_terrain = _part(campus.terrain_mask, (0, 0), shape.bounds)
+                self.terrain_white_patches.append((shape.bounds,
+                    _mask_image(shape.mask.overlap_mask(local_terrain, (0, 0)))))
             if shape.kind in {"terrain", "草皮", "山壁", "road", "water", "小徑", "階梯", "停車位", "特別渲染"}:
                 for cell in self._cells(shape.bounds, CHUNK):
                     self.ground_cells[cell].append(shape)
@@ -114,7 +120,7 @@ class CampusRenderer:
             self.forest_cells.move_to_end(cell)
         return self.forest_cells[cell]
 
-    def visible_props(self, rect):
+    def visible_props(self, rect, terrain_only=False):
         """rect uses art pixels; index the artwork extent, including roofs."""
         rect = rect.clip(pygame.Rect(0, 0, self.campus.size[0]*S, self.campus.size[1]*S))
         if not rect.w or not rect.h:
@@ -126,7 +132,9 @@ class CampusRenderer:
         world = pygame.Rect(rect.x//S, rect.y//S, math.ceil(rect.w/S), math.ceil(rect.h/S))
         # Roots outside the viewport can have visible canopies inside it.
         for cell in self._cells(world.inflate(100, 120), FOREST_CELL):
-            props.extend(p for p in self._forest(cell) if p.rect.colliderect(rect))
+            props.extend(p for p in self._forest(cell) if p.rect.colliderect(rect)
+                         and (not terrain_only or self._get(self.campus.terrain_mask,
+                              (p.rect.x+p.image.get_width()*24/50)/S, p.depth)))
         return sorted(props, key=lambda p: p.depth)
 
     def _shape_mask(self, shape, rect):
@@ -236,17 +244,22 @@ class CampusRenderer:
             self.chunks.popitem(last=False)
         return image
 
-    def _region(self, world, position=None, player_image=None):
+    def _region(self, world, position=None, player_image=None, terrain_only=False):
         native = pygame.Rect(world.x*S, world.y*S, world.w*S, world.h*S)
-        image = pygame.Surface(native.size)
-        image.fill("#172b28")
+        image = pygame.Surface(native.size, pygame.SRCALPHA if terrain_only else 0)
+        image.fill((0, 0, 0, 0) if terrain_only else "#172b28")
+        terrain = None
+        if terrain_only:
+            terrain = _part(self.campus.terrain_mask, (0, 0), world).scale(native.size)
+            if not terrain.count():
+                return image
         # The SVG viewBox is the paper boundary. Both ground and overhanging
         # crowns stop there, independently of the camera's visible rectangle.
         image.set_clip(pygame.Rect(-native.x, -native.y, self.campus.size[0]*S, self.campus.size[1]*S))
         paper = world.clip(pygame.Rect((0, 0), self.campus.size))
         for cell in self._cells(paper, CHUNK) if paper.w and paper.h else ():
             image.blit(self._ground_chunk(cell), (cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y))
-        props = self.visible_props(native)
+        props = self.visible_props(native, terrain_only=terrain_only)
         player_rect = None
         if player_image is not None and position is not None:
             player_rect = player_image.get_rect(midbottom=(round(position[0]*S)-native.x,
@@ -261,11 +274,14 @@ class CampusRenderer:
             image.blit(prop.image, local)
         if player_rect is not None and not drawn:
             image.blit(player_image, player_rect)
+        if terrain_only:
+            image.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return image
 
-    def _make_overview(self):
+    def _make_overview(self, terrain_only=True):
         scale = .25
-        overview = pygame.Surface((math.ceil(self.campus.size[0]*scale), math.ceil(self.campus.size[1]*scale)))
+        overview = pygame.Surface((math.ceil(self.campus.size[0]*scale), math.ceil(self.campus.size[1]*scale)),
+                                  pygame.SRCALPHA if terrain_only else 0)
         for cy in range(math.ceil(self.campus.size[1]/CHUNK)):
             for cx in range(math.ceil(self.campus.size[0]/CHUNK)):
                 # Prefilter only when collapsing many native pixels into one
@@ -273,32 +289,38 @@ class CampusRenderer:
                 # Composite at native resolution first, including neighboring
                 # crowns, so separate tiny translucent trees cannot change
                 # forest brightness across the original canvas boundary.
-                native = self._region(pygame.Rect(cx*CHUNK, cy*CHUNK, CHUNK, CHUNK))
+                native = self._region(pygame.Rect(cx*CHUNK, cy*CHUNK, CHUNK, CHUNK), terrain_only=terrain_only)
                 tile = pygame.transform.smoothscale(native, (CHUNK//4, CHUNK//4))
                 overview.blit(tile, (cx*CHUNK//4, cy*CHUNK//4))
-        self.overview = overview
+        if terrain_only:
+            self.overview = overview
+        else:
+            self.normal_overview = overview
 
-    def prepare_overview(self):
+    def prepare_overview(self, terrain_only=True):
         """Warm the static paper thumbnail while the loading screen is up."""
-        if self.overview is None:
-            self._make_overview()
+        cached = self.overview if terrain_only else self.normal_overview
+        if cached is None:
+            self._make_overview(terrain_only=terrain_only)
 
     def draw(self, screen, camera, position, viewport, player_image=None):
         zoom, origin = camera.transform(self.campus.size, position, viewport)
+        self.terrain_only = bool(getattr(camera, "overview", False) or getattr(camera, "blend", 0) > 0)
         previous = screen.get_clip()
         screen.set_clip(viewport)
+        screen.fill("#172b28", viewport)
         corner = (pygame.Vector2(viewport.topleft)-origin)/zoom
         world = pygame.Rect(math.floor(corner.x), math.floor(corner.y),
                             math.ceil(viewport.w/zoom)+2, math.ceil(viewport.h/zoom)+2)
         if zoom >= .8:
-            image = self._region(world, position, player_image)
+            image = self._region(world, position, player_image, terrain_only=self.terrain_only)
             size = max(1, round(world.w*zoom)), max(1, round(world.h*zoom))
             screen.blit(pygame.transform.scale(image, size),
                         (round(world.x*zoom+origin.x), round(world.y*zoom+origin.y)))
         else:
-            self.prepare_overview()
+            self.prepare_overview(terrain_only=self.terrain_only)
             screen.fill("#172b28", viewport)
-            overview = self.overview
+            overview = self.overview if self.terrain_only else self.normal_overview
             if player_image is not None:
                 # Render the actor's surroundings again so overview retains
                 # proper depth instead of an always-on-top dot.
@@ -310,11 +332,13 @@ class CampusRenderer:
                 left, top = math.floor(patch.left/4)*4, math.floor(patch.top/4)*4
                 right, bottom = math.ceil(patch.right/4)*4, math.ceil(patch.bottom/4)*4
                 patch = pygame.Rect(left, top, right-left, bottom-top)
-                image = self._region(patch, position, actor)
+                image = self._region(patch, position, actor, terrain_only=self.terrain_only)
                 # Use exactly the same global four-world-pixel grid and final
                 # resampling as the cached map. This prevents a moving square
                 # of differently filtered grass around the overview actor.
                 overview = overview.copy()
+                overview.fill((0, 0, 0, 0) if self.terrain_only else "#172b28",
+                              pygame.Rect(patch.x//4, patch.y//4, patch.w//4, patch.h//4))
                 overview.blit(pygame.transform.smoothscale(image, (patch.w//4, patch.h//4)),
                               (patch.x//4, patch.y//4))
             screen.blit(pygame.transform.scale(overview,
@@ -328,7 +352,8 @@ class CampusRenderer:
         """Last world-space pass, also after world labels: absolutely white."""
         previous = screen.get_clip()
         screen.set_clip(viewport)
-        for bounds, image in self.white_patches:
+        patches = self.terrain_white_patches if self.terrain_only else self.white_patches
+        for bounds, image in patches:
             top = pygame.Vector2(bounds.topleft)*zoom+origin
             projected = pygame.Rect(round(top.x), round(top.y), math.ceil(bounds.w*zoom), math.ceil(bounds.h*zoom))
             if not projected.colliderect(viewport):

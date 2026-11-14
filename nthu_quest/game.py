@@ -50,6 +50,8 @@ def main():
         text("正在建立校園全圖…", (50, 50), large=True)
         pygame.display.flip()
         renderer.prepare_overview()
+        if camera.follow_zoom < .8:
+            renderer.prepare_overview(terrain_only=False)
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
         raise SystemExit(f"無法載入校園地圖：{error}") from error
