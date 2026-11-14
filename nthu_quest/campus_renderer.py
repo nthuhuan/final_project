@@ -14,6 +14,7 @@ from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
 from .building_art import building_props
 from .special_art import special_ground, special_props
 from .path_materials import PathMaterials
+from .deck_art import deck_image
 
 CHUNK = 256
 FOREST_CELL = 128
@@ -46,6 +47,7 @@ class CampusRenderer:
         self.ground_cells = defaultdict(list)
         self.props = []
         self.specials = {}
+        self.decks = {}
         self.overview = None
         self._edges = {}
         self.path_materials = PathMaterials(campus)
@@ -63,6 +65,8 @@ class CampusRenderer:
                 for cell in self._cells(shape.bounds, CHUNK):
                     self.ground_cells[cell].append(shape)
         for shape in self.shapes:
+            if shape.kind == "小徑" and any(word in shape.name for word in ("棧", "橋")):
+                self.decks[shape.id] = deck_image(shape)
             if shape.kind == "buildings":
                 self.props.extend(building_props(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
@@ -207,11 +211,14 @@ class CampusRenderer:
                 image.blit(layer, (0, 0))
             elif kind == "階梯":
                 self._stairs(image, shape, rect, mask)
+            elif shape.id in self.decks:
+                layer = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+                layer.blit(self.decks[shape.id], ((shape.bounds.x-rect.x)*S, (shape.bounds.y-rect.y)*S))
+                layer.blit(_mask_image(mask), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+                image.blit(layer, (0, 0))
             else:
                 material = {"terrain": "terrain", "草皮": "lawn", "山壁": "forest",
                             "road": "road", "water": "water", "小徑": "path", "停車位": "road"}[kind]
-                if kind == "小徑" and any(word in shape.name for word in ("棧", "橋")):
-                    material = "deck"
                 self._texture(image, material, mask, origin)
                 if kind == "water":
                     self._rim(image, shape, rect, 2, "#789b79")
