@@ -46,6 +46,10 @@ def main():
         move_speed = load_move_speed()
         campus = CampusMap()
         renderer = CampusRenderer(campus)
+        screen.fill("#172b28")
+        text("正在建立校園全圖…", (50, 50), large=True)
+        pygame.display.flip()
+        renderer.prepare_overview()
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
         raise SystemExit(f"無法載入校園地圖：{error}") from error

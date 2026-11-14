@@ -47,7 +47,6 @@ class CampusRenderer:
         self.props = []
         self.specials = {}
         self.overview = None
-        self._background_tile = None
         self._edges = {}
         self.path_materials = PathMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
@@ -92,6 +91,8 @@ class CampusRenderer:
 
     def _forest_allowed(self, x, y):
         campus = self.campus
+        if not (0 <= x < campus.size[0] and 0 <= y < campus.size[1]):
+            return False
         if not self._get(campus.terrain_mask, x, y):
             return True
         return (self._get(self.forest_mask, x, y) and
@@ -111,6 +112,9 @@ class CampusRenderer:
 
     def visible_props(self, rect):
         """rect uses art pixels; index the artwork extent, including roofs."""
+        rect = rect.clip(pygame.Rect(0, 0, self.campus.size[0]*S, self.campus.size[1]*S))
+        if not rect.w or not rect.h:
+            return []
         indices = set()
         for cell in self._cells(rect, FOREST_CELL*S):
             indices.update(self.prop_cells.get(cell, ()))
@@ -228,7 +232,12 @@ class CampusRenderer:
     def _region(self, world, position=None, player_image=None):
         native = pygame.Rect(world.x*S, world.y*S, world.w*S, world.h*S)
         image = pygame.Surface(native.size)
-        for cell in self._cells(world, CHUNK):
+        image.fill("#172b28")
+        # The SVG viewBox is the paper boundary. Both ground and overhanging
+        # crowns stop there, independently of the camera's visible rectangle.
+        image.set_clip(pygame.Rect(-native.x, -native.y, self.campus.size[0]*S, self.campus.size[1]*S))
+        paper = world.clip(pygame.Rect((0, 0), self.campus.size))
+        for cell in self._cells(paper, CHUNK) if paper.w and paper.h else ():
             image.blit(self._ground_chunk(cell), (cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y))
         props = self.visible_props(native)
         player_rect = None
@@ -262,18 +271,10 @@ class CampusRenderer:
                 overview.blit(tile, (cx*CHUNK//4, cy*CHUNK//4))
         self.overview = overview
 
-    def _forest_background(self):
-        if self._background_tile is None:
-            image = pygame.Surface((FOREST_CELL*S, FOREST_CELL*S))
-            _tile(image, make_texture("forest"))
-            props = []
-            for cy in (-1, 0, 1):
-                for cx in (-1, 0, 1):
-                    props.extend(forest_cell_props(cx, cy))
-            for prop in sorted(props, key=lambda p: p.depth):
-                image.blit(prop.image, prop.rect)
-            self._background_tile = image
-        return self._background_tile
+    def prepare_overview(self):
+        """Warm the static paper thumbnail while the loading screen is up."""
+        if self.overview is None:
+            self._make_overview()
 
     def draw(self, screen, camera, position, viewport, player_image=None):
         zoom, origin = camera.transform(self.campus.size, position, viewport)
@@ -288,12 +289,8 @@ class CampusRenderer:
             screen.blit(pygame.transform.scale(image, size),
                         (round(world.x*zoom+origin.x), round(world.y*zoom+origin.y)))
         else:
-            if self.overview is None:
-                self._make_overview()
-            # Fill even the overview's letterboxing with the same forest art.
-            tile_size = max(1, round(FOREST_CELL*zoom))
-            tile = pygame.transform.smoothscale(self._forest_background(), (tile_size, tile_size))
-            _tile_background(screen, tile, viewport, origin)
+            self.prepare_overview()
+            screen.fill("#172b28", viewport)
             overview = self.overview
             if player_image is not None:
                 # Render the actor's surroundings again so overview retains
@@ -339,10 +336,3 @@ class CampusRenderer:
                 screen.blit(scaled, (round((bounds.x+visible.x)*zoom+origin.x),
                                      round((bounds.y+visible.y)*zoom+origin.y)))
         screen.set_clip(previous)
-
-
-def _tile_background(screen, tile, viewport, origin):
-    w, h = tile.get_size()
-    for y in range(viewport.top+(round(origin.y)-viewport.top)%h-h, viewport.bottom, h):
-        for x in range(viewport.left+(round(origin.x)-viewport.left)%w-w, viewport.right, w):
-            screen.blit(tile, (x, y))

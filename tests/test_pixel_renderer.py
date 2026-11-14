@@ -80,7 +80,7 @@ class PixelRendererTests(unittest.TestCase):
         self.assertEqual(campus.walkable.count(), before.count())
         self.assertEqual(campus.walkable.overlap_area(before, (0, 0)), before.count())
 
-    def test_exterior_forest_fills_views_past_map_and_inside_terrain_holes(self):
+    def test_exterior_forest_stops_at_svg_paper_boundary(self):
         campus = self.scene([], terrain='<rect x="240" y="240" width="320" height="320"/>')
         renderer = CampusRenderer(campus)
         self.assertTrue(renderer._forest_allowed(10, 10))
@@ -89,11 +89,29 @@ class PixelRendererTests(unittest.TestCase):
         world = pygame.Rect(4100, 4100, 80, 70)
         self.assertFalse(campus.can_stand(world.center, radius=0))
         props = renderer.visible_props(pygame.Rect(world.x*2, world.y*2, world.w*2, world.h*2))
-        self.assertTrue(props, "The forest must continue beyond the original 4000-unit canvas")
+        self.assertFalse(props, "The forest must stop at the SVG paper boundary")
         image = renderer._region(world)
+        self.assertEqual(image.get_at((20, 20)), pygame.Color("#172b28"))
+        image = renderer._region(pygame.Rect(0, 0, 40, 40))
         colors = {image.get_at((x, y))[:3]
                   for y in range(0, image.get_height(), 3) for x in range(0, image.get_width(), 3)}
         self.assertGreater(len(colors), 10)
+        self.assertFalse(renderer._forest_allowed(-1, 20))
+        self.assertFalse(renderer._forest_allowed(200, 20))
+
+    def test_overview_margins_are_plain_and_use_prepared_cache(self):
+        renderer = CampusRenderer(self.scene([], terrain='<rect x="240" y="240" width="320" height="320"/>'))
+        class FixedCamera:
+            def transform(self, size, position, viewport):
+                return .5, pygame.Vector2(50, 50)
+        screen = pygame.Surface((200, 200))
+        with patch.object(renderer, "_make_overview", wraps=renderer._make_overview) as build:
+            renderer.prepare_overview()
+            renderer.draw(screen, FixedCamera(), (100, 100), screen.get_rect())
+            self.assertEqual(build.call_count, 1)
+        self.assertEqual(screen.get_at((20, 70)), pygame.Color("#172b28"))
+        self.assertEqual(screen.get_at((170, 100)), pygame.Color("#172b28"))
+        self.assertNotEqual(screen.get_at((55, 55)), pygame.Color("#172b28"))
 
     def test_foreground_stays_opaque_and_uses_ground_depth(self):
         renderer = CampusRenderer(self.scene([]))
