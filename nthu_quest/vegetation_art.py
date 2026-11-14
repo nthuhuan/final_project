@@ -232,31 +232,12 @@ def tree_prop(x, y, kind="樹木", seed=0, size=18):
     return Prop(image, rect, float(y), kind)
 
 
-def _inside(shape, x, y):
-    ix, iy = round(x - shape.bounds.x), round(y - shape.bounds.y)
-    return (0 <= ix < shape.mask.get_size()[0] and 0 <= iy < shape.mask.get_size()[1]
-            and bool(shape.mask.get_at((ix, iy))))
-
-
-def shape_trees(shape, decorative=False):
-    """Official tree shapes make one tree; lawns receive sparse free props."""
-    if not decorative:
-        x = shape.bounds.centerx
-        y = shape.bounds.bottom - max(1, shape.bounds.height * .10)
-        size = max(12, min(24, max(shape.bounds.width, shape.bounds.height) * 1.45))
-        return [tree_prop(x, y, shape.kind, seed_for(shape.id), size)]
-    result = []
-    # Anchor sampling uses world cells, so a large lawn stays open and readable.
-    spacing = 47
-    for gy in range(shape.bounds.top // spacing, shape.bounds.bottom // spacing + 1):
-        for gx in range(shape.bounds.left // spacing, shape.bounds.right // spacing + 1):
-            local = random.Random(seed_for((shape.id, gx, gy)))
-            if local.random() > .30:
-                continue
-            x, y = gx * spacing + local.randrange(8, spacing - 8), gy * spacing + local.randrange(8, spacing - 8)
-            if _inside(shape, x, y):
-                result.append(tree_prop(x, y, "樹木", local.randrange(100000), local.randrange(11, 16)))
-    return result
+def shape_trees(shape):
+    """Each authored tree shape becomes one tree of its explicit species."""
+    x = shape.bounds.centerx
+    y = shape.bounds.bottom - max(1, shape.bounds.height * .10)
+    size = max(12, min(24, max(shape.bounds.width, shape.bounds.height) * 1.45))
+    return [tree_prop(x, y, shape.kind, seed_for(shape.id), size)]
 
 
 def forest_cell_props(cx, cy, cell_size=128):

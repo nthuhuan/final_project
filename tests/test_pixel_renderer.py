@@ -70,14 +70,12 @@ class PixelRendererTests(unittest.TestCase):
         self.assertEqual({p.kind for p in renderer.props if p.kind in ("樹木", "櫻花樹", "梅樹")},
                          {"樹木", "櫻花樹", "梅樹"})
 
-    def test_lawn_trees_have_depth_without_changing_traversal(self):
+    def test_lawn_does_not_generate_trees_or_change_traversal(self):
         campus = self.scene([("草皮", '<rect id="lawn" x="20" y="20" width="740" height="740"/>')])
         before = campus.walkable.copy()
         renderer = CampusRenderer(campus)
         trees = [p for p in renderer.props if p.kind == "樹木"]
-        self.assertTrue(trees, "The lawn fixture should receive decorative trees")
-        for prop in trees:
-            self.assertTrue(campus.can_stand((prop.rect.centerx / ART_SCALE, prop.depth), radius=0))
+        self.assertFalse(trees, "Lawns must not add random trees to the authored map")
         renderer._region(pygame.Rect(0, 0, 190, 190))
         self.assertEqual(campus.walkable.count(), before.count())
         self.assertEqual(campus.walkable.overlap_area(before, (0, 0)), before.count())

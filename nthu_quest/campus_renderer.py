@@ -68,11 +68,6 @@ class CampusRenderer:
                 self.props.extend(building_props(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
                 self.props.extend(shape_trees(shape))
-            elif shape.kind == "草皮":
-                for prop in shape_trees(shape, decorative=True):
-                    x, y = (prop.rect.x+prop.image.get_width()*24/50)/S, prop.depth
-                    if campus.can_stand((x, y), radius=0) and not self._get(campus.walkway_mask, x, y):
-                        self.props.append(prop)
             elif shape.kind == "圍欄障壁":
                 self.props.extend(fence_props(shape))
             elif shape.kind == "特別渲染":
