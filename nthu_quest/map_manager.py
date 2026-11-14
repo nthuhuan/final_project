@@ -386,8 +386,13 @@ class CampusMap:
         x, y = round(position[0]), round(position[1])
         return 0 <= x < self.size[0] and 0 <= y < self.size[1] and self.walkable.get_at((x, y))
 
-    def wall_normal(self, position, radius):
-        """Use active SVG boundaries, ignoring edges covered by passable roads."""
+    def wall_normal(self, position, radius, direction=None):
+        """Find a nearby boundary that actually opposes this movement.
+
+        At a corner the nearest wall can be behind the player.  Only a wall
+        being pushed into may constrain the input; roads still remove inactive
+        boundaries independently of the SVG's paint order.
+        """
         position = pygame.Vector2(position)
         cell = (int(position.x)//64, int(position.y)//64)
         edges = [(edge, False) for edge in getattr(self, "collision_edges", {}).get(cell, ())]
@@ -405,8 +410,10 @@ class CampusMap:
                 if not fence and self._walkable_pixel(contact+across) == self._walkable_pixel(contact-across):
                     continue
                 normal = offset.normalize()
+                if direction is not None and normal.dot(direction) <= 1e-10:
+                    continue
                 approach = position + normal * 3
-                if (self.can_move(position, approach, radius) if fence else self.can_stand(approach, radius)):
+                if self.can_move(position, approach, radius):
                     continue
                 nearest_distance = distance
                 nearest = normal
