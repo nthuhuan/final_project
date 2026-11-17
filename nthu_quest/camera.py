@@ -29,14 +29,23 @@ class Camera:
         if abs(self.blend-target) < 0.0001 and abs(self.velocity) < 0.001:
             self.blend, self.velocity = target, 0.0
 
-    def transform(self, size, position, viewport):
-        far_zoom = min((viewport.width-40)/size[0], (viewport.height-40)/size[1])
+    def transform(self, size, position, viewport, overview_bounds=None):
+        bounds = pygame.Rect((0, 0), size) if overview_bounds is None else pygame.Rect(overview_bounds)
+        if bounds.w <= 0 or bounds.h <= 0:
+            raise ValueError("全圖範圍必須有正數寬高。")
+        far_zoom = min((viewport.width-40)/bounds.w, (viewport.height-40)/bounds.h)
         # Log interpolation gives a steady perceived zoom across a large range.
         zoom = math.exp(math.log(self.follow_zoom)*(1-self.blend) + math.log(far_zoom)*self.blend)
-        center = pygame.Vector2(position).lerp(pygame.Vector2(size)/2, self.blend)
+        overview_center = pygame.Vector2(bounds.topleft)+pygame.Vector2(bounds.size)/2
+        center = pygame.Vector2(position).lerp(overview_center, self.blend)
+        raw_center = center.copy()
         for axis, extent in ((0, viewport.width), (1, viewport.height)):
             half = extent / zoom / 2
             center[axis] = size[axis]/2 if half >= size[axis]/2 else max(half, min(center[axis], size[axis]-half))
+        if overview_bounds is not None:
+            # Release the canvas clamp continuously as the floor's own full-map
+            # framing takes over. The final center may differ from paper center.
+            center = center.lerp(raw_center, self.blend)
         return zoom, pygame.Vector2(viewport.center) - center*zoom
 
     def draw(self, screen, campus, position, viewport):

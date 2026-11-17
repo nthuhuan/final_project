@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import pygame
 
 from .art_types import RenderShape
+from .portals import read_checkpoints
 from svgelements import (
     Path, Circle, Ellipse, Rect, SimpleLine, Polygon, Polyline, Matrix,
     Color, Close, Line, CubicBezier, QuadraticBezier,
@@ -18,12 +19,12 @@ SCALE = 0.25
 # This selects layers only; their paint order comes from the SVG document.
 MAP_LAYERS = frozenset({
     "打造未來的清華", "階梯", "小徑", "樹木", "停車位", "特別渲染",
-    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹",
+    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹", "ATM",
 })
 CONSTRUCTION = "打造未來的清華"
 BARRIERS = "圍欄障壁"
 WALKWAYS = {"階梯", "小徑", "road"}
-OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹"}
+OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "ATM"}
 SHAPES = {
     "rect": Rect, "circle": Circle, "ellipse": Ellipse,
     "line": SimpleLine, "polygon": Polygon, "polyline": Polyline,
@@ -276,6 +277,7 @@ class CampusMap:
         if len(viewbox) != 4 or viewbox[:2] != [0, 0] or min(viewbox[2:]) <= 0:
             raise ValueError("This map loader expects a positive viewBox starting at 0,0.")
         self.size = (round(viewbox[2] * SCALE), round(viewbox[3] * SCALE))
+        self.checkpoints = read_checkpoints(root, self.size, "互動點")
         self.surface = pygame.Surface(self.size)
         self.surface.fill("white")
         self.walkable = pygame.Mask(self.size)
@@ -283,6 +285,7 @@ class CampusMap:
         self.collision_edges = {}
         self.barrier_lines = {}
         self.landmarks = {}
+        self.atms = {}
         self.render_shapes = []
         self.shape_count = 0
         # SVG paints siblings in document order: later layers cover earlier
@@ -348,6 +351,9 @@ class CampusMap:
                 if kind == "buildings":
                     name = element.get(LABEL, element.get("id"))
                     self.landmarks[name] = Landmark(name, mask, bounds)
+                elif kind == "ATM":
+                    name = element.get(LABEL, element.get("id"))
+                    self.atms[name] = Landmark(name, mask, bounds)
                 self.shape_count += 1
                 self.layer_counts[kind] += 1
         # Traversal is independent of paint order: roads can cross buildings
@@ -368,6 +374,9 @@ class CampusMap:
             if name in self.landmarks:
                 landmark = self.landmarks[name]
                 landmark.entrance = self.find_entrance(landmark)
+        if "郵局" in self.atms:
+            atm = self.atms["郵局"]
+            atm.entrance = self.find_entrance(atm, radius=3, nearest=True)
 
     def _index_edges(self, polygons, index=None, closed=True):
         index = self.collision_edges if index is None else index
@@ -445,13 +454,13 @@ class CampusMap:
         steps = max(1, math.ceil(start.distance_to(end)*2))
         return all(self.can_stand(start.lerp(end, step/steps), radius) for step in range(steps))
 
-    def find_entrance(self, landmark):
+    def find_entrance(self, landmark, radius=9, nearest=False):
         """Choose a walkable approach; the SVG has no real door metadata."""
         candidates = []
         rect = landmark.bounds
         for y in range(rect.top-14, rect.bottom+15, 3):
             for x in range(rect.left-14, rect.right+15, 3):
-                if not self.can_stand((x, y), radius=9):
+                if not self.can_stand((x, y), radius=radius):
                     continue
                 nearby = landmark.mask.overlap(pygame.Mask((29, 29), fill=True),
                                                (x-14-rect.x, y-14-rect.y))
@@ -459,4 +468,5 @@ class CampusMap:
                     candidates.append(pygame.Vector2(x, y))
         if not candidates:
             raise ValueError(f"No accessible approach found for {landmark.name}")
-        return min(candidates, key=lambda p: p.distance_squared_to((rect.centerx, rect.bottom+12)))
+        preferred = rect.center if nearest else (rect.centerx, rect.bottom+12)
+        return min(candidates, key=lambda p: p.distance_squared_to(preferred))

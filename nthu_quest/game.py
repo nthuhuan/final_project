@@ -7,10 +7,12 @@ import pygame
 
 from .map_manager import CampusMap
 from .player import Player
-from .quest import FirstQuest
+from .quest import FirstQuest, ATMQuest
 from .camera import Camera
 from .campus_renderer import CampusRenderer
+from .interior import InteriorMap, IndoorRenderer
 from .player_art import PlayerArt
+from .scenes import SceneManager
 from .settings import load_move_speed
 
 
@@ -19,14 +21,16 @@ def main():
     parser.add_argument("--smoke-test", action="store_true", help="離屏渲染一幀並結束")
     parser.add_argument("--screenshot", type=Path, help="儲存畫面到指定 PNG 路徑")
     parser.add_argument("--overview", action="store_true", help="從校園全圖開始")
+    parser.add_argument("--quest", type=int, choices=(1, 2), default=1, help="選擇任務：1 校園初探、2 ATM 領錢")
+    parser.add_argument("--scene", choices=("campus", "foodcourt"), default="campus", help="預覽校園或小吃部一樓")
     parser.add_argument("--at", nargs=2, type=float, metavar=("X", "Y"), help="預覽指定遊戲座標")
     args = parser.parse_args()
     if args.smoke_test:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
     pygame.init()
     screen = pygame.display.set_mode((1200, 820))
-    # Gameplay has no text field. IME composition can consume Shift and later
-    # movement/Escape events, so opt out of SDL's default text-input mode.
+    # Gameplay has no text field. Opt out of SDL text input so IME composition
+    # cannot intercept movement, actions or Escape.
     pygame.key.stop_text_input()
     pygame.display.set_caption("清大冒險島 · 校園探索")
     font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
@@ -45,7 +49,13 @@ def main():
         camera = Camera()
         move_speed = load_move_speed()
         campus = CampusMap()
+        start = campus.landmarks["新齋"].entrance
+        targets = (campus.landmarks["第四綜合大樓"].entrance, campus.atms["郵局"].entrance)
+        interior = InteriorMap()
+        player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom), speed=move_speed)
+        scenes = SceneManager(campus, interior, player, camera)
         renderer = CampusRenderer(campus)
+        indoor_renderer = IndoorRenderer(interior)
         screen.fill("#172b28")
         text("正在建立校園全圖…", (50, 50), large=True)
         pygame.display.flip()
@@ -54,92 +64,169 @@ def main():
             renderer.prepare_overview(terrain_only=False)
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
-        raise SystemExit(f"無法載入校園地圖：{error}") from error
-    start = campus.landmarks["新齋"].entrance
-    target = campus.landmarks["第四綜合大樓"].entrance
-    player = Player(start, radius=math.ceil(Player.RADIUS / camera.follow_zoom), speed=move_speed)
+        raise SystemExit(f"無法載入遊戲地圖：{error}") from error
+    if args.scene == "foodcourt":
+        scenes.enter(min(interior.checkpoints, key=lambda key: interior.checkpoints[key].name))
     if args.at:
         if not all(math.isfinite(value) for value in args.at):
             pygame.quit()
             raise SystemExit("預覽座標必須是有限數字。")
         player.position.update(args.at)
     if args.overview:
-        camera.toggle()
-        camera.update(2)
+        scenes.camera.toggle()
+        scenes.camera.update(2)
     player_art = PlayerArt()
-    quest = FirstQuest()
+    quests = (FirstQuest(), ATMQuest())
+    active_quest = args.quest-1
+    target_names = ("第四綜合大樓 · 目的地", "郵局 ATM · 領錢")
+
+    def interact_nearby():
+        # Resolve at the press position, before movement; holding the key while
+        # approaching an ATM must not defer a withdrawal until a later frame.
+        current_quest = quests[active_quest]
+        destination = targets[active_quest]
+        if (scenes.indoors or not current_quest.can_interact(player.position, destination)
+                or not campus.can_move(player.position, destination, player.radius)):
+            return False
+        current_quest.update(player.position, destination, interact=True, reachable=True)
+        return True
+
     running = True
     clock = pygame.time.Clock()
     while running:
         dt = clock.tick(60) / 1000
+        scenes.begin_frame()
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.WINDOWFOCUSGAINED:
                 pygame.key.stop_text_input()
+            elif event.type == pygame.WINDOWFOCUSLOST:
+                scenes.focus_lost()
+            elif event.type == pygame.KEYUP and event.key == pygame.K_SPACE:
+                scenes.release_space()
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_m:
-                    camera.toggle()
+                    scenes.camera.toggle()
                 elif event.key == pygame.K_r:
-                    player.position.update(start)
-                    quest.reset()
+                    scenes.reset()
+                    for quest in quests:
+                        quest.reset()
+                    active_quest = 0
+                elif event.key in (pygame.K_1, pygame.K_KP1):
+                    active_quest = 0
+                elif event.key in (pygame.K_2, pygame.K_KP2):
+                    active_quest = 1
+                elif event.key == pygame.K_SPACE and not getattr(event, "repeat", False):
+                    scenes.press_space(interact_nearby)
         keys = pygame.key.get_pressed()
         before = player.position.copy()
         direction = (0, 0)
-        sprint = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
-        if pygame.key.get_focused():
+        sprint = keys[pygame.K_SPACE]
+        if pygame.key.get_focused() and not scenes.transitioned:
             direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                          int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
-            player.move(direction, dt, campus, sprint)
+            player.move(direction, dt, scenes.active_map, sprint)
         player_art.update(direction, dt, moving=player.position.distance_squared_to(before) > 1e-8, sprint=sprint)
-        quest.update(player.position, target)
+        quest = quests[active_quest]
+        target = targets[active_quest]
+        nearby = scenes.nearby_checkpoint()
+        reachable = (nearby is None and not scenes.indoors and quest.can_interact(player.position, target) and
+                     campus.can_move(player.position, target, player.radius))
+        if not scenes.indoors:
+            quest.update(player.position, target, reachable=reachable)
         screen.fill("#172b28")
         viewport = pygame.Rect(0, 112, 880, 660)
+        camera = scenes.camera
         camera.update(dt)
-        zoom, origin = renderer.draw(screen, camera, player.position, viewport, player_art.render())
+        active_renderer = indoor_renderer if scenes.indoors else renderer
+        zoom, origin = active_renderer.draw(screen, camera, player.position, viewport, player_art.render())
         screen.set_clip(viewport)
 
         def project(point):
             return pygame.Vector2(point) * zoom + origin
 
-        for name, point, color in (("新齋 · 出發點", start, "#234c48"),
-                                   ("第四綜合大樓 · 目的地", target, "#ffe59a")):
+        markers = [] if scenes.indoors else [("新齋 · 出發點", start, "#234c48"),
+                                           (target_names[active_quest], target, "#ffe59a")]
+        for point in scenes.checkpoints:
+            markers.append((point.name if scenes.indoors or zoom >= 2 else None, point.center,
+                            "#c9f5bf" if point is nearby else "#73cbb2"))
+        for name, point, color in markers:
             p = project(point)
-            pygame.draw.circle(screen, color, p, 12, 3)
+            pygame.draw.circle(screen, color, p, 12 if name else 6, 3)
+            if name is None:
+                continue
             label = small_font.render(name, True, "#ffffff")
             actor = project(player.position)
             label_height = max(17, player_art.render().get_height()*zoom/2+12) if p.distance_to(actor) < 100 else 17
             box = label.get_rect(midbottom=(p.x, p.y-label_height)).inflate(12, 6)
+            if scenes.indoors and camera.blend > 0 and viewport.collidepoint(p):
+                box.clamp_ip(viewport.inflate(-8, -8))
             pygame.draw.rect(screen, "#243c36", box, border_radius=5)
             screen.blit(label, label.get_rect(center=box.center))
-        renderer.apply_construction(screen, zoom, origin, viewport)
+        if not scenes.indoors:
+            if zoom < 2:
+                center = sum((point.center for point in scenes.checkpoints), pygame.Vector2())/len(scenes.checkpoints)
+                label = small_font.render(f"小吃部 · {len(scenes.links)}處出入口", True, "#ffffff")
+                box = label.get_rect(midbottom=project(center)+(0, -18)).inflate(12, 6)
+                pygame.draw.rect(screen, "#243c36", box, border_radius=5)
+                screen.blit(label, label.get_rect(center=box.center))
+            renderer.apply_construction(screen, zoom, origin, viewport)
         # Compass remains visible when the destination lies outside the camera.
-        vector = target - player.position
-        if vector.length_squared() > 1 and not quest.completed:
+        vector = target - player.position if not scenes.indoors else pygame.Vector2()
+        if not scenes.indoors and vector.length_squared() > 1 and not quest.completed:
             heading = vector.normalize()
             center = pygame.Vector2(820, 160)
             side = pygame.Vector2(-heading.y, heading.x)
             pygame.draw.circle(screen, "#243c36", center, 26)
             pygame.draw.polygon(screen, "#ffe59a", [center+heading*19, center-heading*10+side*9,
                                                        center-heading*10-side*9])
+        prompt_message = scenes.prompt if nearby else None
+        if prompt_message is None and not scenes.indoors and quest.can_interact(player.position, target, reachable):
+            prompt_message = "空白鍵：領錢"
+        if prompt_message:
+            prompt = font.render(prompt_message, True, "#ffe59a")
+            box = prompt.get_rect(midbottom=(viewport.centerx, viewport.bottom-18)).inflate(28, 14)
+            pygame.draw.rect(screen, "#203a34", box, border_radius=5)
+            screen.blit(prompt, prompt.get_rect(center=box.center))
         screen.set_clip(None)
         pygame.draw.rect(screen, "#203a34", (880, 112, 320, 660))
         text("NTHU / CAMPUS QUEST", (26, 16), "#c6d3b9", small=True)
         text("清大冒險島", (24, 43), large=True)
-        text("01  校園初探", (904, 135), "#ffe59a", large=True)
-        text("從新齋出發", (904, 193))
-        text("走到第四綜合大樓", (904, 225))
-        text("在黃色圓圈附近即可完成", (904, 265), "#c6d3b9", small=True)
-        text("任務完成！" if quest.completed else "任務進行中", (904, 325),
-             "#ffe59a" if quest.completed else "#edf2e8", large=True)
-        text("已抵達第四綜合大樓" if quest.completed else "跟隨右上方箭頭探索校園", (904, 375), small=True)
-        text(f"與目標直線距離：{vector.length():.0f}", (904, 410), small=True)
-        text("距離單位為遊戲座標", (904, 437), "#c6d3b9", small=True)
-        for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "Shift  加速", "M  平滑拉遠 / 拉近", "R  回新齋並重新開始", "Esc  離開遊戲")):
-            text(line, (904, 506+index*34), small=True)
-        text("施工區與圍欄禁止穿越 · 只能在校地範圍內活動 · 道路可穿越建築、水域、山壁與樹木", (24, 787), "#c6d3b9", small=True)
+        for index, item in enumerate(quests):
+            selected = index == active_quest
+            if selected:
+                pygame.draw.rect(screen, "#365248", (896, 132+index*38, 296, 34), border_radius=5)
+            status = " · 完成" if item.completed else ""
+            text(f"[{index+1}]  {item.title}{status}", (904, 138+index*38),
+                 "#ffe59a" if selected else "#c6d3b9")
+        if scenes.indoors:
+            text("小吃部 · 一樓", (904, 238), "#ffe59a", large=True)
+            text("目前位於室內", (904, 289))
+            text("靠近綠色互動點", (904, 327), "#c6d3b9", small=True)
+            text("按空白鍵返回校園", (904, 373))
+            text("校園任務進度已保留", (904, 418), small=True)
+            text("M 可查看本層全圖", (904, 451), small=True)
+            text(f"{len(scenes.links)} 個出口各自對應外部位置", (904, 478), "#c6d3b9", small=True)
+        else:
+            text(f"{active_quest+1:02}  {quest.title}", (904, 238), "#ffe59a", large=True)
+            text(quest.objective, (904, 289))
+            text(quest.hint, (904, 327), "#c6d3b9", small=True)
+            text("任務完成！" if quest.completed else "可以領錢了" if reachable else "任務進行中", (904, 373),
+                 "#ffe59a" if quest.completed else "#edf2e8", large=True)
+            text(quest.completion_message if quest.completed else "按空白鍵領錢即可完成任務" if reachable else
+                 "跟隨右上方箭頭探索校園", (904, 418), small=True)
+            text(f"與目標直線距離：{vector.length():.0f}", (904, 451), small=True)
+            text("距離單位為遊戲座標", (904, 478), "#c6d3b9", small=True)
+        for index, line in enumerate(("操作方式", "WASD / 方向鍵  移動", "空白鍵  進出 / 領錢", "按住空白鍵＋移動  加速",
+                                      "1 / 2  切換任務", "M  平滑拉遠 / 拉近",
+                                      "R  回新齋並重置全部任務", "Esc  離開遊戲")):
+            text(line, (904, 522+index*27), small=True)
+        text("桌椅與櫃檯不可穿越 · 靠近綠色互動點，按空白鍵進出" if scenes.indoors else
+             "施工區與圍欄禁止穿越 · 只能在校地範圍內活動 · 道路可穿越建築、水域、山壁與樹木",
+             (24, 787), "#c6d3b9", small=True)
         pygame.display.flip()
         if args.smoke_test:
             running = False

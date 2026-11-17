@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 from nthu_quest.map_manager import CampusMap, MAP_LAYERS, contours
 from nthu_quest.player import Player
-from nthu_quest.quest import FirstQuest
+from nthu_quest.quest import FirstQuest, ATMQuest
 from svgelements import Path as SvgPath
 from nthu_quest.camera import Camera
 from nthu_quest.settings import load_follow_zoom
@@ -36,6 +36,10 @@ class PrototypeTests(unittest.TestCase):
         for name in ("新齋", "第四綜合大樓"):
             self.assertIn(name, self.campus.landmarks)
             self.assertTrue(self.campus.can_stand(self.campus.landmarks[name].entrance))
+        atm = self.campus.atms["郵局"]
+        self.assertTrue(self.campus.can_stand(atm.entrance, radius=3))
+        self.assertLess(pygame.Vector2(atm.bounds.center).distance_to((1975.53, 2559.82)), 2)
+        self.assertLess(atm.entrance.distance_to(atm.bounds.center), 18)
         self.assertFalse(self.campus.can_stand((-1, 0)))
         self.assertFalse(self.campus.can_stand((0, 0)))
         self.assertFalse(self.campus.can_stand((20, 20)))  # Inside the canvas, outside terrain.
@@ -72,6 +76,56 @@ class PrototypeTests(unittest.TestCase):
         self.assertTrue(quest.completed)
         quest.reset()
         self.assertFalse(quest.completed)
+
+    def test_atm_requires_nearby_interaction_and_reachable_approach(self):
+        quest = ATMQuest()
+        target = self.campus.atms["郵局"].entrance
+        quest.update(target, target)
+        self.assertFalse(quest.completed, "Arriving alone must not withdraw cash")
+        quest.update(target+(9, 0), target, interact=True)
+        self.assertFalse(quest.completed, "An action must not complete a distant ATM")
+        quest.update(target, target, interact=True, reachable=False)
+        self.assertFalse(quest.completed, "Walls must prevent interaction")
+        self.assertTrue(quest.can_interact(target+(8, 0), target))
+        quest.update(target, target, interact=True)
+        self.assertTrue(quest.completed)
+        self.assertFalse(quest.can_interact(target, target))
+        quest.update(target+(100, 0), target, interact=True)
+        self.assertTrue(quest.completed)
+        quest.reset()
+        self.assertFalse(quest.completed)
+
+    def test_atm_selection_interaction_preserves_progress_and_reset_in_game_loop(self):
+        atm = ATMQuest()
+        first = FirstQuest()
+        snapshots = []
+        actions = [pygame.K_2, pygame.K_SPACE, pygame.K_1, pygame.K_2, pygame.K_r, pygame.K_ESCAPE]
+
+        def events():
+            snapshots.append((first.completed, atm.completed))
+            return [pygame.event.Event(pygame.KEYDOWN, key=actions.pop(0))]
+
+        with patch.object(sys, "argv", ["main.py", "--at", *map(str, self.campus.atms["郵局"].entrance)]), \
+             patch.object(game, "CampusMap", return_value=self.campus), \
+             patch.object(game, "FirstQuest", return_value=first), \
+             patch.object(game, "ATMQuest", return_value=atm), \
+             patch.object(game.CampusRenderer, "prepare_overview"), \
+             patch.object(pygame.event, "get", side_effect=events), \
+             patch.object(pygame.key, "get_pressed", return_value=defaultdict(bool)), \
+             patch.object(pygame.key, "get_focused", return_value=True):
+            game.main()
+        self.assertEqual(snapshots, [(False, False), (False, False), (False, True),
+                                     (False, True), (False, True), (False, False)])
+
+    def test_real_postal_atm_screen_is_visible_on_its_supporting_facade(self):
+        renderer = game.CampusRenderer(self.campus)
+        atm = self.campus.atms["郵局"]
+        region = atm.bounds.inflate(30, 40)
+        image = renderer._region(region)
+        colors = [image.get_at((x, y)) for y in range(image.get_height())
+                  for x in range(image.get_width())]
+        self.assertIn(pygame.Color("#88c7bc"), colors)
+        self.assertIn(pygame.Color("#f0ce62"), colors)
 
     def test_wall_slide_uses_only_tangential_velocity(self):
         for wall_angle in (0, 27, 45, 90, 180):
@@ -210,35 +264,46 @@ class PrototypeTests(unittest.TestCase):
             if blend == 1:
                 self.assertEqual(pygame.Vector2(self.campus.size)/2*zoom+origin, viewport.center)
 
-    def test_shift_release_focus_recovery_and_escape_in_game_loop(self):
+    def test_space_sprint_ignores_shift_recovers_focus_and_exits_in_game_loop(self):
         distances = []
+        sprint_states = []
 
         class RecordingPlayer(Player):
             def move(self, *args, **kwargs):
                 before = self.position.copy()
                 super().move(*args, **kwargs)
                 distances.append(self.position.distance_to(before))
+                sprint_states.append(args[3] if len(args) > 3 else kwargs.get("sprint", False))
 
-        # Exercise the real loop: Shift alone, accelerated move, release,
-        # focus recovery, normal move, and Escape. Native IME behavior still
-        # requires a Windows desktop check; dummy SDL has no Chinese IME.
+        class FixedClock:
+            def tick(self, rate):
+                return 20
+
+        # Space alone stays put; Space+D sprints. Both Shift keys leave D at
+        # normal speed. Focus recovery and Escape still use the real loop.
+        # Native Chinese IME behavior cannot be exercised by dummy SDL.
         events = [
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],
-            [pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RSHIFT)],
             [pygame.event.Event(pygame.WINDOWFOCUSGAINED)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
         ]
         states = [
-            {pygame.K_LSHIFT: True},
+            {pygame.K_SPACE: True},
+            {pygame.K_SPACE: True, pygame.K_d: True},
             {pygame.K_LSHIFT: True, pygame.K_d: True},
-            {pygame.K_d: True},
+            {pygame.K_RSHIFT: True, pygame.K_d: True},
             {pygame.K_d: True},
             {},
         ]
         with patch.object(sys, "argv", ["main.py"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, s) for s in states]), \
              patch.object(pygame.key, "get_focused", return_value=True), \
@@ -246,14 +311,23 @@ class PrototypeTests(unittest.TestCase):
             game.main()
             self.assertEqual(stop_text.call_count, 2)
         self.assertEqual(distances[0], 0)
-        self.assertTrue(all(d > 0 for d in distances[1:4]))
-        self.assertEqual(distances[4], 0)
+        self.assertTrue(all(d > 0 for d in distances[1:5]))
+        self.assertEqual(sprint_states, [True, True, False, False, False, False])
+        self.assertAlmostEqual(distances[1]/distances[2], 1.65)
+        self.assertAlmostEqual(distances[2], distances[3])
+        self.assertAlmostEqual(distances[3], distances[4])
+        self.assertEqual(distances[5], 0)
 
     def test_walk_from_start_to_destination(self):
+        self.walk_route(self.campus.landmarks["第四綜合大樓"].entrance, FirstQuest())
+
+    def test_walk_from_start_to_atm_and_withdraw(self):
+        self.walk_route(self.campus.atms["郵局"].entrance, ATMQuest())
+
+    def walk_route(self, target, quest):
         """Find a real route, then replay it through the actual movement system."""
         campus = self.campus
         start = campus.landmarks["新齋"].entrance
-        target = campus.landmarks["第四綜合大樓"].entrance
         radius = math.ceil(Player.RADIUS / load_follow_zoom())
         step = 4
         frontier = [(start.distance_to(target)/step, 0, (0, 0))]
@@ -265,7 +339,7 @@ class PrototypeTests(unittest.TestCase):
             if cost != costs[node]:
                 continue
             point = start + pygame.Vector2(node) * step
-            if point.distance_to(target) <= 18:
+            if point.distance_to(target) <= min(18, quest.arrival_radius) and campus.can_move(point, target, radius):
                 found = node
                 break
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -282,19 +356,19 @@ class PrototypeTests(unittest.TestCase):
                 costs[neighbor] = next_cost
                 heapq.heappush(frontier, (next_cost+candidate.distance_to(target)/step,
                                          next_cost, neighbor))
-        self.assertIsNotNone(found, "The first quest must have a traversable route")
+        self.assertIsNotNone(found, f"{quest.title} must have a traversable route")
         route = []
         while found is not None:
             route.append(found)
             found = previous[found]
         player = Player(start, radius=radius)
-        quest = FirstQuest()
         for node in reversed(route):
             waypoint = start + pygame.Vector2(node)*step
             for _ in range(2):
                 player.move(waypoint-player.position, step / player.SPEED / 2, campus)
             self.assertLess(player.position.distance_to(waypoint), 0.01)
-            quest.update(player.position, target)
+            quest.update(player.position, target, interact=True,
+                         reachable=campus.can_move(player.position, target, radius))
         self.assertTrue(quest.completed)
 
 

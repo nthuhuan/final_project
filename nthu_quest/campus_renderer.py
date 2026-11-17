@@ -15,6 +15,7 @@ from .building_art import building_props
 from .special_art import special_ground, special_props
 from .path_materials import PathMaterials
 from .deck_art import deck_image
+from .atm_art import atm_props
 
 CHUNK = 256
 FOREST_CELL = 128
@@ -75,6 +76,8 @@ class CampusRenderer:
                 self.decks[shape.id] = deck_image(shape)
             if shape.kind == "buildings":
                 self.props.extend(building_props(shape))
+            elif shape.kind == "ATM":
+                self.props.extend(atm_props(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
                 self.props.extend(shape_trees(shape))
             elif shape.kind == "圍欄障壁":
@@ -82,6 +85,18 @@ class CampusRenderer:
             elif shape.kind == "特別渲染":
                 self.specials[shape.id] = special_ground(shape)
                 self.props.extend(special_props(shape))
+        # Wall-mounted machines share their supporting facade panel's draw
+        # depth. A sloping wall panel can otherwise cover its own ATM because
+        # the panel uses its midpoint rather than the machine's exact foot Y.
+        walls = [prop for prop in self.props if prop.kind == "building-wall"]
+        for atm in (prop for prop in self.props if prop.kind == "atm"):
+            mask = pygame.mask.from_surface(atm.image)
+            supports = [wall.depth for wall in walls
+                        if abs(wall.depth-atm.depth) <= 6 and wall.rect.colliderect(atm.rect)
+                        and mask.overlap(pygame.mask.from_surface(wall.image),
+                                         (wall.rect.x-atm.rect.x, wall.rect.y-atm.rect.y))]
+            if supports:
+                atm.depth = max(atm.depth, max(supports)+.01)
         self.props.sort(key=lambda prop: prop.depth)
         for index, prop in enumerate(self.props):
             for cell in self._cells(prop.rect, FOREST_CELL*S):

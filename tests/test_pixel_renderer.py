@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 
 from nthu_quest.art_types import ART_SCALE, Prop
+from nthu_quest.atm_art import atm_props
 from nthu_quest.building_art import building_props
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.map_manager import CampusMap
@@ -49,6 +50,32 @@ class PixelRendererTests(unittest.TestCase):
                    for py in range(max(0, y-radius), min(image.get_height(), y+radius+1))
                    for px in range(max(0, x-radius), min(image.get_width(), x+radius+1))]
         self.assertTrue(any(matches), f"{color} missing near {(x, y)}")
+
+    def test_rotated_atm_uses_its_footprint_and_joins_depth_sorted_scenery(self):
+        campus = self.scene([
+            ("ATM", '<g transform="translate(320 280)"><rect id="postal-atm" '
+             'inkscape:label="郵局" width="40" height="8" transform="rotate(35)" fill="#00aa22"/></g>'),
+        ])
+        shape = next(s for s in campus.render_shapes if s.kind == "ATM")
+        atm = campus.atms["郵局"]
+        self.assertFalse(campus.can_stand(shape.bounds.center, radius=0))
+        self.assertTrue(campus.can_stand(atm.entrance, radius=3))
+        self.assertGreater(shape.polygons[0][1][1], shape.polygons[0][0][1])
+        prop = atm_props(shape)[0]
+        self.assertLess(prop.rect.top, shape.bounds.top*ART_SCALE)
+        self.assertGreater(prop.image.get_bounding_rect().height, shape.bounds.height*ART_SCALE)
+        self.assertEqual(self.pixels(prop.image), self.pixels(atm_props(shape)[0].image))
+        renderer = CampusRenderer(campus)
+        self.assertIn("atm", [p.kind for p in renderer.visible_props(prop.rect)])
+        image = renderer._region(pygame.Rect(0, 0, 200, 200))
+        self.assertIn(pygame.Color("#88c7bc"),
+                      [image.get_at((x, y)) for y in range(prop.rect.top, prop.rect.bottom)
+                       for x in range(prop.rect.left, prop.rect.right)])
+        actor = pygame.Surface((80, 80), pygame.SRCALPHA)
+        actor.fill("magenta")
+        point = pygame.Vector2(shape.bounds.centerx, prop.depth+3)
+        scene = renderer._region(pygame.Rect(0, 0, 200, 200), point, actor)
+        self.assertEqual(scene.get_at(prop.rect.center), pygame.Color("magenta"))
 
     def test_species_remain_obstacles_and_preserve_walkway_priorities(self):
         campus = self.scene([
