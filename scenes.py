@@ -1,0 +1,300 @@
+"""Scene-qualified portals, explicit stairs and fresh-press elevator travel."""
+import pygame
+
+from .camera import Camera
+from .portals import pair_checkpoints, safe_spawn
+
+SCENE_TITLES = {
+    "campus": "校園", "foodcourt-1f": "小吃部 1F",
+    "fengyun-1f": "風雲樓 1F", "fengyun-2f": "風雲樓 2F", "fengyun-3f": "風雲樓 3F",
+    "learning-center-1f": "學習資源中心 1F",
+    **{f"library-{number}f": f"圖書館 {number}F" for number in range(1, 7)},
+}
+FENGYUN_POINTS = {
+    "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層"},
+    "fengyun-2f": {"風雲樓1樓", "風雲樓3樓", "選擇樓層"},
+    "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
+}
+FENGYUN_LINKS = (
+    (("campus", "風雲樓1"), ("fengyun-1f", "風雲樓1")),
+    (("campus", "風雲樓2"), ("fengyun-3f", "風雲樓2")),
+    (("fengyun-1f", "風雲樓2樓"), ("fengyun-2f", "風雲樓1樓")),
+    (("fengyun-2f", "風雲樓3樓"), ("fengyun-3f", "風雲樓2樓")),
+)
+LIBRARY_FLOORS = tuple(f"library-{number}f" for number in range(1, 7))
+LIBRARY_POINTS = {
+    "learning-center-1f": {"學習資源中心1", "學習資源中心2", "圖書館"},
+    "library-1f": {"圖書館", "圖書館2樓", "選擇樓層"},
+    "library-2f": {"圖書館1樓", "圖書館3樓", "選擇樓層"},
+    "library-3f": {"圖書館2樓", "圖書館4樓", "選擇樓層"},
+    "library-4f": {"圖書館3樓", "圖書館5樓", "選擇樓層"},
+    "library-5f": {"圖書館4樓", "圖書館6樓1", "圖書館6樓2", "選擇樓層"},
+    "library-6f": {"圖書館5樓1", "圖書館5樓2", "選擇樓層"},
+}
+LIBRARY_LINKS = (
+    (("campus", "學習資源中心1"), ("learning-center-1f", "學習資源中心1")),
+    (("campus", "學習資源中心2"), ("learning-center-1f", "學習資源中心2")),
+    (("learning-center-1f", "圖書館"), ("library-1f", "圖書館")),
+    (("library-1f", "圖書館2樓"), ("library-2f", "圖書館1樓")),
+    (("library-2f", "圖書館3樓"), ("library-3f", "圖書館2樓")),
+    (("library-3f", "圖書館4樓"), ("library-4f", "圖書館3樓")),
+    (("library-4f", "圖書館5樓"), ("library-5f", "圖書館4樓")),
+    (("library-5f", "圖書館6樓1"), ("library-6f", "圖書館5樓1")),
+    (("library-5f", "圖書館6樓2"), ("library-6f", "圖書館5樓2")),
+)
+ELEVATOR_GROUPS = {"風雲樓": tuple(FENGYUN_POINTS), "圖書館": LIBRARY_FLOORS}
+INDOOR_SCENES = (*FENGYUN_POINTS, *LIBRARY_POINTS)
+
+
+class SceneManager:
+    def __init__(self, campus, interior, player, camera, interiors=None):
+        self.campus = campus
+        self.interior = interior  # Legacy food-court API.
+        self.player = player
+        self.campus_camera = camera
+        self.interior_camera = Camera(camera.follow_zoom)
+        self.interiors = {"foodcourt-1f": interior}
+        for scene_id, floor in (interiors or {}).items():
+            if scene_id not in SCENE_TITLES or scene_id == "campus":
+                raise ValueError(f"未知的室內場景：{scene_id}")
+            if scene_id == "foodcourt-1f" and floor is not interior:
+                raise ValueError("小吃部場景不能同時指定兩份地圖。")
+            self.interiors[scene_id] = floor
+        self.maps = {"campus": campus, **self.interiors}
+        self.cameras = {scene_id: Camera(camera.follow_zoom) for scene_id in self.interiors}
+        self.cameras["campus"] = camera
+        self.cameras["foodcourt-1f"] = self.interior_camera
+        self.scene = "campus"
+        self.start = campus.landmarks["新齋"].entrance.copy()
+        # Preserve the existing food-court-only interface.
+        self.links = pair_checkpoints(campus.checkpoints, interior.checkpoints)
+        if not self.links:
+            raise ValueError("小吃部缺少可對應的內外互動點。")
+        self.portal_links = {}
+        for inside_id, outside_id in self.links.items():
+            self._add_link(("foodcourt-1f", inside_id), ("campus", outside_id))
+        self.elevators = {}
+        for building, expected_points, links in (
+                ("風雲樓", FENGYUN_POINTS, FENGYUN_LINKS),
+                ("學習資源中心與圖書館", LIBRARY_POINTS, LIBRARY_LINKS)):
+            loaded_floors = set(self.interiors) & set(expected_points)
+            if not loaded_floors:
+                continue
+            missing = set(expected_points)-loaded_floors
+            if missing:
+                raise ValueError(building+"缺少樓層地圖："+"、".join(sorted(missing)))
+            for scene_id, expected in expected_points.items():
+                names = [point.name for point in self.maps[scene_id].checkpoints.values()]
+                if len(names) != len(set(names)):
+                    raise ValueError(f"{SCENE_TITLES[scene_id]}互動點名稱重複。")
+                absent, extra = expected-set(names), set(names)-expected
+                if absent:
+                    raise ValueError(f"{SCENE_TITLES[scene_id]}缺少互動點："+"、".join(sorted(absent)))
+                if extra:
+                    raise ValueError(f"{SCENE_TITLES[scene_id]}有未配對的互動點："+"、".join(sorted(extra)))
+                if "選擇樓層" in expected:
+                    self.elevators[scene_id] = self._named_point(scene_id, "選擇樓層").id
+            for first, second in links:
+                self._add_link((first[0], self._named_point(*first).id),
+                               (second[0], self._named_point(*second).id))
+        endpoints = set(self.portal_links) | {(scene, identifier) for scene, identifier in self.elevators.items()}
+        self.portal_spawns = {}
+        for scene_id, identifier in sorted(endpoints):
+            try:
+                self.portal_spawns[scene_id, identifier] = safe_spawn(
+                    self.maps[scene_id], self.maps[scene_id].checkpoints[identifier], player.radius)
+            except ValueError as error:
+                raise ValueError(f"{SCENE_TITLES[scene_id]}：{error}") from error
+        self.campus_spawns = {outside_id: self.portal_spawns["campus", outside_id]
+                              for outside_id in self.links.values()}
+        self.indoor_spawns = {inside_id: self.portal_spawns["foodcourt-1f", inside_id]
+                              for inside_id in self.links}
+        self.elevator_buildings = {scene: building for building, floors in ELEVATOR_GROUPS.items()
+                                   for scene in floors if scene in self.elevators}
+        initial_group = next((floors for floors in ELEVATOR_GROUPS.values()
+                              if any(scene in self.elevators for scene in floors)), ())
+        self.floor_choices = [(scene, SCENE_TITLES[scene]) for scene in initial_group]
+        self.selected_floor = 0
+        self.floor_menu_open = False
+        self._floor_menu_source = None
+        self._space_down = False
+        self._acted = False
+        self._transitioned = False
+
+    def _named_point(self, scene_id, name):
+        matches = [point for point in self.maps[scene_id].checkpoints.values() if point.name == name]
+        if not matches:
+            raise ValueError(f"{SCENE_TITLES[scene_id]}找不到互動點「{name}」。")
+        if len(matches) > 1:
+            raise ValueError(f"{SCENE_TITLES[scene_id]}互動點名稱重複：{name}")
+        return matches[0]
+
+    def _add_link(self, first, second):
+        for source, target in ((first, second), (second, first)):
+            if source in self.portal_links and self.portal_links[source] != target:
+                raise ValueError(f"互動點有多個目的地：{source}")
+            self.portal_links[source] = target
+
+    @property
+    def indoors(self):
+        return self.scene != "campus"
+
+    @property
+    def active_map(self):
+        return self.maps[self.scene]
+
+    @property
+    def camera(self):
+        return self.cameras[self.scene]
+
+    @property
+    def scene_title(self):
+        return SCENE_TITLES[self.scene]
+
+    @property
+    def checkpoints(self):
+        return [point for point in self.active_map.checkpoints.values()
+                if (self.scene, point.id) in self.portal_spawns]
+
+    @property
+    def campus_groups(self):
+        groups = [("小吃部", [self.campus.checkpoints[key] for key in self.campus_spawns])]
+        for title, destinations in (("風雲樓", set(FENGYUN_POINTS)),
+                                    ("學習資源中心", {"learning-center-1f"})):
+            points = [self.campus.checkpoints[identifier]
+                      for (scene, identifier), (target, _) in self.portal_links.items()
+                      if scene == "campus" and target in destinations]
+            if points:
+                groups.append((title, points))
+        return groups
+
+    @property
+    def floor_menu_title(self):
+        return self.elevator_buildings.get(self.scene, "電梯")+" · 選擇樓層"
+
+    @property
+    def transitioned(self):
+        return self._transitioned
+
+    def nearby_checkpoint(self):
+        nearby = [point for point in self.checkpoints
+                  if point.touches(self.player.position, self.player.radius)
+                  and self.active_map.can_stand(self.player.position, self.player.radius)
+                  and self.active_map.can_move(self.player.position,
+                        self.portal_spawns[self.scene, point.id], self.player.radius)]
+        return min(nearby, key=lambda point: point.center.distance_squared_to(self.player.position), default=None)
+
+    @property
+    def prompt(self):
+        if self.floor_menu_open:
+            return "W / S 選擇樓層 · 空白鍵確認 · Esc 取消"
+        point = self.nearby_checkpoint()
+        if point is None:
+            return None
+        if self.elevators.get(self.scene) == point.id:
+            return "空白鍵：選擇樓層"
+        destination, _ = self.portal_links[self.scene, point.id]
+        if destination == "campus":
+            return "空白鍵：返回校園"
+        if destination == "foodcourt-1f":
+            return "空白鍵：進入小吃部"
+        return f"空白鍵：{'前往' if self.indoors else '進入'}{SCENE_TITLES[destination]}"
+
+    def begin_frame(self):
+        self._acted = False
+        self._transitioned = False
+
+    def release_space(self):
+        self._space_down = False
+
+    def focus_lost(self):
+        self.cancel_floor_selection()
+        self.release_space()
+        self._acted = True
+        self._transitioned = True
+
+    def enter(self, interior_id):
+        """Retain the original food-court preview and transition entry point."""
+        self.enter_scene("foodcourt-1f", interior_id)
+
+    def enter_scene(self, scene_id, checkpoint_id=None):
+        """Enter an authored, safe landing for previews or ordinary travel."""
+        if scene_id not in self.maps:
+            raise ValueError(f"未知的場景：{scene_id}")
+        if scene_id == "campus" and checkpoint_id is None:
+            self.player.position.update(self.start)
+        else:
+            if checkpoint_id is None:
+                candidates = [identifier for scene, identifier in self.portal_links if scene == scene_id]
+                if not candidates:
+                    raise ValueError(f"{SCENE_TITLES[scene_id]}沒有可用的出入口。")
+                checkpoint_id = min(candidates, key=lambda key: self.maps[scene_id].checkpoints[key].name)
+            if (scene_id, checkpoint_id) not in self.portal_spawns:
+                raise ValueError(f"{SCENE_TITLES[scene_id]}沒有已連接的互動點：{checkpoint_id}")
+            self.player.position.update(self.portal_spawns[scene_id, checkpoint_id])
+        self.scene = scene_id
+        if self.indoors:
+            self.cameras[scene_id] = Camera(self.campus_camera.follow_zoom)
+            if scene_id == "foodcourt-1f":
+                self.interior_camera = self.cameras[scene_id]
+        self.floor_menu_open = False
+        self._floor_menu_source = None
+        self._acted = True
+        self._transitioned = True
+
+    def move_floor_selection(self, delta):
+        if self.floor_menu_open:
+            self.selected_floor = (self.selected_floor+delta) % len(self.floor_choices)
+
+    def cancel_floor_selection(self):
+        if not self.floor_menu_open:
+            return False
+        self.floor_menu_open = False
+        self._floor_menu_source = None
+        self._acted = True
+        self._transitioned = True
+        return True
+
+    def _confirm_floor(self):
+        source = self._floor_menu_source
+        point = self.nearby_checkpoint()
+        if source != (self.scene, None if point is None else point.id):
+            self.cancel_floor_selection()
+            return True
+        destination, _ = self.floor_choices[self.selected_floor]
+        if destination == self.scene:
+            self.cancel_floor_selection()
+        else:
+            self.enter_scene(destination, self.elevators[destination])
+        return True
+
+    def press_space(self, on_interact=None):
+        """One fresh press handles a floor menu, a portal or a contextual action."""
+        if self._space_down:
+            return False
+        self._space_down = True
+        if self._acted or self._transitioned:
+            return False
+        if self.floor_menu_open:
+            return self._confirm_floor()
+        point = self.nearby_checkpoint()
+        if point is None:
+            if on_interact is not None and on_interact():
+                self._acted = True
+                return True
+            return False
+        if self.elevators.get(self.scene) == point.id:
+            building = self.elevator_buildings[self.scene]
+            self.floor_choices = [(scene, SCENE_TITLES[scene]) for scene in ELEVATOR_GROUPS[building]]
+            self.floor_menu_open = True
+            self._floor_menu_source = (self.scene, point.id)
+            self.selected_floor = next(index for index, (scene, _) in enumerate(self.floor_choices)
+                                       if scene == self.scene)
+            self._acted = True
+            self._transitioned = True
+            return True
+        self.enter_scene(*self.portal_links[self.scene, point.id])
+        return True
+
+    def reset(self):
+        self.enter_scene("campus")
