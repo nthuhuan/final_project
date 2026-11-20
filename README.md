@@ -19,20 +19,24 @@ python -m venv .venv
 | 按鍵 | 功能 |
 | --- | --- |
 | WASD / 方向鍵 | 移動 |
-| 空白鍵（按一下） | 在出入口進出小吃部，或在 ATM 任務目標附近領錢 |
+| 空白鍵（按一下） | 進出建物、使用樓梯／電梯，或在 ATM 任務目標附近領錢 |
 | 按住空白鍵＋移動 | 加速 |
 | 1 / 2（含數字鍵盤） | 切換校園初探／ATM 領錢任務 |
 | M | 平滑拉遠至全圖／拉近跟隨角色 |
 | R | 回到新齋並重置全部任務，切回校園初探 |
-| Esc | 離開 |
+| Esc | 關閉電梯選單；其他時候離開遊戲 |
 
 紫色外套的像素人物為玩家，黃色圓圈為目前任務的目的地，右上角箭頭指向目的地。任務各自保留完成狀態，切換不會清除進度；完成狀態維持到重置或關閉遊戲。ATM 任務不會因抵達而自動完成，能互動時會顯示「空白鍵 領錢」，且不能隔牆觸發。目前領錢為任務互動，尚無金額或錢包系統。全圖模式也能移動。
 
 小吃部一樓已接入遊戲。靠近「小吃部1／2／3」綠色互動點後按空白鍵，會進入同名的內部落點；可走到另一個出口離開，回到該出口對應的校園位置。按住空白鍵不會連續來回切換，須放開再按。進出保留任務選擇與完成狀態；室內不觸發校園抵達或 ATM 領錢判定。M 操作目前場景的全圖，離開後保留校園鏡頭狀態；R 一律回到校園新齋並重置全部任務。
 
+風雲樓的兩個校園入口分別接至一樓「風雲樓1」與三樓「風雲樓2」。樓梯可在一、二樓及二、三樓間雙向移動；在「選擇樓層」處按空白鍵開啟電梯選單，以 W／S 或上下方向鍵移動選項，再放開並按空白鍵確認。確認目前樓層只會關閉選單，Esc 可返回；選單開啟時人物暫停移動。換樓層保留任務進度，M 查看目前樓層。
+
 空白鍵統一處理遊戲動作：每次新按下時先處理所在出入口，沒有出入口時才處理可達的 ATM 領錢；提示使用相同優先順序，一次只觸發一個互動。按住空白鍵移動可加速，但從遠處一路按住跑進互動範圍不會延遲觸發進出或領錢，須放開後再按。放開、失焦及重置均保留防止同幀重複互動的保護。介面操作仍使用 M、R、1／2 與 Esc。
 
 一般移動速度由 `map-settings.json` 的 `move_speed` 控制，目前設定為每秒 45 遊戲座標，約為原本 87.75 的一半；空白鍵加速倍率為 1.65。斜走不會比較快；碰到障礙物時只保留沿牆方向的速度，正面撞牆時停止。遊戲會停用文字輸入模式，避免輸入法組字攔截遊戲按鍵。
+
+山壁與外圍森林的自動植栽密度由同一份 `map-settings.json` 的 `forest_coverage` 控制，未設定時預設為 `0.65`。可設 `0～1`：`0` 不生成自動植栽、露出林下地表，`1` 使用最密的交錯排列，數值越大越茂密。植栽在每個小區域內均衡保留，減少過度擁擠與連續空洞；區域內的分配方向、植栽位置和樹種仍有固定變化。這個比例表示保留多少植栽位置，不是樹冠覆蓋畫面的精確百分比；調低時保留的植栽不會改變位置或樣式。修改後重新啟動遊戲即可套用。
 
 ## 地圖美術
 
@@ -40,12 +44,13 @@ python -m venv .venv
 
 | 圖層／物件 | 像素表現 |
 | --- | --- |
-| 樹木、櫻花樹、梅樹 | 綠色葉冠、粉色花冠、疏朗枝幹與白色梅花；固定的輪廓與配色變體 |
+| terrain 未另標示的地面 | 小尺寸灰米色像素地磚以約 14 度的輕微斜向交錯鋪設，以有限色階、短段亮邊、缺角與成簇磨耗表現石材，保留低對比細磚縫 |
+| 樹木、櫻花樹、梅樹 | 闊葉樹以大葉團、冷暖綠色變體及少量暖色新芽區分相鄰樹冠；櫻花樹為粉色花冠，梅樹為疏朗枝幹與白色梅花 |
 | 草皮 | 成簇草葉與零星裸土，不額外生成樹木 |
 | road | 深灰柏油、碎石與磨耗細節 |
 | 小徑 | 灰色柏油與零星土色紋理，不加黃色外框；與道路接合處漸變為道路材質。棧道、棧橋的木板依步道方向橫跨鋪設，彎折處跟著轉向，板縫沿路程連續排列 |
 | 階梯 | 沿路段方向排列的灰色石材踏階 |
-| 山壁 | 重疊樹冠、灌木、落葉與裸土，呈現未開發林地 |
+| 山壁 | 自動混植闊葉樹、竹叢、針葉樹、灌木與蕨類，依 `forest_coverage` 均衡保留植栽；竹叢採冷翠色葉團、可見竹竿與竹節，錯開相鄰高葉叢，林下穿插低矮灌木與蕨類；地表為低對比褐色腐植土、地被、乾葉與碎石 |
 | 地圖外圍 | 一般視角在 SVG 矩形畫布內、terrain 以外填入森林；按 M 時只顯示 terrain 輪廓內的內容，外圍森林與圖紙背景隱藏 |
 | 圍欄障壁 | 沿原始曲線排列的木柱與橫木 |
 | 停車位 | 依原位置與方向畫白線矩形，保留內部地面 |
@@ -77,7 +82,9 @@ python -m venv .venv
 
 `foodcourt-1f.svg` 是小吃部一樓的主來源，包含使用者手工加入的三個內部互動點。`portals.py` 依兩張 SVG 的 Inkscape 名稱唯一配對，不依 SVG ID 相同與否猜測。`interior.py` 沿用目前碰撞規則，將地板填色扣除牆面、桌椅、櫃檯與回收桶，並以兩倍美術解析度呈現室內。`scenes.py` 管理安全落點、相機及單次按鍵切換。室內圖修改後勿以製圖腳本覆寫手工互動點；細節見 `nthu_map/foodcourt-1f-notes.md`。
 
-風雲樓一至三樓的可編輯地圖為 `nthu_map/fengyun-1f.svg`、`fengyun-2f.svg`、`fengyun-3f.svg`，依使用者標註保留可走範圍、水木書苑、廚房、櫃檯、桌椅及回收區。目前店名與互動點留空，尚未接入遊戲入口或樓層切換；編輯、重建與離屏預覽方式見 [風雲樓製圖說明](nthu_map/fengyun-notes.md)。
+風雲樓一至三樓的可編輯地圖為 `nthu_map/fengyun-1f.svg`、`fengyun-2f.svg`、`fengyun-3f.svg`，依使用者標註保留可走範圍、水木書苑、廚房、櫃檯、桌椅及回收區，已使用手工新增的互動點接入遊戲。攤位店名仍留空；請直接修改 SVG，不要以初稿腳本覆寫已標好的互動點。連接對照、編輯與離屏預覽方式見 [風雲樓製圖說明](nthu_map/fengyun-notes.md)。
+
+學習資源中心與圖書館已使用手工互動點接入遊戲：校園的「學習資源中心1／2」各自進出一樓外層大廳，再由「圖書館」進入館內一樓。圖書館六層可經電梯選單或相鄰樓梯往返，五、六樓的兩組樓梯依名稱尾碼 1／2 分別配對。圖書館電梯只列 1～6 樓，與風雲樓的選單分開；長按空白鍵不會連續切換。SVG 與互動點位置由使用者維護，請勿以製圖腳本覆寫；對照表見 [圖書館製圖與連接說明](nthu_map/library-notes.md)。
 
 ### 小徑與木棧道如何區分
 
@@ -124,8 +131,13 @@ python -m venv .venv
 .venv\Scripts\python main.py --smoke-test --overview --screenshot artifacts\campus-overview.png
 .venv\Scripts\python main.py --smoke-test --quest 2 --at 1974 2564 --screenshot artifacts\atm-quest.png
 .venv\Scripts\python main.py --smoke-test --scene foodcourt --overview --screenshot artifacts\foodcourt-1f\game-overview.png
+.venv\Scripts\python main.py --smoke-test --scene fengyun-1f --overview --screenshot artifacts\fengyun-portals\1f-game.png
+.venv\Scripts\python main.py --smoke-test --scene fengyun-2f --overview --screenshot artifacts\fengyun-portals\2f-game.png
+.venv\Scripts\python main.py --smoke-test --scene fengyun-3f --overview --screenshot artifacts\fengyun-portals\3f-game.png
+.venv\Scripts\python main.py --smoke-test --scene learning-center-1f --overview --screenshot artifacts\library-portals\learning-center-game.png
+.venv\Scripts\python main.py --smoke-test --scene library-6f --overview --screenshot artifacts\library-portals\6f-game.png
 ```
 
-`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--at X Y` 指定目前場景的遊戲座標，搭配 `--screenshot` 儲存 PNG；`--overview` 從全圖視角開始，`--quest 2` 選取 ATM 領錢任務。`--scene foodcourt` 從小吃部1的內部安全落點開始，省略時從校園新齋開始。
+`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--at X Y` 指定目前場景的遊戲座標，搭配 `--screenshot` 儲存 PNG；`--overview` 從目前場景全圖開始，`--quest 2` 選取 ATM 領錢任務。`--scene foodcourt` 從小吃部1的內部安全落點開始，`--scene fengyun-1f`／`fengyun-2f`／`fengyun-3f` 預覽風雲樓，`learning-center-1f` 預覽學習資源中心，`library-1f`～`library-6f` 預覽圖書館各樓，省略時從校園新齋開始。
 
 驗證涵蓋真實 SVG 圖層、三種樹木、道路／障礙重疊、施工與圍欄優先級、校地範圍、巢狀變換與孔洞、出生點與任務點、碰撞滑動、移動速度、任務觸發與鏡頭。渲染另檢查固定素材、不透明的前後遮擋、外圍森林與施工純白；近景、全圖及各地標預覽仍需逐張目視檢查。中文介面優先採系統微軟正黑體，其他系統請安裝 Noto Sans CJK 字型。
