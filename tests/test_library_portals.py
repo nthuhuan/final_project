@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import Mock, patch
-
+ 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/".deps"))
 os.environ["SDL_VIDEODRIVER"] = "dummy"
