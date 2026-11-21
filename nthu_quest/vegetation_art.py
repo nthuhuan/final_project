@@ -11,7 +11,7 @@ import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
 
-
+ 
 TILE_SIZE = 128
 
 
