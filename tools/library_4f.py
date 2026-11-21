@@ -5,7 +5,7 @@ from indoor_art import EDGE, quadratic, arc
 from library_art import rotate
 from library_trace import Trace
 
-
+ 
 def footprint():
     west=quadratic((483,444),(766,576),(862,859),36)
     return ([(241,10),(1290,7),(1289,282),(1289,390),(1268,390),(1268,744),(1280,744),
