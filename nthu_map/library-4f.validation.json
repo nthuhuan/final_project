@@ -1,0 +1,5361 @@
+{
+  "expected_size": [
+    1380,
+    1280
+  ],
+  "radius": 1,
+  "no_checkpoints": false,
+  "walkable_points": [
+    {
+      "name": "discussion-north門前",
+      "point": [
+        308.5,
+        158
+      ]
+    },
+    {
+      "name": "discussion-north室內",
+      "point": [
+        308.5,
+        148
+      ]
+    },
+    {
+      "name": "discussion-table座位走道",
+      "point": [
+        308.0,
+        105.0
+      ]
+    },
+    {
+      "name": "nw-men門前",
+      "point": [
+        393.0,
+        130.19
+      ]
+    },
+    {
+      "name": "nw-men室內",
+      "point": [
+        383.0,
+        130.19
+      ]
+    },
+    {
+      "name": "nw-accessible門前",
+      "point": [
+        393.0,
+        179.69
+      ]
+    },
+    {
+      "name": "nw-accessible室內",
+      "point": [
+        383.0,
+        179.69
+      ]
+    },
+    {
+      "name": "nw-women門前",
+      "point": [
+        396.0,
+        149.5
+      ]
+    },
+    {
+      "name": "nw-women室內",
+      "point": [
+        406.0,
+        149.5
+      ]
+    },
+    {
+      "name": "西北梯廁入口",
+      "point": [
+        394.5,
+        204
+      ]
+    },
+    {
+      "name": "central電梯前",
+      "point": [
+        839.5,
+        315
+      ]
+    },
+    {
+      "name": "central-stairs門前",
+      "point": [
+        903.5,
+        327
+      ]
+    },
+    {
+      "name": "central-stairs室內",
+      "point": [
+        903.5,
+        317
+      ]
+    },
+    {
+      "name": "central-stairs北平台",
+      "point": [
+        903.5,
+        211
+      ]
+    },
+    {
+      "name": "central-stairs南平台",
+      "point": [
+        903.5,
+        314
+      ]
+    },
+    {
+      "name": "southeast-stairs門前",
+      "point": [
+        1228,
+        871.15
+      ]
+    },
+    {
+      "name": "southeast-stairs室內",
+      "point": [
+        1218,
+        871.15
+      ]
+    },
+    {
+      "name": "southeast-stairs北平台",
+      "point": [
+        1196.5,
+        811
+      ]
+    },
+    {
+      "name": "southeast-stairs南平台",
+      "point": [
+        1196.5,
+        909
+      ]
+    },
+    {
+      "name": "southeast-men門前",
+      "point": [
+        1229,
+        820.72
+      ]
+    },
+    {
+      "name": "southeast-men室內",
+      "point": [
+        1239,
+        820.72
+      ]
+    },
+    {
+      "name": "southeast-women門前",
+      "point": [
+        1229,
+        886.22
+      ]
+    },
+    {
+      "name": "southeast-women室內",
+      "point": [
+        1239,
+        886.22
+      ]
+    },
+    {
+      "name": "東南梯廁共用走道",
+      "point": [
+        1228.5,
+        838.4
+      ]
+    },
+    {
+      "name": "東南梯廁北入口",
+      "point": [
+        1228.5,
+        780
+      ]
+    },
+    {
+      "name": "southeast-small-room門前",
+      "point": [
+        1240,
+        1011
+      ]
+    },
+    {
+      "name": "southeast-small-room室內",
+      "point": [
+        1240,
+        1021
+      ]
+    },
+    {
+      "name": "north-stack-0走道",
+      "point": [
+        499,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-1走道",
+      "point": [
+        523,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-2走道",
+      "point": [
+        547,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-3走道",
+      "point": [
+        571,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-4走道",
+      "point": [
+        596,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-5走道",
+      "point": [
+        620,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-6走道",
+      "point": [
+        644,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-7走道",
+      "point": [
+        668,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-8走道",
+      "point": [
+        717,
+        277.0
+      ]
+    },
+    {
+      "name": "north-stack-9走道",
+      "point": [
+        741,
+        277.0
+      ]
+    },
+    {
+      "name": "north-stack-10走道",
+      "point": [
+        765,
+        277.0
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-0走道",
+      "point": [
+        1012,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-1走道",
+      "point": [
+        1012,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-2走道",
+      "point": [
+        1012,
+        404.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-0走道",
+      "point": [
+        1143,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-1走道",
+      "point": [
+        1143,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-2走道",
+      "point": [
+        1143,
+        404.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-0走道",
+      "point": [
+        1273,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-1走道",
+      "point": [
+        1273,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-2走道",
+      "point": [
+        1273,
+        404.5
+      ]
+    },
+    {
+      "name": "east-stack-0-0走道",
+      "point": [
+        1143,
+        432.5
+      ]
+    },
+    {
+      "name": "east-stack-0-1走道",
+      "point": [
+        1143,
+        455.5
+      ]
+    },
+    {
+      "name": "east-stack-0-2走道",
+      "point": [
+        1143,
+        478.5
+      ]
+    },
+    {
+      "name": "east-stack-0-3走道",
+      "point": [
+        1143,
+        501.5
+      ]
+    },
+    {
+      "name": "east-stack-0-4走道",
+      "point": [
+        1143,
+        525.5
+      ]
+    },
+    {
+      "name": "east-stack-0-5走道",
+      "point": [
+        1143,
+        552.5
+      ]
+    },
+    {
+      "name": "east-stack-0-6走道",
+      "point": [
+        1143,
+        576.5
+      ]
+    },
+    {
+      "name": "east-stack-0-7走道",
+      "point": [
+        1143,
+        600.5
+      ]
+    },
+    {
+      "name": "east-stack-0-8走道",
+      "point": [
+        1143,
+        624.5
+      ]
+    },
+    {
+      "name": "east-stack-0-9走道",
+      "point": [
+        1143,
+        648.5
+      ]
+    },
+    {
+      "name": "east-stack-0-10走道",
+      "point": [
+        1143,
+        672.5
+      ]
+    },
+    {
+      "name": "east-stack-0-11走道",
+      "point": [
+        1143,
+        696.5
+      ]
+    },
+    {
+      "name": "east-stack-0-12走道",
+      "point": [
+        1143,
+        720.5
+      ]
+    },
+    {
+      "name": "east-stack-0-13走道",
+      "point": [
+        1143,
+        744.5
+      ]
+    },
+    {
+      "name": "east-stack-0-14走道",
+      "point": [
+        1143,
+        768.5
+      ]
+    },
+    {
+      "name": "east-stack-1-0走道",
+      "point": [
+        1273,
+        432.5
+      ]
+    },
+    {
+      "name": "east-stack-1-1走道",
+      "point": [
+        1273,
+        455.5
+      ]
+    },
+    {
+      "name": "east-stack-1-2走道",
+      "point": [
+        1273,
+        478.5
+      ]
+    },
+    {
+      "name": "east-stack-1-3走道",
+      "point": [
+        1273,
+        501.5
+      ]
+    },
+    {
+      "name": "east-stack-1-4走道",
+      "point": [
+        1273,
+        525.5
+      ]
+    },
+    {
+      "name": "east-stack-1-5走道",
+      "point": [
+        1273,
+        552.5
+      ]
+    },
+    {
+      "name": "east-stack-1-6走道",
+      "point": [
+        1273,
+        576.5
+      ]
+    },
+    {
+      "name": "east-stack-1-7走道",
+      "point": [
+        1273,
+        600.5
+      ]
+    },
+    {
+      "name": "east-stack-1-8走道",
+      "point": [
+        1273,
+        624.5
+      ]
+    },
+    {
+      "name": "east-stack-1-9走道",
+      "point": [
+        1273,
+        648.5
+      ]
+    },
+    {
+      "name": "east-stack-1-10走道",
+      "point": [
+        1273,
+        672.5
+      ]
+    },
+    {
+      "name": "east-stack-1-11走道",
+      "point": [
+        1273,
+        696.5
+      ]
+    },
+    {
+      "name": "east-stack-1-12走道",
+      "point": [
+        1273,
+        720.5
+      ]
+    },
+    {
+      "name": "east-stack-1-13走道",
+      "point": [
+        1273,
+        744.5
+      ]
+    },
+    {
+      "name": "east-stack-1-14走道",
+      "point": [
+        1273,
+        768.5
+      ]
+    },
+    {
+      "name": "south-stack-0走道",
+      "point": [
+        1164,
+        814.5
+      ]
+    },
+    {
+      "name": "south-stack-1走道",
+      "point": [
+        1164,
+        839.5
+      ]
+    },
+    {
+      "name": "south-stack-2走道",
+      "point": [
+        1164,
+        863.5
+      ]
+    },
+    {
+      "name": "south-stack-3走道",
+      "point": [
+        1164,
+        887.5
+      ]
+    },
+    {
+      "name": "bottom-cross-stack-0走道",
+      "point": [
+        1025,
+        909.5
+      ]
+    },
+    {
+      "name": "bottom-cross-stack-1走道",
+      "point": [
+        1143,
+        909.5
+      ]
+    },
+    {
+      "name": "center-short-stack-0走道",
+      "point": [
+        968,
+        458.0
+      ]
+    },
+    {
+      "name": "center-short-stack-1走道",
+      "point": [
+        968,
+        481.0
+      ]
+    },
+    {
+      "name": "west-square-0-311座位走道",
+      "point": [
+        341.0,
+        332.0
+      ]
+    },
+    {
+      "name": "west-square-0-353座位走道",
+      "point": [
+        383.0,
+        332.0
+      ]
+    },
+    {
+      "name": "west-square-0-394座位走道",
+      "point": [
+        424.0,
+        332.0
+      ]
+    },
+    {
+      "name": "west-round-0-450走道",
+      "point": [
+        459,
+        355
+      ]
+    },
+    {
+      "name": "west-round-0-621走道",
+      "point": [
+        630,
+        355
+      ]
+    },
+    {
+      "name": "west-square-1-311座位走道",
+      "point": [
+        341.0,
+        376.0
+      ]
+    },
+    {
+      "name": "west-square-1-353座位走道",
+      "point": [
+        383.0,
+        376.0
+      ]
+    },
+    {
+      "name": "west-square-1-394座位走道",
+      "point": [
+        424.0,
+        376.0
+      ]
+    },
+    {
+      "name": "west-round-1-450走道",
+      "point": [
+        459,
+        399
+      ]
+    },
+    {
+      "name": "west-round-1-621走道",
+      "point": [
+        630,
+        399
+      ]
+    },
+    {
+      "name": "west-long-506走道",
+      "point": [
+        536.0,
+        335.5
+      ]
+    },
+    {
+      "name": "west-long-566走道",
+      "point": [
+        596.0,
+        335.5
+      ]
+    },
+    {
+      "name": "curve-reading-0走道",
+      "point": [
+        607.75,
+        458.38
+      ]
+    },
+    {
+      "name": "curve-reading-1走道",
+      "point": [
+        652.71,
+        481.97
+      ]
+    },
+    {
+      "name": "curve-reading-2走道",
+      "point": [
+        695.94,
+        512.83
+      ]
+    },
+    {
+      "name": "curve-reading-3走道",
+      "point": [
+        739.11,
+        546.77
+      ]
+    },
+    {
+      "name": "curve-reading-4走道",
+      "point": [
+        780.47,
+        583.06
+      ]
+    },
+    {
+      "name": "curve-reading-5走道",
+      "point": [
+        820.47,
+        619.18
+      ]
+    },
+    {
+      "name": "curve-reading-6走道",
+      "point": [
+        853.61,
+        663.67
+      ]
+    },
+    {
+      "name": "curve-reading-7走道",
+      "point": [
+        878.8,
+        704.58
+      ]
+    },
+    {
+      "name": "middle-round-0走道",
+      "point": [
+        830,
+        492
+      ]
+    },
+    {
+      "name": "middle-round-1走道",
+      "point": [
+        872,
+        481
+      ]
+    },
+    {
+      "name": "middle-round-2走道",
+      "point": [
+        894,
+        516
+      ]
+    },
+    {
+      "name": "middle-round-3走道",
+      "point": [
+        849,
+        525
+      ]
+    },
+    {
+      "name": "middle-round-4走道",
+      "point": [
+        875,
+        560
+      ]
+    },
+    {
+      "name": "middle-round-5走道",
+      "point": [
+        902,
+        611
+      ]
+    },
+    {
+      "name": "middle-round-6走道",
+      "point": [
+        903,
+        646
+      ]
+    },
+    {
+      "name": "middle-round-7走道",
+      "point": [
+        899,
+        699
+      ]
+    },
+    {
+      "name": "middle-round-8走道",
+      "point": [
+        901,
+        764
+      ]
+    },
+    {
+      "name": "middle-round-9走道",
+      "point": [
+        953,
+        754
+      ]
+    },
+    {
+      "name": "middle-round-10走道",
+      "point": [
+        985,
+        739
+      ]
+    },
+    {
+      "name": "middle-round-11走道",
+      "point": [
+        883,
+        816
+      ]
+    },
+    {
+      "name": "middle-round-12走道",
+      "point": [
+        901,
+        860
+      ]
+    },
+    {
+      "name": "circle-pod-0座位走道",
+      "point": [
+        1010,
+        432
+      ]
+    },
+    {
+      "name": "circle-pod-1座位走道",
+      "point": [
+        985.0,
+        529.0
+      ]
+    },
+    {
+      "name": "circle-pod-2座位走道",
+      "point": [
+        985.0,
+        648.0
+      ]
+    },
+    {
+      "name": "lower-round-0走道",
+      "point": [
+        984,
+        947
+      ]
+    },
+    {
+      "name": "lower-round-1走道",
+      "point": [
+        919,
+        988
+      ]
+    },
+    {
+      "name": "lower-round-2走道",
+      "point": [
+        1191,
+        946
+      ]
+    },
+    {
+      "name": "lower-round-3走道",
+      "point": [
+        1260,
+        988
+      ]
+    },
+    {
+      "name": "lower-round-4走道",
+      "point": [
+        1104,
+        1036
+      ]
+    },
+    {
+      "name": "lower-vertical-stack-1016走道",
+      "point": [
+        1061,
+        971.5
+      ]
+    },
+    {
+      "name": "lower-vertical-stack-1136走道",
+      "point": [
+        1181,
+        971.5
+      ]
+    },
+    {
+      "name": "lower-west-slanted-stack走道",
+      "point": [
+        973.01,
+        962.69
+      ]
+    },
+    {
+      "name": "lower-east-slanted-stack走道",
+      "point": [
+        1255.01,
+        975.31
+      ]
+    },
+    {
+      "name": "U形桌內側",
+      "point": [
+        1091,
+        970
+      ]
+    },
+    {
+      "name": "information0",
+      "point": [
+        706,
+        430
+      ]
+    },
+    {
+      "name": "information1",
+      "point": [
+        858,
+        430
+      ]
+    },
+    {
+      "name": "information2",
+      "point": [
+        782,
+        379
+      ]
+    },
+    {
+      "name": "information3",
+      "point": [
+        782,
+        481
+      ]
+    },
+    {
+      "name": "梯廳前走道",
+      "point": [
+        894,
+        339
+      ]
+    },
+    {
+      "name": "書架中間主走道",
+      "point": [
+        1155,
+        640
+      ]
+    },
+    {
+      "name": "東側書架外走道",
+      "point": [
+        1281,
+        630
+      ]
+    },
+    {
+      "name": "閱覽區主通道",
+      "point": [
+        1017,
+        640
+      ]
+    },
+    {
+      "name": "下方閱覽大廳",
+      "point": [
+        1120,
+        1000
+      ]
+    },
+    {
+      "name": "night-room-D門前",
+      "point": [
+        382.19,
+        711.97
+      ]
+    },
+    {
+      "name": "night-room-D室內",
+      "point": [
+        390.81,
+        717.03
+      ]
+    },
+    {
+      "name": "night-room-D-study-0走道",
+      "point": [
+        460.93,
+        722.21
+      ]
+    },
+    {
+      "name": "night-room-D-study-1走道",
+      "point": [
+        431.36,
+        757.45
+      ]
+    },
+    {
+      "name": "night-room-E門前",
+      "point": [
+        485.91,
+        796.52
+      ]
+    },
+    {
+      "name": "night-room-E室內",
+      "point": [
+        493.09,
+        803.48
+      ]
+    },
+    {
+      "name": "night-room-E-study-0走道",
+      "point": [
+        563.93,
+        813.96
+      ]
+    },
+    {
+      "name": "night-room-E-study-1走道",
+      "point": [
+        534.36,
+        849.2
+      ]
+    },
+    {
+      "name": "night-room-C門前",
+      "point": [
+        258.87,
+        790.68
+      ]
+    },
+    {
+      "name": "night-room-C室內",
+      "point": [
+        267.13,
+        796.32
+      ]
+    },
+    {
+      "name": "night-room-C-study-0走道",
+      "point": [
+        349.93,
+        809.96
+      ]
+    },
+    {
+      "name": "night-room-C-study-1走道",
+      "point": [
+        320.36,
+        845.2
+      ]
+    },
+    {
+      "name": "night-room-B門前",
+      "point": [
+        376.05,
+        972.62
+      ]
+    },
+    {
+      "name": "night-room-B室內",
+      "point": [
+        382.95,
+        965.38
+      ]
+    },
+    {
+      "name": "night-room-B-study-0走道",
+      "point": [
+        445.93,
+        894.46
+      ]
+    },
+    {
+      "name": "night-room-B-study-1走道",
+      "point": [
+        416.36,
+        929.7
+      ]
+    },
+    {
+      "name": "night-room-A門前",
+      "point": [
+        527.51,
+        1040.65
+      ]
+    },
+    {
+      "name": "night-room-A室內",
+      "point": [
+        518.49,
+        1036.35
+      ]
+    },
+    {
+      "name": "night-room-A-study-0走道",
+      "point": [
+        515.68,
+        968.46
+      ]
+    },
+    {
+      "name": "night-room-A-study-1走道",
+      "point": [
+        486.11,
+        1003.7
+      ]
+    },
+    {
+      "name": "night-women門前",
+      "point": [
+        615.0327774867362,
+        920.9914997325625
+      ]
+    },
+    {
+      "name": "night-women室內",
+      "point": [
+        606.8412570438463,
+        926.7272640960729
+      ]
+    },
+    {
+      "name": "night-men門前",
+      "point": [
+        609.746951728864,
+        908.2122178256079
+      ]
+    },
+    {
+      "name": "night-men室內",
+      "point": [
+        617.938472171754,
+        902.4764534620974
+      ]
+    },
+    {
+      "name": "night-accessible門前",
+      "point": [
+        629.8221270011506,
+        936.8825393757227
+      ]
+    },
+    {
+      "name": "night-accessible室內",
+      "point": [
+        638.0136474440407,
+        931.1467750122122
+      ]
+    },
+    {
+      "name": "夜讀區電梯前",
+      "point": [
+        690.5207529777291,
+        1022.0310094472051
+      ]
+    },
+    {
+      "name": "夜讀區共用大廳",
+      "point": [
+        615,
+        1006
+      ]
+    },
+    {
+      "name": "夜讀區北側平台",
+      "point": [
+        409,
+        656
+      ]
+    }
+  ],
+  "blocked_points": [
+    {
+      "name": "北側公務區",
+      "point": [
+        1080,
+        140
+      ]
+    },
+    {
+      "name": "封閉公務區",
+      "point": [
+        398.0,
+        269.0
+      ]
+    },
+    {
+      "name": "discussion-table桌面",
+      "point": [
+        308,
+        125
+      ]
+    },
+    {
+      "name": "nw-men隔間",
+      "point": [
+        354,
+        110
+      ]
+    },
+    {
+      "name": "nw-men隔間",
+      "point": [
+        354,
+        128
+      ]
+    },
+    {
+      "name": "nw-accessible隔間",
+      "point": [
+        354,
+        170.39
+      ]
+    },
+    {
+      "name": "nw-women隔間",
+      "point": [
+        435.0,
+        110
+      ]
+    },
+    {
+      "name": "nw-women隔間",
+      "point": [
+        435.0,
+        128
+      ]
+    },
+    {
+      "name": "nw-women隔間",
+      "point": [
+        435.0,
+        146
+      ]
+    },
+    {
+      "name": "封閉設備間",
+      "point": [
+        839.5,
+        213.0
+      ]
+    },
+    {
+      "name": "central電梯井",
+      "point": [
+        839.5,
+        271
+      ]
+    },
+    {
+      "name": "central-stairs中隔",
+      "point": [
+        903.5,
+        254.0
+      ]
+    },
+    {
+      "name": "southeast-stairs中隔",
+      "point": [
+        1196.5,
+        851.5
+      ]
+    },
+    {
+      "name": "southeast-men隔間",
+      "point": [
+        1289,
+        796
+      ]
+    },
+    {
+      "name": "southeast-men隔間",
+      "point": [
+        1289,
+        814
+      ]
+    },
+    {
+      "name": "southeast-men隔間",
+      "point": [
+        1289,
+        832
+      ]
+    },
+    {
+      "name": "southeast-women隔間",
+      "point": [
+        1289,
+        865.43
+      ]
+    },
+    {
+      "name": "southeast-women隔間",
+      "point": [
+        1289,
+        883.43
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        319,
+        191
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        439,
+        191
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        319,
+        313
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        561,
+        313
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        803,
+        313
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        313
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        319,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        440,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        803,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1047,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1171,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1296,
+        432
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        803,
+        552
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        552
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1047,
+        552
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1171,
+        552
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1296,
+        552
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        671
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1047,
+        671
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1171,
+        671
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1296,
+        671
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        907
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1047,
+        907
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1171,
+        907
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1296,
+        907
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        925,
+        1025
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1047,
+        1025
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1171,
+        1025
+      ]
+    },
+    {
+      "name": "結構柱",
+      "point": [
+        1288,
+        1025
+      ]
+    },
+    {
+      "name": "north-stack-0書架",
+      "point": [
+        488.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-1書架",
+      "point": [
+        512.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-2書架",
+      "point": [
+        536.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-3書架",
+      "point": [
+        560.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-4書架",
+      "point": [
+        585.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-5書架",
+      "point": [
+        609.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-6書架",
+      "point": [
+        633.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-7書架",
+      "point": [
+        657.0,
+        282.0
+      ]
+    },
+    {
+      "name": "north-stack-8書架",
+      "point": [
+        706.0,
+        277.0
+      ]
+    },
+    {
+      "name": "north-stack-9書架",
+      "point": [
+        730.0,
+        277.0
+      ]
+    },
+    {
+      "name": "north-stack-10書架",
+      "point": [
+        754.0,
+        277.0
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-0書架",
+      "point": [
+        959.5,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-1書架",
+      "point": [
+        959.5,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-0-2書架",
+      "point": [
+        959.5,
+        404.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-0書架",
+      "point": [
+        1090.5,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-1書架",
+      "point": [
+        1090.5,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-1-2書架",
+      "point": [
+        1090.5,
+        404.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-0書架",
+      "point": [
+        1220.5,
+        360.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-1書架",
+      "point": [
+        1220.5,
+        382.5
+      ]
+    },
+    {
+      "name": "east-upper-stack-2-2書架",
+      "point": [
+        1220.5,
+        404.5
+      ]
+    },
+    {
+      "name": "east-stack-0-0書架",
+      "point": [
+        1103.5,
+        432.5
+      ]
+    },
+    {
+      "name": "east-stack-0-1書架",
+      "point": [
+        1090.5,
+        455.5
+      ]
+    },
+    {
+      "name": "east-stack-0-2書架",
+      "point": [
+        1090.5,
+        478.5
+      ]
+    },
+    {
+      "name": "east-stack-0-3書架",
+      "point": [
+        1090.5,
+        501.5
+      ]
+    },
+    {
+      "name": "east-stack-0-4書架",
+      "point": [
+        1090.5,
+        525.5
+      ]
+    },
+    {
+      "name": "east-stack-0-5書架",
+      "point": [
+        1090.5,
+        552.5
+      ]
+    },
+    {
+      "name": "east-stack-0-6書架",
+      "point": [
+        1090.5,
+        576.5
+      ]
+    },
+    {
+      "name": "east-stack-0-7書架",
+      "point": [
+        1090.5,
+        600.5
+      ]
+    },
+    {
+      "name": "east-stack-0-8書架",
+      "point": [
+        1090.5,
+        624.5
+      ]
+    },
+    {
+      "name": "east-stack-0-9書架",
+      "point": [
+        1090.5,
+        648.5
+      ]
+    },
+    {
+      "name": "east-stack-0-10書架",
+      "point": [
+        1090.5,
+        672.5
+      ]
+    },
+    {
+      "name": "east-stack-0-11書架",
+      "point": [
+        1090.5,
+        696.5
+      ]
+    },
+    {
+      "name": "east-stack-0-12書架",
+      "point": [
+        1090.5,
+        720.5
+      ]
+    },
+    {
+      "name": "east-stack-0-13書架",
+      "point": [
+        1090.5,
+        744.5
+      ]
+    },
+    {
+      "name": "east-stack-0-14書架",
+      "point": [
+        1090.5,
+        768.5
+      ]
+    },
+    {
+      "name": "east-stack-1-0書架",
+      "point": [
+        1220.5,
+        432.5
+      ]
+    },
+    {
+      "name": "east-stack-1-1書架",
+      "point": [
+        1220.5,
+        455.5
+      ]
+    },
+    {
+      "name": "east-stack-1-2書架",
+      "point": [
+        1220.5,
+        478.5
+      ]
+    },
+    {
+      "name": "east-stack-1-3書架",
+      "point": [
+        1220.5,
+        501.5
+      ]
+    },
+    {
+      "name": "east-stack-1-4書架",
+      "point": [
+        1220.5,
+        525.5
+      ]
+    },
+    {
+      "name": "east-stack-1-5書架",
+      "point": [
+        1220.5,
+        552.5
+      ]
+    },
+    {
+      "name": "east-stack-1-6書架",
+      "point": [
+        1220.5,
+        576.5
+      ]
+    },
+    {
+      "name": "east-stack-1-7書架",
+      "point": [
+        1220.5,
+        600.5
+      ]
+    },
+    {
+      "name": "east-stack-1-8書架",
+      "point": [
+        1220.5,
+        624.5
+      ]
+    },
+    {
+      "name": "east-stack-1-9書架",
+      "point": [
+        1220.5,
+        648.5
+      ]
+    },
+    {
+      "name": "east-stack-1-10書架",
+      "point": [
+        1220.5,
+        672.5
+      ]
+    },
+    {
+      "name": "east-stack-1-11書架",
+      "point": [
+        1220.5,
+        696.5
+      ]
+    },
+    {
+      "name": "east-stack-1-12書架",
+      "point": [
+        1220.5,
+        720.5
+      ]
+    },
+    {
+      "name": "east-stack-1-13書架",
+      "point": [
+        1220.5,
+        744.5
+      ]
+    },
+    {
+      "name": "east-stack-1-14書架",
+      "point": [
+        1220.5,
+        768.5
+      ]
+    },
+    {
+      "name": "south-stack-0書架",
+      "point": [
+        1101.0,
+        814.5
+      ]
+    },
+    {
+      "name": "south-stack-1書架",
+      "point": [
+        1101.0,
+        839.5
+      ]
+    },
+    {
+      "name": "south-stack-2書架",
+      "point": [
+        1101.0,
+        863.5
+      ]
+    },
+    {
+      "name": "south-stack-3書架",
+      "point": [
+        1101.0,
+        887.5
+      ]
+    },
+    {
+      "name": "bottom-cross-stack-0書架",
+      "point": [
+        972.5,
+        909.5
+      ]
+    },
+    {
+      "name": "bottom-cross-stack-1書架",
+      "point": [
+        1090.5,
+        909.5
+      ]
+    },
+    {
+      "name": "center-short-stack-0書架",
+      "point": [
+        939.5,
+        458.0
+      ]
+    },
+    {
+      "name": "center-short-stack-1書架",
+      "point": [
+        939.5,
+        481.0
+      ]
+    },
+    {
+      "name": "west-square-0-311桌面",
+      "point": [
+        341,
+        355
+      ]
+    },
+    {
+      "name": "west-square-0-353桌面",
+      "point": [
+        383,
+        355
+      ]
+    },
+    {
+      "name": "west-square-0-394桌面",
+      "point": [
+        424,
+        355
+      ]
+    },
+    {
+      "name": "west-round-0-450",
+      "point": [
+        480,
+        355
+      ]
+    },
+    {
+      "name": "west-round-0-450-seat-0",
+      "point": [
+        480.0,
+        341.0
+      ]
+    },
+    {
+      "name": "west-round-0-450-seat-1",
+      "point": [
+        492.12,
+        362.0
+      ]
+    },
+    {
+      "name": "west-round-0-450-seat-2",
+      "point": [
+        467.88,
+        362.0
+      ]
+    },
+    {
+      "name": "west-round-0-621",
+      "point": [
+        651,
+        355
+      ]
+    },
+    {
+      "name": "west-round-0-621-seat-0",
+      "point": [
+        651.0,
+        341.0
+      ]
+    },
+    {
+      "name": "west-round-0-621-seat-1",
+      "point": [
+        663.12,
+        362.0
+      ]
+    },
+    {
+      "name": "west-round-0-621-seat-2",
+      "point": [
+        638.88,
+        362.0
+      ]
+    },
+    {
+      "name": "west-square-1-311桌面",
+      "point": [
+        341,
+        399
+      ]
+    },
+    {
+      "name": "west-square-1-353桌面",
+      "point": [
+        383,
+        399
+      ]
+    },
+    {
+      "name": "west-square-1-394桌面",
+      "point": [
+        424,
+        399
+      ]
+    },
+    {
+      "name": "west-round-1-450",
+      "point": [
+        480,
+        399
+      ]
+    },
+    {
+      "name": "west-round-1-450-seat-0",
+      "point": [
+        480.0,
+        385.0
+      ]
+    },
+    {
+      "name": "west-round-1-450-seat-1",
+      "point": [
+        492.12,
+        406.0
+      ]
+    },
+    {
+      "name": "west-round-1-450-seat-2",
+      "point": [
+        467.88,
+        406.0
+      ]
+    },
+    {
+      "name": "west-round-1-621",
+      "point": [
+        651,
+        399
+      ]
+    },
+    {
+      "name": "west-round-1-621-seat-0",
+      "point": [
+        651.0,
+        385.0
+      ]
+    },
+    {
+      "name": "west-round-1-621-seat-1",
+      "point": [
+        663.12,
+        406.0
+      ]
+    },
+    {
+      "name": "west-round-1-621-seat-2",
+      "point": [
+        638.88,
+        406.0
+      ]
+    },
+    {
+      "name": "west-long-506-seat-0--1",
+      "point": [
+        523.5,
+        352.5
+      ]
+    },
+    {
+      "name": "west-long-506-seat-0-1",
+      "point": [
+        548.5,
+        352.5
+      ]
+    },
+    {
+      "name": "west-long-506-seat-1--1",
+      "point": [
+        523.5,
+        364.17
+      ]
+    },
+    {
+      "name": "west-long-506-seat-1-1",
+      "point": [
+        548.5,
+        364.17
+      ]
+    },
+    {
+      "name": "west-long-506-seat-2--1",
+      "point": [
+        523.5,
+        375.83
+      ]
+    },
+    {
+      "name": "west-long-506-seat-2-1",
+      "point": [
+        548.5,
+        375.83
+      ]
+    },
+    {
+      "name": "west-long-506-seat-3--1",
+      "point": [
+        523.5,
+        387.5
+      ]
+    },
+    {
+      "name": "west-long-506-seat-3-1",
+      "point": [
+        548.5,
+        387.5
+      ]
+    },
+    {
+      "name": "west-long-506",
+      "point": [
+        536,
+        370
+      ]
+    },
+    {
+      "name": "west-long-566-seat-0--1",
+      "point": [
+        583.5,
+        352.5
+      ]
+    },
+    {
+      "name": "west-long-566-seat-0-1",
+      "point": [
+        608.5,
+        352.5
+      ]
+    },
+    {
+      "name": "west-long-566-seat-1--1",
+      "point": [
+        583.5,
+        364.17
+      ]
+    },
+    {
+      "name": "west-long-566-seat-1-1",
+      "point": [
+        608.5,
+        364.17
+      ]
+    },
+    {
+      "name": "west-long-566-seat-2--1",
+      "point": [
+        583.5,
+        375.83
+      ]
+    },
+    {
+      "name": "west-long-566-seat-2-1",
+      "point": [
+        608.5,
+        375.83
+      ]
+    },
+    {
+      "name": "west-long-566-seat-3--1",
+      "point": [
+        583.5,
+        387.5
+      ]
+    },
+    {
+      "name": "west-long-566-seat-3-1",
+      "point": [
+        608.5,
+        387.5
+      ]
+    },
+    {
+      "name": "west-long-566",
+      "point": [
+        596,
+        370
+      ]
+    },
+    {
+      "name": "west-window-seat-0",
+      "point": [
+        316,
+        334
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        334
+      ]
+    },
+    {
+      "name": "west-window-seat-1",
+      "point": [
+        316,
+        348
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        348
+      ]
+    },
+    {
+      "name": "west-window-seat-2",
+      "point": [
+        316,
+        362
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        362
+      ]
+    },
+    {
+      "name": "west-window-seat-3",
+      "point": [
+        316,
+        376
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        376
+      ]
+    },
+    {
+      "name": "west-window-seat-4",
+      "point": [
+        316,
+        390
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        390
+      ]
+    },
+    {
+      "name": "west-window-seat-5",
+      "point": [
+        316,
+        404
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        404
+      ]
+    },
+    {
+      "name": "west-window-seat-6",
+      "point": [
+        316,
+        418
+      ]
+    },
+    {
+      "name": "西側窗邊桌",
+      "point": [
+        306,
+        418
+      ]
+    },
+    {
+      "name": "southwest-window-seat-0",
+      "point": [
+        350,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        350,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-1",
+      "point": [
+        374,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        374,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-2",
+      "point": [
+        398,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        398,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-3",
+      "point": [
+        422,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        422,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-4",
+      "point": [
+        446,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        446,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-5",
+      "point": [
+        470,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        470,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-6",
+      "point": [
+        494,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        494,
+        441
+      ]
+    },
+    {
+      "name": "southwest-window-seat-7",
+      "point": [
+        518,
+        431
+      ]
+    },
+    {
+      "name": "西南窗邊桌",
+      "point": [
+        518,
+        441
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-0--1",
+      "point": [
+        593.36,
+        459.31
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-0-1",
+      "point": [
+        579.86,
+        482.69
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-1--1",
+      "point": [
+        603.75,
+        465.31
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-1-1",
+      "point": [
+        590.25,
+        488.69
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-2--1",
+      "point": [
+        614.14,
+        471.31
+      ]
+    },
+    {
+      "name": "curve-reading-0-seat-2-1",
+      "point": [
+        600.64,
+        494.69
+      ]
+    },
+    {
+      "name": "curve-reading-0",
+      "point": [
+        597,
+        477
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-0--1",
+      "point": [
+        638.29,
+        482.14
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-0-1",
+      "point": [
+        623.58,
+        504.79
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-1--1",
+      "point": [
+        648.35,
+        488.68
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-1-1",
+      "point": [
+        633.65,
+        511.32
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-2--1",
+      "point": [
+        658.42,
+        495.21
+      ]
+    },
+    {
+      "name": "curve-reading-1-seat-2-1",
+      "point": [
+        643.71,
+        517.86
+      ]
+    },
+    {
+      "name": "curve-reading-1",
+      "point": [
+        641,
+        500
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-0--1",
+      "point": [
+        681.54,
+        512.0
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-0-1",
+      "point": [
+        665.29,
+        533.56
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-1--1",
+      "point": [
+        691.12,
+        519.22
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-1-1",
+      "point": [
+        674.88,
+        540.78
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-2--1",
+      "point": [
+        700.71,
+        526.44
+      ]
+    },
+    {
+      "name": "curve-reading-2-seat-2-1",
+      "point": [
+        684.46,
+        548.0
+      ]
+    },
+    {
+      "name": "curve-reading-2",
+      "point": [
+        683,
+        530
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-0--1",
+      "point": [
+        724.8,
+        544.94
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-0-1",
+      "point": [
+        707.09,
+        565.32
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-1--1",
+      "point": [
+        733.86,
+        552.81
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-1-1",
+      "point": [
+        716.14,
+        573.19
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-2--1",
+      "point": [
+        742.91,
+        560.68
+      ]
+    },
+    {
+      "name": "curve-reading-3-seat-2-1",
+      "point": [
+        725.2,
+        581.06
+      ]
+    },
+    {
+      "name": "curve-reading-3",
+      "point": [
+        725,
+        563
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-0--1",
+      "point": [
+        766.38,
+        579.99
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-0-1",
+      "point": [
+        746.95,
+        598.75
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-1--1",
+      "point": [
+        774.71,
+        588.62
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-1-1",
+      "point": [
+        755.29,
+        607.38
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-2--1",
+      "point": [
+        783.05,
+        597.25
+      ]
+    },
+    {
+      "name": "curve-reading-4-seat-2-1",
+      "point": [
+        763.62,
+        616.01
+      ]
+    },
+    {
+      "name": "curve-reading-4",
+      "point": [
+        765,
+        598
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-0--1",
+      "point": [
+        806.63,
+        615.13
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-0-1",
+      "point": [
+        785.94,
+        632.49
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-1--1",
+      "point": [
+        814.34,
+        624.32
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-1-1",
+      "point": [
+        793.66,
+        641.68
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-2--1",
+      "point": [
+        822.06,
+        633.51
+      ]
+    },
+    {
+      "name": "curve-reading-5-seat-2-1",
+      "point": [
+        801.37,
+        650.87
+      ]
+    },
+    {
+      "name": "curve-reading-5",
+      "point": [
+        804,
+        633
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-0--1",
+      "point": [
+        840.18,
+        658.43
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-0-1",
+      "point": [
+        818.06,
+        673.91
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-1--1",
+      "point": [
+        847.06,
+        668.26
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-1-1",
+      "point": [
+        824.94,
+        683.74
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-2--1",
+      "point": [
+        853.94,
+        678.09
+      ]
+    },
+    {
+      "name": "curve-reading-6-seat-2-1",
+      "point": [
+        831.82,
+        693.57
+      ]
+    },
+    {
+      "name": "curve-reading-6",
+      "point": [
+        836,
+        676
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-0--1",
+      "point": [
+        865.99,
+        697.96
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-0-1",
+      "point": [
+        842.37,
+        711.05
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-1--1",
+      "point": [
+        871.81,
+        708.46
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-1-1",
+      "point": [
+        848.19,
+        721.54
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-2--1",
+      "point": [
+        877.63,
+        718.95
+      ]
+    },
+    {
+      "name": "curve-reading-7-seat-2-1",
+      "point": [
+        854.01,
+        732.04
+      ]
+    },
+    {
+      "name": "curve-reading-7",
+      "point": [
+        860,
+        715
+      ]
+    },
+    {
+      "name": "middle-round-0",
+      "point": [
+        851,
+        492
+      ]
+    },
+    {
+      "name": "middle-round-0-seat-0",
+      "point": [
+        851.0,
+        478.0
+      ]
+    },
+    {
+      "name": "middle-round-0-seat-1",
+      "point": [
+        863.12,
+        499.0
+      ]
+    },
+    {
+      "name": "middle-round-0-seat-2",
+      "point": [
+        838.88,
+        499.0
+      ]
+    },
+    {
+      "name": "middle-round-1",
+      "point": [
+        893,
+        481
+      ]
+    },
+    {
+      "name": "middle-round-1-seat-0",
+      "point": [
+        893.0,
+        467.0
+      ]
+    },
+    {
+      "name": "middle-round-1-seat-1",
+      "point": [
+        905.12,
+        488.0
+      ]
+    },
+    {
+      "name": "middle-round-1-seat-2",
+      "point": [
+        880.88,
+        488.0
+      ]
+    },
+    {
+      "name": "middle-round-2",
+      "point": [
+        915,
+        516
+      ]
+    },
+    {
+      "name": "middle-round-2-seat-0",
+      "point": [
+        915.0,
+        502.0
+      ]
+    },
+    {
+      "name": "middle-round-2-seat-1",
+      "point": [
+        927.12,
+        523.0
+      ]
+    },
+    {
+      "name": "middle-round-2-seat-2",
+      "point": [
+        902.88,
+        523.0
+      ]
+    },
+    {
+      "name": "middle-round-3",
+      "point": [
+        870,
+        525
+      ]
+    },
+    {
+      "name": "middle-round-3-seat-0",
+      "point": [
+        870.0,
+        511.0
+      ]
+    },
+    {
+      "name": "middle-round-3-seat-1",
+      "point": [
+        882.12,
+        532.0
+      ]
+    },
+    {
+      "name": "middle-round-3-seat-2",
+      "point": [
+        857.88,
+        532.0
+      ]
+    },
+    {
+      "name": "middle-round-4",
+      "point": [
+        896,
+        560
+      ]
+    },
+    {
+      "name": "middle-round-4-seat-0",
+      "point": [
+        896.0,
+        546.0
+      ]
+    },
+    {
+      "name": "middle-round-4-seat-1",
+      "point": [
+        908.12,
+        567.0
+      ]
+    },
+    {
+      "name": "middle-round-4-seat-2",
+      "point": [
+        883.88,
+        567.0
+      ]
+    },
+    {
+      "name": "middle-round-5",
+      "point": [
+        923,
+        611
+      ]
+    },
+    {
+      "name": "middle-round-5-seat-0",
+      "point": [
+        923.0,
+        597.0
+      ]
+    },
+    {
+      "name": "middle-round-5-seat-1",
+      "point": [
+        935.12,
+        618.0
+      ]
+    },
+    {
+      "name": "middle-round-5-seat-2",
+      "point": [
+        910.88,
+        618.0
+      ]
+    },
+    {
+      "name": "middle-round-6",
+      "point": [
+        924,
+        646
+      ]
+    },
+    {
+      "name": "middle-round-6-seat-0",
+      "point": [
+        924.0,
+        632.0
+      ]
+    },
+    {
+      "name": "middle-round-6-seat-1",
+      "point": [
+        936.12,
+        653.0
+      ]
+    },
+    {
+      "name": "middle-round-6-seat-2",
+      "point": [
+        911.88,
+        653.0
+      ]
+    },
+    {
+      "name": "middle-round-7",
+      "point": [
+        920,
+        699
+      ]
+    },
+    {
+      "name": "middle-round-7-seat-0",
+      "point": [
+        920.0,
+        685.0
+      ]
+    },
+    {
+      "name": "middle-round-7-seat-1",
+      "point": [
+        932.12,
+        706.0
+      ]
+    },
+    {
+      "name": "middle-round-7-seat-2",
+      "point": [
+        907.88,
+        706.0
+      ]
+    },
+    {
+      "name": "middle-round-8",
+      "point": [
+        922,
+        764
+      ]
+    },
+    {
+      "name": "middle-round-8-seat-0",
+      "point": [
+        922.0,
+        750.0
+      ]
+    },
+    {
+      "name": "middle-round-8-seat-1",
+      "point": [
+        934.12,
+        771.0
+      ]
+    },
+    {
+      "name": "middle-round-8-seat-2",
+      "point": [
+        909.88,
+        771.0
+      ]
+    },
+    {
+      "name": "middle-round-9",
+      "point": [
+        974,
+        754
+      ]
+    },
+    {
+      "name": "middle-round-9-seat-0",
+      "point": [
+        974.0,
+        740.0
+      ]
+    },
+    {
+      "name": "middle-round-9-seat-1",
+      "point": [
+        986.12,
+        761.0
+      ]
+    },
+    {
+      "name": "middle-round-9-seat-2",
+      "point": [
+        961.88,
+        761.0
+      ]
+    },
+    {
+      "name": "middle-round-10",
+      "point": [
+        1006,
+        739
+      ]
+    },
+    {
+      "name": "middle-round-10-seat-0",
+      "point": [
+        1006.0,
+        725.0
+      ]
+    },
+    {
+      "name": "middle-round-10-seat-1",
+      "point": [
+        1018.12,
+        746.0
+      ]
+    },
+    {
+      "name": "middle-round-10-seat-2",
+      "point": [
+        993.88,
+        746.0
+      ]
+    },
+    {
+      "name": "middle-round-11",
+      "point": [
+        904,
+        816
+      ]
+    },
+    {
+      "name": "middle-round-11-seat-0",
+      "point": [
+        904.0,
+        802.0
+      ]
+    },
+    {
+      "name": "middle-round-11-seat-1",
+      "point": [
+        916.12,
+        823.0
+      ]
+    },
+    {
+      "name": "middle-round-11-seat-2",
+      "point": [
+        891.88,
+        823.0
+      ]
+    },
+    {
+      "name": "middle-round-12",
+      "point": [
+        922,
+        860
+      ]
+    },
+    {
+      "name": "middle-round-12-seat-0",
+      "point": [
+        922.0,
+        846.0
+      ]
+    },
+    {
+      "name": "middle-round-12-seat-1",
+      "point": [
+        934.12,
+        867.0
+      ]
+    },
+    {
+      "name": "middle-round-12-seat-2",
+      "point": [
+        909.88,
+        867.0
+      ]
+    },
+    {
+      "name": "circle-pod-0桌面",
+      "point": [
+        985,
+        432
+      ]
+    },
+    {
+      "name": "circle-pod-1桌面",
+      "point": [
+        985,
+        552
+      ]
+    },
+    {
+      "name": "circle-pod-2桌面",
+      "point": [
+        985,
+        671
+      ]
+    },
+    {
+      "name": "paired-seat-0-a",
+      "point": [
+        985,
+        490
+      ]
+    },
+    {
+      "name": "paired-seat-0-b",
+      "point": [
+        985,
+        504
+      ]
+    },
+    {
+      "name": "paired-seat-1-a",
+      "point": [
+        985,
+        609
+      ]
+    },
+    {
+      "name": "paired-seat-1-b",
+      "point": [
+        985,
+        623
+      ]
+    },
+    {
+      "name": "crescent-sofa-north",
+      "point": [
+        994.72,
+        844.62
+      ]
+    },
+    {
+      "name": "crescent-sofa-south",
+      "point": [
+        992.23,
+        885.82
+      ]
+    },
+    {
+      "name": "east-window-chair-0",
+      "point": [
+        1291,
+        358
+      ]
+    },
+    {
+      "name": "東北窗邊桌",
+      "point": [
+        1305,
+        358
+      ]
+    },
+    {
+      "name": "east-window-chair-1",
+      "point": [
+        1291,
+        372
+      ]
+    },
+    {
+      "name": "東北窗邊桌",
+      "point": [
+        1305,
+        372
+      ]
+    },
+    {
+      "name": "east-window-chair-2",
+      "point": [
+        1291,
+        386
+      ]
+    },
+    {
+      "name": "東北窗邊桌",
+      "point": [
+        1305,
+        386
+      ]
+    },
+    {
+      "name": "east-window-chair-3",
+      "point": [
+        1291,
+        400
+      ]
+    },
+    {
+      "name": "東北窗邊桌",
+      "point": [
+        1305,
+        400
+      ]
+    },
+    {
+      "name": "east-window-chair-4",
+      "point": [
+        1291,
+        414
+      ]
+    },
+    {
+      "name": "東北窗邊桌",
+      "point": [
+        1305,
+        414
+      ]
+    },
+    {
+      "name": "lower-round-0",
+      "point": [
+        1005,
+        947
+      ]
+    },
+    {
+      "name": "lower-round-0-seat-0",
+      "point": [
+        1005.0,
+        933.0
+      ]
+    },
+    {
+      "name": "lower-round-0-seat-1",
+      "point": [
+        1017.12,
+        954.0
+      ]
+    },
+    {
+      "name": "lower-round-0-seat-2",
+      "point": [
+        992.88,
+        954.0
+      ]
+    },
+    {
+      "name": "lower-round-1",
+      "point": [
+        940,
+        988
+      ]
+    },
+    {
+      "name": "lower-round-1-seat-0",
+      "point": [
+        940.0,
+        974.0
+      ]
+    },
+    {
+      "name": "lower-round-1-seat-1",
+      "point": [
+        952.12,
+        995.0
+      ]
+    },
+    {
+      "name": "lower-round-1-seat-2",
+      "point": [
+        927.88,
+        995.0
+      ]
+    },
+    {
+      "name": "lower-round-2",
+      "point": [
+        1212,
+        946
+      ]
+    },
+    {
+      "name": "lower-round-2-seat-0",
+      "point": [
+        1212.0,
+        932.0
+      ]
+    },
+    {
+      "name": "lower-round-2-seat-1",
+      "point": [
+        1224.12,
+        953.0
+      ]
+    },
+    {
+      "name": "lower-round-2-seat-2",
+      "point": [
+        1199.88,
+        953.0
+      ]
+    },
+    {
+      "name": "lower-round-3",
+      "point": [
+        1281,
+        988
+      ]
+    },
+    {
+      "name": "lower-round-3-seat-0",
+      "point": [
+        1281.0,
+        974.0
+      ]
+    },
+    {
+      "name": "lower-round-3-seat-1",
+      "point": [
+        1293.12,
+        995.0
+      ]
+    },
+    {
+      "name": "lower-round-3-seat-2",
+      "point": [
+        1268.88,
+        995.0
+      ]
+    },
+    {
+      "name": "lower-round-4",
+      "point": [
+        1125,
+        1036
+      ]
+    },
+    {
+      "name": "lower-round-4-seat-0",
+      "point": [
+        1125.0,
+        1022.0
+      ]
+    },
+    {
+      "name": "lower-round-4-seat-1",
+      "point": [
+        1137.12,
+        1043.0
+      ]
+    },
+    {
+      "name": "lower-round-4-seat-2",
+      "point": [
+        1112.88,
+        1043.0
+      ]
+    },
+    {
+      "name": "lower-vertical-stack-1016書架",
+      "point": [
+        1050.0,
+        971.5
+      ]
+    },
+    {
+      "name": "lower-vertical-stack-1136書架",
+      "point": [
+        1170.0,
+        971.5
+      ]
+    },
+    {
+      "name": "lower-west-slanted-stack",
+      "point": [
+        964,
+        969
+      ]
+    },
+    {
+      "name": "lower-east-slanted-stack",
+      "point": [
+        1246,
+        969
+      ]
+    },
+    {
+      "name": "u-table-seat-0",
+      "point": [
+        1073,
+        954
+      ]
+    },
+    {
+      "name": "u-table-seat-1",
+      "point": [
+        1095,
+        954
+      ]
+    },
+    {
+      "name": "u-table-seat-2",
+      "point": [
+        1115,
+        959
+      ]
+    },
+    {
+      "name": "u-table-seat-3",
+      "point": [
+        1118,
+        979
+      ]
+    },
+    {
+      "name": "u-table-seat-4",
+      "point": [
+        1102,
+        996
+      ]
+    },
+    {
+      "name": "u-table-seat-5",
+      "point": [
+        1078,
+        996
+      ]
+    },
+    {
+      "name": "U形桌",
+      "point": [
+        1076,
+        978
+      ]
+    },
+    {
+      "name": "information",
+      "point": [
+        782,
+        430
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-0--1",
+      "point": [
+        448.51,
+        722.23
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-0-1",
+      "point": [
+        435.01,
+        738.32
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-1--1",
+      "point": [
+        455.78,
+        728.34
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-1-1",
+      "point": [
+        442.28,
+        744.42
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-2--1",
+      "point": [
+        463.06,
+        734.44
+      ]
+    },
+    {
+      "name": "night-room-D-study-0-seat-2-1",
+      "point": [
+        449.56,
+        750.53
+      ]
+    },
+    {
+      "name": "night-room-D-study-0",
+      "point": [
+        449.03,
+        736.38
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-0--1",
+      "point": [
+        418.94,
+        757.47
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-0-1",
+      "point": [
+        405.44,
+        773.56
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-1--1",
+      "point": [
+        426.22,
+        763.58
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-1-1",
+      "point": [
+        412.72,
+        779.66
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-2--1",
+      "point": [
+        433.49,
+        769.68
+      ]
+    },
+    {
+      "name": "night-room-D-study-1-seat-2-1",
+      "point": [
+        419.99,
+        785.77
+      ]
+    },
+    {
+      "name": "night-room-D-study-1",
+      "point": [
+        419.47,
+        771.62
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-0--1",
+      "point": [
+        551.51,
+        813.98
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-0-1",
+      "point": [
+        538.01,
+        830.07
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-1--1",
+      "point": [
+        558.78,
+        820.09
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-1-1",
+      "point": [
+        545.28,
+        836.17
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-2--1",
+      "point": [
+        566.06,
+        826.19
+      ]
+    },
+    {
+      "name": "night-room-E-study-0-seat-2-1",
+      "point": [
+        552.56,
+        842.28
+      ]
+    },
+    {
+      "name": "night-room-E-study-0",
+      "point": [
+        552.03,
+        828.13
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-0--1",
+      "point": [
+        521.94,
+        849.22
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-0-1",
+      "point": [
+        508.44,
+        865.31
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-1--1",
+      "point": [
+        529.22,
+        855.33
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-1-1",
+      "point": [
+        515.72,
+        871.41
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-2--1",
+      "point": [
+        536.49,
+        861.43
+      ]
+    },
+    {
+      "name": "night-room-E-study-1-seat-2-1",
+      "point": [
+        522.99,
+        877.52
+      ]
+    },
+    {
+      "name": "night-room-E-study-1",
+      "point": [
+        522.47,
+        863.37
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-0--1",
+      "point": [
+        337.51,
+        809.98
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-0-1",
+      "point": [
+        324.01,
+        826.07
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-1--1",
+      "point": [
+        344.78,
+        816.09
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-1-1",
+      "point": [
+        331.28,
+        832.17
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-2--1",
+      "point": [
+        352.06,
+        822.19
+      ]
+    },
+    {
+      "name": "night-room-C-study-0-seat-2-1",
+      "point": [
+        338.56,
+        838.28
+      ]
+    },
+    {
+      "name": "night-room-C-study-0",
+      "point": [
+        338.03,
+        824.13
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-0--1",
+      "point": [
+        307.94,
+        845.22
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-0-1",
+      "point": [
+        294.44,
+        861.31
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-1--1",
+      "point": [
+        315.22,
+        851.33
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-1-1",
+      "point": [
+        301.72,
+        867.41
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-2--1",
+      "point": [
+        322.49,
+        857.43
+      ]
+    },
+    {
+      "name": "night-room-C-study-1-seat-2-1",
+      "point": [
+        308.99,
+        873.52
+      ]
+    },
+    {
+      "name": "night-room-C-study-1",
+      "point": [
+        308.47,
+        859.37
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-0--1",
+      "point": [
+        433.51,
+        894.48
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-0-1",
+      "point": [
+        420.01,
+        910.57
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-1--1",
+      "point": [
+        440.78,
+        900.59
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-1-1",
+      "point": [
+        427.28,
+        916.67
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-2--1",
+      "point": [
+        448.06,
+        906.69
+      ]
+    },
+    {
+      "name": "night-room-B-study-0-seat-2-1",
+      "point": [
+        434.56,
+        922.78
+      ]
+    },
+    {
+      "name": "night-room-B-study-0",
+      "point": [
+        434.03,
+        908.63
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-0--1",
+      "point": [
+        403.94,
+        929.72
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-0-1",
+      "point": [
+        390.44,
+        945.81
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-1--1",
+      "point": [
+        411.22,
+        935.83
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-1-1",
+      "point": [
+        397.72,
+        951.91
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-2--1",
+      "point": [
+        418.49,
+        941.93
+      ]
+    },
+    {
+      "name": "night-room-B-study-1-seat-2-1",
+      "point": [
+        404.99,
+        958.02
+      ]
+    },
+    {
+      "name": "night-room-B-study-1",
+      "point": [
+        404.47,
+        943.87
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-0--1",
+      "point": [
+        503.26,
+        968.48
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-0-1",
+      "point": [
+        489.76,
+        984.57
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-1--1",
+      "point": [
+        510.53,
+        974.59
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-1-1",
+      "point": [
+        497.03,
+        990.67
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-2--1",
+      "point": [
+        517.81,
+        980.69
+      ]
+    },
+    {
+      "name": "night-room-A-study-0-seat-2-1",
+      "point": [
+        504.31,
+        996.78
+      ]
+    },
+    {
+      "name": "night-room-A-study-0",
+      "point": [
+        503.78,
+        982.63
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-0--1",
+      "point": [
+        473.69,
+        1003.72
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-0-1",
+      "point": [
+        460.19,
+        1019.81
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-1--1",
+      "point": [
+        480.97,
+        1009.83
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-1-1",
+      "point": [
+        467.47,
+        1025.91
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-2--1",
+      "point": [
+        488.24,
+        1015.93
+      ]
+    },
+    {
+      "name": "night-room-A-study-1-seat-2-1",
+      "point": [
+        474.74,
+        1032.02
+      ]
+    },
+    {
+      "name": "night-room-A-study-1",
+      "point": [
+        474.22,
+        1017.87
+      ]
+    },
+    {
+      "name": "night-women隔間",
+      "point": [
+        567.1081327621114,
+        924.0293325157305
+      ]
+    },
+    {
+      "name": "night-women隔間",
+      "point": [
+        577.4325086164301,
+        938.7740693129324
+      ]
+    },
+    {
+      "name": "night-women隔間",
+      "point": [
+        587.756884470749,
+        953.5188061101343
+      ]
+    },
+    {
+      "name": "night-men隔間",
+      "point": [
+        637.5552085709647,
+        874.7017589895405
+      ]
+    },
+    {
+      "name": "night-accessible隔間",
+      "point": [
+        662.2189953340596,
+        909.9252968939671
+      ]
+    },
+    {
+      "name": "夜讀區電梯井",
+      "point": [
+        678.2648233872488,
+        995.7480836231422
+      ]
+    },
+    {
+      "name": "夜讀區與館內間不可跨越",
+      "point": [
+        818,
+        965
+      ]
+    }
+  ],
+  "route_groups": [
+    {
+      "name": "library-4f公共通路",
+      "start": [
+        894,
+        339
+      ],
+      "points": [
+        {
+          "name": "discussion-north門前",
+          "point": [
+            308.5,
+            158
+          ]
+        },
+        {
+          "name": "discussion-north室內",
+          "point": [
+            308.5,
+            148
+          ]
+        },
+        {
+          "name": "discussion-table座位走道",
+          "point": [
+            308.0,
+            105.0
+          ]
+        },
+        {
+          "name": "nw-men門前",
+          "point": [
+            393.0,
+            130.19
+          ]
+        },
+        {
+          "name": "nw-men室內",
+          "point": [
+            383.0,
+            130.19
+          ]
+        },
+        {
+          "name": "nw-accessible門前",
+          "point": [
+            393.0,
+            179.69
+          ]
+        },
+        {
+          "name": "nw-accessible室內",
+          "point": [
+            383.0,
+            179.69
+          ]
+        },
+        {
+          "name": "nw-women門前",
+          "point": [
+            396.0,
+            149.5
+          ]
+        },
+        {
+          "name": "nw-women室內",
+          "point": [
+            406.0,
+            149.5
+          ]
+        },
+        {
+          "name": "西北梯廁入口",
+          "point": [
+            394.5,
+            204
+          ]
+        },
+        {
+          "name": "central電梯前",
+          "point": [
+            839.5,
+            315
+          ]
+        },
+        {
+          "name": "central-stairs門前",
+          "point": [
+            903.5,
+            327
+          ]
+        },
+        {
+          "name": "central-stairs室內",
+          "point": [
+            903.5,
+            317
+          ]
+        },
+        {
+          "name": "central-stairs北平台",
+          "point": [
+            903.5,
+            211
+          ]
+        },
+        {
+          "name": "central-stairs南平台",
+          "point": [
+            903.5,
+            314
+          ]
+        },
+        {
+          "name": "southeast-stairs門前",
+          "point": [
+            1228,
+            871.15
+          ]
+        },
+        {
+          "name": "southeast-stairs室內",
+          "point": [
+            1218,
+            871.15
+          ]
+        },
+        {
+          "name": "southeast-stairs北平台",
+          "point": [
+            1196.5,
+            811
+          ]
+        },
+        {
+          "name": "southeast-stairs南平台",
+          "point": [
+            1196.5,
+            909
+          ]
+        },
+        {
+          "name": "southeast-men門前",
+          "point": [
+            1229,
+            820.72
+          ]
+        },
+        {
+          "name": "southeast-men室內",
+          "point": [
+            1239,
+            820.72
+          ]
+        },
+        {
+          "name": "southeast-women門前",
+          "point": [
+            1229,
+            886.22
+          ]
+        },
+        {
+          "name": "southeast-women室內",
+          "point": [
+            1239,
+            886.22
+          ]
+        },
+        {
+          "name": "東南梯廁共用走道",
+          "point": [
+            1228.5,
+            838.4
+          ]
+        },
+        {
+          "name": "東南梯廁北入口",
+          "point": [
+            1228.5,
+            780
+          ]
+        },
+        {
+          "name": "southeast-small-room門前",
+          "point": [
+            1240,
+            1011
+          ]
+        },
+        {
+          "name": "southeast-small-room室內",
+          "point": [
+            1240,
+            1021
+          ]
+        },
+        {
+          "name": "north-stack-0走道",
+          "point": [
+            499,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-1走道",
+          "point": [
+            523,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-2走道",
+          "point": [
+            547,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-3走道",
+          "point": [
+            571,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-4走道",
+          "point": [
+            596,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-5走道",
+          "point": [
+            620,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-6走道",
+          "point": [
+            644,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-7走道",
+          "point": [
+            668,
+            282.0
+          ]
+        },
+        {
+          "name": "north-stack-8走道",
+          "point": [
+            717,
+            277.0
+          ]
+        },
+        {
+          "name": "north-stack-9走道",
+          "point": [
+            741,
+            277.0
+          ]
+        },
+        {
+          "name": "north-stack-10走道",
+          "point": [
+            765,
+            277.0
+          ]
+        },
+        {
+          "name": "east-upper-stack-0-0走道",
+          "point": [
+            1012,
+            360.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-0-1走道",
+          "point": [
+            1012,
+            382.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-0-2走道",
+          "point": [
+            1012,
+            404.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-1-0走道",
+          "point": [
+            1143,
+            360.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-1-1走道",
+          "point": [
+            1143,
+            382.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-1-2走道",
+          "point": [
+            1143,
+            404.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-2-0走道",
+          "point": [
+            1273,
+            360.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-2-1走道",
+          "point": [
+            1273,
+            382.5
+          ]
+        },
+        {
+          "name": "east-upper-stack-2-2走道",
+          "point": [
+            1273,
+            404.5
+          ]
+        },
+        {
+          "name": "east-stack-0-0走道",
+          "point": [
+            1143,
+            432.5
+          ]
+        },
+        {
+          "name": "east-stack-0-1走道",
+          "point": [
+            1143,
+            455.5
+          ]
+        },
+        {
+          "name": "east-stack-0-2走道",
+          "point": [
+            1143,
+            478.5
+          ]
+        },
+        {
+          "name": "east-stack-0-3走道",
+          "point": [
+            1143,
+            501.5
+          ]
+        },
+        {
+          "name": "east-stack-0-4走道",
+          "point": [
+            1143,
+            525.5
+          ]
+        },
+        {
+          "name": "east-stack-0-5走道",
+          "point": [
+            1143,
+            552.5
+          ]
+        },
+        {
+          "name": "east-stack-0-6走道",
+          "point": [
+            1143,
+            576.5
+          ]
+        },
+        {
+          "name": "east-stack-0-7走道",
+          "point": [
+            1143,
+            600.5
+          ]
+        },
+        {
+          "name": "east-stack-0-8走道",
+          "point": [
+            1143,
+            624.5
+          ]
+        },
+        {
+          "name": "east-stack-0-9走道",
+          "point": [
+            1143,
+            648.5
+          ]
+        },
+        {
+          "name": "east-stack-0-10走道",
+          "point": [
+            1143,
+            672.5
+          ]
+        },
+        {
+          "name": "east-stack-0-11走道",
+          "point": [
+            1143,
+            696.5
+          ]
+        },
+        {
+          "name": "east-stack-0-12走道",
+          "point": [
+            1143,
+            720.5
+          ]
+        },
+        {
+          "name": "east-stack-0-13走道",
+          "point": [
+            1143,
+            744.5
+          ]
+        },
+        {
+          "name": "east-stack-0-14走道",
+          "point": [
+            1143,
+            768.5
+          ]
+        },
+        {
+          "name": "east-stack-1-0走道",
+          "point": [
+            1273,
+            432.5
+          ]
+        },
+        {
+          "name": "east-stack-1-1走道",
+          "point": [
+            1273,
+            455.5
+          ]
+        },
+        {
+          "name": "east-stack-1-2走道",
+          "point": [
+            1273,
+            478.5
+          ]
+        },
+        {
+          "name": "east-stack-1-3走道",
+          "point": [
+            1273,
+            501.5
+          ]
+        },
+        {
+          "name": "east-stack-1-4走道",
+          "point": [
+            1273,
+            525.5
+          ]
+        },
+        {
+          "name": "east-stack-1-5走道",
+          "point": [
+            1273,
+            552.5
+          ]
+        },
+        {
+          "name": "east-stack-1-6走道",
+          "point": [
+            1273,
+            576.5
+          ]
+        },
+        {
+          "name": "east-stack-1-7走道",
+          "point": [
+            1273,
+            600.5
+          ]
+        },
+        {
+          "name": "east-stack-1-8走道",
+          "point": [
+            1273,
+            624.5
+          ]
+        },
+        {
+          "name": "east-stack-1-9走道",
+          "point": [
+            1273,
+            648.5
+          ]
+        },
+        {
+          "name": "east-stack-1-10走道",
+          "point": [
+            1273,
+            672.5
+          ]
+        },
+        {
+          "name": "east-stack-1-11走道",
+          "point": [
+            1273,
+            696.5
+          ]
+        },
+        {
+          "name": "east-stack-1-12走道",
+          "point": [
+            1273,
+            720.5
+          ]
+        },
+        {
+          "name": "east-stack-1-13走道",
+          "point": [
+            1273,
+            744.5
+          ]
+        },
+        {
+          "name": "east-stack-1-14走道",
+          "point": [
+            1273,
+            768.5
+          ]
+        },
+        {
+          "name": "south-stack-0走道",
+          "point": [
+            1164,
+            814.5
+          ]
+        },
+        {
+          "name": "south-stack-1走道",
+          "point": [
+            1164,
+            839.5
+          ]
+        },
+        {
+          "name": "south-stack-2走道",
+          "point": [
+            1164,
+            863.5
+          ]
+        },
+        {
+          "name": "south-stack-3走道",
+          "point": [
+            1164,
+            887.5
+          ]
+        },
+        {
+          "name": "bottom-cross-stack-0走道",
+          "point": [
+            1025,
+            909.5
+          ]
+        },
+        {
+          "name": "bottom-cross-stack-1走道",
+          "point": [
+            1143,
+            909.5
+          ]
+        },
+        {
+          "name": "center-short-stack-0走道",
+          "point": [
+            968,
+            458.0
+          ]
+        },
+        {
+          "name": "center-short-stack-1走道",
+          "point": [
+            968,
+            481.0
+          ]
+        },
+        {
+          "name": "west-square-0-311座位走道",
+          "point": [
+            341.0,
+            332.0
+          ]
+        },
+        {
+          "name": "west-square-0-353座位走道",
+          "point": [
+            383.0,
+            332.0
+          ]
+        },
+        {
+          "name": "west-square-0-394座位走道",
+          "point": [
+            424.0,
+            332.0
+          ]
+        },
+        {
+          "name": "west-round-0-450走道",
+          "point": [
+            459,
+            355
+          ]
+        },
+        {
+          "name": "west-round-0-621走道",
+          "point": [
+            630,
+            355
+          ]
+        },
+        {
+          "name": "west-square-1-311座位走道",
+          "point": [
+            341.0,
+            376.0
+          ]
+        },
+        {
+          "name": "west-square-1-353座位走道",
+          "point": [
+            383.0,
+            376.0
+          ]
+        },
+        {
+          "name": "west-square-1-394座位走道",
+          "point": [
+            424.0,
+            376.0
+          ]
+        },
+        {
+          "name": "west-round-1-450走道",
+          "point": [
+            459,
+            399
+          ]
+        },
+        {
+          "name": "west-round-1-621走道",
+          "point": [
+            630,
+            399
+          ]
+        },
+        {
+          "name": "west-long-506走道",
+          "point": [
+            536.0,
+            335.5
+          ]
+        },
+        {
+          "name": "west-long-566走道",
+          "point": [
+            596.0,
+            335.5
+          ]
+        },
+        {
+          "name": "curve-reading-0走道",
+          "point": [
+            607.75,
+            458.38
+          ]
+        },
+        {
+          "name": "curve-reading-1走道",
+          "point": [
+            652.71,
+            481.97
+          ]
+        },
+        {
+          "name": "curve-reading-2走道",
+          "point": [
+            695.94,
+            512.83
+          ]
+        },
+        {
+          "name": "curve-reading-3走道",
+          "point": [
+            739.11,
+            546.77
+          ]
+        },
+        {
+          "name": "curve-reading-4走道",
+          "point": [
+            780.47,
+            583.06
+          ]
+        },
+        {
+          "name": "curve-reading-5走道",
+          "point": [
+            820.47,
+            619.18
+          ]
+        },
+        {
+          "name": "curve-reading-6走道",
+          "point": [
+            853.61,
+            663.67
+          ]
+        },
+        {
+          "name": "curve-reading-7走道",
+          "point": [
+            878.8,
+            704.58
+          ]
+        },
+        {
+          "name": "middle-round-0走道",
+          "point": [
+            830,
+            492
+          ]
+        },
+        {
+          "name": "middle-round-1走道",
+          "point": [
+            872,
+            481
+          ]
+        },
+        {
+          "name": "middle-round-2走道",
+          "point": [
+            894,
+            516
+          ]
+        },
+        {
+          "name": "middle-round-3走道",
+          "point": [
+            849,
+            525
+          ]
+        },
+        {
+          "name": "middle-round-4走道",
+          "point": [
+            875,
+            560
+          ]
+        },
+        {
+          "name": "middle-round-5走道",
+          "point": [
+            902,
+            611
+          ]
+        },
+        {
+          "name": "middle-round-6走道",
+          "point": [
+            903,
+            646
+          ]
+        },
+        {
+          "name": "middle-round-7走道",
+          "point": [
+            899,
+            699
+          ]
+        },
+        {
+          "name": "middle-round-8走道",
+          "point": [
+            901,
+            764
+          ]
+        },
+        {
+          "name": "middle-round-9走道",
+          "point": [
+            953,
+            754
+          ]
+        },
+        {
+          "name": "middle-round-10走道",
+          "point": [
+            985,
+            739
+          ]
+        },
+        {
+          "name": "middle-round-11走道",
+          "point": [
+            883,
+            816
+          ]
+        },
+        {
+          "name": "middle-round-12走道",
+          "point": [
+            901,
+            860
+          ]
+        },
+        {
+          "name": "circle-pod-0座位走道",
+          "point": [
+            1010,
+            432
+          ]
+        },
+        {
+          "name": "circle-pod-1座位走道",
+          "point": [
+            985.0,
+            529.0
+          ]
+        },
+        {
+          "name": "circle-pod-2座位走道",
+          "point": [
+            985.0,
+            648.0
+          ]
+        },
+        {
+          "name": "lower-round-0走道",
+          "point": [
+            984,
+            947
+          ]
+        },
+        {
+          "name": "lower-round-1走道",
+          "point": [
+            919,
+            988
+          ]
+        },
+        {
+          "name": "lower-round-2走道",
+          "point": [
+            1191,
+            946
+          ]
+        },
+        {
+          "name": "lower-round-3走道",
+          "point": [
+            1260,
+            988
+          ]
+        },
+        {
+          "name": "lower-round-4走道",
+          "point": [
+            1104,
+            1036
+          ]
+        },
+        {
+          "name": "lower-vertical-stack-1016走道",
+          "point": [
+            1061,
+            971.5
+          ]
+        },
+        {
+          "name": "lower-vertical-stack-1136走道",
+          "point": [
+            1181,
+            971.5
+          ]
+        },
+        {
+          "name": "lower-west-slanted-stack走道",
+          "point": [
+            973.01,
+            962.69
+          ]
+        },
+        {
+          "name": "lower-east-slanted-stack走道",
+          "point": [
+            1255.01,
+            975.31
+          ]
+        },
+        {
+          "name": "U形桌內側",
+          "point": [
+            1091,
+            970
+          ]
+        },
+        {
+          "name": "information0",
+          "point": [
+            706,
+            430
+          ]
+        },
+        {
+          "name": "information1",
+          "point": [
+            858,
+            430
+          ]
+        },
+        {
+          "name": "information2",
+          "point": [
+            782,
+            379
+          ]
+        },
+        {
+          "name": "information3",
+          "point": [
+            782,
+            481
+          ]
+        },
+        {
+          "name": "梯廳前走道",
+          "point": [
+            894,
+            339
+          ]
+        },
+        {
+          "name": "書架中間主走道",
+          "point": [
+            1155,
+            640
+          ]
+        },
+        {
+          "name": "東側書架外走道",
+          "point": [
+            1281,
+            630
+          ]
+        },
+        {
+          "name": "閱覽區主通道",
+          "point": [
+            1017,
+            640
+          ]
+        },
+        {
+          "name": "下方閱覽大廳",
+          "point": [
+            1120,
+            1000
+          ]
+        }
+      ]
+    },
+    {
+      "name": "夜讀區獨立通路",
+      "start": [
+        615,
+        1006
+      ],
+      "points": [
+        {
+          "name": "night-room-D門前",
+          "point": [
+            382.19,
+            711.97
+          ]
+        },
+        {
+          "name": "night-room-D室內",
+          "point": [
+            390.81,
+            717.03
+          ]
+        },
+        {
+          "name": "night-room-D-study-0走道",
+          "point": [
+            460.93,
+            722.21
+          ]
+        },
+        {
+          "name": "night-room-D-study-1走道",
+          "point": [
+            431.36,
+            757.45
+          ]
+        },
+        {
+          "name": "night-room-E門前",
+          "point": [
+            485.91,
+            796.52
+          ]
+        },
+        {
+          "name": "night-room-E室內",
+          "point": [
+            493.09,
+            803.48
+          ]
+        },
+        {
+          "name": "night-room-E-study-0走道",
+          "point": [
+            563.93,
+            813.96
+          ]
+        },
+        {
+          "name": "night-room-E-study-1走道",
+          "point": [
+            534.36,
+            849.2
+          ]
+        },
+        {
+          "name": "night-room-C門前",
+          "point": [
+            258.87,
+            790.68
+          ]
+        },
+        {
+          "name": "night-room-C室內",
+          "point": [
+            267.13,
+            796.32
+          ]
+        },
+        {
+          "name": "night-room-C-study-0走道",
+          "point": [
+            349.93,
+            809.96
+          ]
+        },
+        {
+          "name": "night-room-C-study-1走道",
+          "point": [
+            320.36,
+            845.2
+          ]
+        },
+        {
+          "name": "night-room-B門前",
+          "point": [
+            376.05,
+            972.62
+          ]
+        },
+        {
+          "name": "night-room-B室內",
+          "point": [
+            382.95,
+            965.38
+          ]
+        },
+        {
+          "name": "night-room-B-study-0走道",
+          "point": [
+            445.93,
+            894.46
+          ]
+        },
+        {
+          "name": "night-room-B-study-1走道",
+          "point": [
+            416.36,
+            929.7
+          ]
+        },
+        {
+          "name": "night-room-A門前",
+          "point": [
+            527.51,
+            1040.65
+          ]
+        },
+        {
+          "name": "night-room-A室內",
+          "point": [
+            518.49,
+            1036.35
+          ]
+        },
+        {
+          "name": "night-room-A-study-0走道",
+          "point": [
+            515.68,
+            968.46
+          ]
+        },
+        {
+          "name": "night-room-A-study-1走道",
+          "point": [
+            486.11,
+            1003.7
+          ]
+        },
+        {
+          "name": "night-women門前",
+          "point": [
+            615.0327774867362,
+            920.9914997325625
+          ]
+        },
+        {
+          "name": "night-women室內",
+          "point": [
+            606.8412570438463,
+            926.7272640960729
+          ]
+        },
+        {
+          "name": "night-men門前",
+          "point": [
+            609.746951728864,
+            908.2122178256079
+          ]
+        },
+        {
+          "name": "night-men室內",
+          "point": [
+            617.938472171754,
+            902.4764534620974
+          ]
+        },
+        {
+          "name": "night-accessible門前",
+          "point": [
+            629.8221270011506,
+            936.8825393757227
+          ]
+        },
+        {
+          "name": "night-accessible室內",
+          "point": [
+            638.0136474440407,
+            931.1467750122122
+          ]
+        },
+        {
+          "name": "夜讀區電梯前",
+          "point": [
+            690.5207529777291,
+            1022.0310094472051
+          ]
+        },
+        {
+          "name": "夜讀區共用大廳",
+          "point": [
+            615,
+            1006
+          ]
+        },
+        {
+          "name": "夜讀區北側平台",
+          "point": [
+            409,
+            656
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_probes": [],
+  "disconnected_pairs": [
+    {
+      "name": "夜讀區與圖書館不可連通",
+      "first": [
+        1017,
+        640
+      ],
+      "second": [
+        615,
+        1006
+      ]
+    }
+  ],
+  "closeups": [
+    {
+      "name": "north-reading",
+      "center": [
+        620,
+        328
+      ],
+      "zoom": 2,
+      "size": [
+        1500,
+        1000
+      ]
+    },
+    {
+      "name": "bookcases-and-seating",
+      "center": [
+        1070,
+        590
+      ],
+      "zoom": 1.8,
+      "size": [
+        1500,
+        1200
+      ]
+    },
+    {
+      "name": "night-reading",
+      "center": [
+        439,
+        911
+      ],
+      "zoom": 1.5,
+      "size": [
+        1400,
+        1100
+      ]
+    },
+    {
+      "name": "south-core-and-reading",
+      "center": [
+        1138,
+        939
+      ],
+      "zoom": 2.5,
+      "size": [
+        1500,
+        1100
+      ]
+    }
+  ],
+  "inventory": {
+    "rooms": 17,
+    "square_tables": 7,
+    "bookcases": 62,
+    "round_tables": 25,
+    "individual_chairs": 220,
+    "reading_tables": 21,
+    "curved_sofas": 2,
+    "information_islands": 1
+  },
+  "required_checkpoint_names": [
+    "圖書館3樓",
+    "圖書館5樓",
+    "選擇樓層"
+  ]
+}
