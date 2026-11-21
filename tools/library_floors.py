@@ -4,7 +4,7 @@ import math
 
 from indoor_art import EDGE, arc, quadratic
 from library_art import LibraryArt, rotate
-
+ 
 
 def footprint(number=0):
     if number in (2,3):
