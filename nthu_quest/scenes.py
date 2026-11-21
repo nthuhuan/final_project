@@ -3,7 +3,7 @@ import pygame
 
 from .camera import Camera
 from .portals import pair_checkpoints, safe_spawn
-
+ 
 SCENE_TITLES = {
     "campus": "校園", "foodcourt-1f": "小吃部 1F",
     "fengyun-1f": "風雲樓 1F", "fengyun-2f": "風雲樓 2F", "fengyun-3f": "風雲樓 3F",
