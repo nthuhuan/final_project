@@ -16,7 +16,7 @@ from .scenes import INDOOR_SCENES, SceneManager
 from .settings import load_move_speed
 from .marker_labels import place_marker_label
 
-
+ 
 def main():
     parser = argparse.ArgumentParser(description="清大冒險島：校園探索原型")
     parser.add_argument("--smoke-test", action="store_true", help="離屏渲染一幀並結束")
