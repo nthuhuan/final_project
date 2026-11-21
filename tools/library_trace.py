@@ -3,7 +3,7 @@ import math
 
 from indoor_art import EDGE, quadratic, arc
 from library_art import LibraryArt, rotate
-
+ 
 
 class Trace:
     def __init__(self, slug, title, width, height, offset=(0,0)):
