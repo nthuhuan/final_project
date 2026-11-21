@@ -5,7 +5,7 @@ from indoor_art import EDGE, quadratic
 from library_art import rotate
 from library_trace import Trace
 
-
+ 
 def footprint():
     curve = quadratic((514, 493), (814, 621), (913, 940), 40)
     return [
