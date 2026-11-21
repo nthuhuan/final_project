@@ -22,7 +22,7 @@ from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest, ATMQuest
 from nthu_quest.portals import Checkpoint, pair_checkpoints, read_checkpoints, safe_spawn
-from nthu_quest.scenes import SceneManager
+from nthu_quest.scenes import LIBRARY_POINTS, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 
@@ -224,6 +224,11 @@ class FoodCourtSceneTests(unittest.TestCase):
         pygame.init()
         cls.campus = CampusMap()
         cls.indoor = InteriorMap()
+        directory = Path(__file__).resolve().parents[1]/"nthu_map"
+        cls.fengyun = {f"fengyun-{number}f": InteriorMap(directory/f"fengyun-{number}f.svg")
+                       for number in (1, 2, 3)}
+        cls.game_maps = {**cls.fengyun, **{scene: InteriorMap(directory/f"{scene}.svg")
+                                         for scene in LIBRARY_POINTS}}
         cls.links = pair_checkpoints(cls.campus.checkpoints, cls.indoor.checkpoints)
         cls.radius = math.ceil(Player.RADIUS / load_follow_zoom())
 
@@ -547,9 +552,12 @@ class FoodCourtSceneTests(unittest.TestCase):
                 return camera.transform(self.floor.size, position, viewport)
 
         states = pressed or [{} for _ in events]
+        def load_interior(filename=None):
+            return self.indoor if filename is None else self.game_maps[Path(filename).stem]
+
         with patch.object(sys, "argv", ["main.py", *arguments]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
-             patch.object(game, "InteriorMap", return_value=self.indoor), \
+             patch.object(game, "InteriorMap", side_effect=load_interior), \
              patch.object(game, "CampusRenderer", TestRenderer), \
              patch.object(game, "IndoorRenderer", TestRenderer), \
              patch.object(game, "SceneManager", side_effect=create_scenes), \

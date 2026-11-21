@@ -16,6 +16,7 @@ from .special_art import special_ground, special_props
 from .path_materials import PathMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
+from .settings import load_forest_coverage
 
 CHUNK = 256
 FOREST_CELL = 128
@@ -44,6 +45,7 @@ class CampusRenderer:
         self.shapes = campus.render_shapes
         self.chunks = OrderedDict()
         self.forest_cells = OrderedDict()
+        self.forest_coverage = load_forest_coverage()
         self.prop_cells = defaultdict(list)
         self.ground_cells = defaultdict(list)
         self.props = []
@@ -127,7 +129,7 @@ class CampusRenderer:
 
     def _forest(self, cell):
         if cell not in self.forest_cells:
-            self.forest_cells[cell] = [p for p in forest_cell_props(*cell)
+            self.forest_cells[cell] = [p for p in forest_cell_props(*cell, coverage=self.forest_coverage)
                                       if self._forest_allowed((p.rect.x+p.image.get_width()*24/50)/S, p.depth)]
             if len(self.forest_cells) > 96:
                 self.forest_cells.popitem(last=False)
