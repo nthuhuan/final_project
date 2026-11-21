@@ -101,6 +101,15 @@ def verify(floor, cases, max_nodes):
             if dx * dx + dy * dy <= radius * radius:
                 eligible = eligible.overlap_mask(floor.walkable, (-dx, -dy))
     width, height = floor.size
+    for index, item in enumerate(cases.get("disconnected_pairs", []), 1):
+        first = named_point(item["first"], "first")[1]
+        second = named_point(item["second"], "second")[1]
+        first_node, second_node = (tuple(round(v) for v in point) for point in (first, second))
+        valid = all(0 <= x < width and 0 <= y < height and eligible.get_at((x, y))
+                    for x, y in (first_node, second_node))
+        separated = valid and not eligible.connected_component(first_node).get_at(second_node)
+        check(f"disconnected:{item.get('name', index)}", separated,
+              {"first": first, "second": second, "both_walkable": bool(valid)})
     speed = load_move_speed()
     for group_index, group in enumerate(cases.get("route_groups", []), 1):
         name = str(group.get("name", group_index))

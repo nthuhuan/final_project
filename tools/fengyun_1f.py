@@ -1,5 +1,6 @@
 """Wind Cloud Hall 1F, traced from the user's annotated public footprint."""
 from indoor_art import Art, quadratic, EDGE
+from bookshop_displays import add_bookshop_displays, extend_validation_cases
 
 
 def build():
@@ -72,6 +73,7 @@ def build():
     a.label("大門", *p(2895, 1622), 8)
     a.door(*p(2195, 2320), width=82*.48, vertical=True, double=True, flip=True)
     a.label("出口", *p(2090, 2370), 7)
+    add_bookshop_displays(a)
     return a
 
 
@@ -87,7 +89,7 @@ def validation_cases():
                ("地下室圍區右側", p(2020, 1960)), ("地下室圍區上側", p(1885, 1840)),
                ("地下室圍區下側", p(1885, 2100)),
                ("南端出口", p(2125, 2330)), ("曲線通道", p(2450, 1960))]
-    return {
+    cases = {
         "expected_size": [1150, 900], "radius": 1, "no_checkpoints": True,
         "walkable_points": [{"name": n, "point": v} for n, v in targets],
         "blocked_points": [{"name": n, "point": p(x, y)} for n, x, y in (
@@ -108,3 +110,4 @@ def validation_cases():
         "closeups": [{"name": "entrance-and-core", "center": p(2690, 1390), "zoom": 3},
                      {"name": "bookshop-basement", "center": p(1850, 1950), "zoom": 3}]
     }
+    return extend_validation_cases(cases)
