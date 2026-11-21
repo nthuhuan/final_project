@@ -1,7 +1,7 @@
 """Wind Cloud Hall 1F, traced from the user's annotated public footprint."""
 from indoor_art import Art, quadratic, EDGE
 from bookshop_displays import add_bookshop_displays, extend_validation_cases
-
+ 
 
 def build():
     a = Art(1)
