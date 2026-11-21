@@ -3,7 +3,7 @@ from indoor_art import EDGE, quadratic
 from library_art import rotate
 from library_media import circle_column, circle_table, island, room, single_desk, tabletop
 from library_trace import Trace
-
+ 
 
 def footprint():
     curve = quadratic((502, 484), (752, 598), (852, 805), 40)
