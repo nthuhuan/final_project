@@ -4,7 +4,7 @@ from library_art import rotate
 from library_media import bench_pair, circle_column, island, room, single_desk, sofa_ring, tabletop
 from library_trace import Trace
 
-
+ 
 def facade_curve():
     return quadratic((510, 484), (755, 595), (869, 807), 40)
 
