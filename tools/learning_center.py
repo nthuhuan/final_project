@@ -2,7 +2,7 @@
 from indoor_art import EDGE, FLOOR, quadratic
 from library_art import rotate
 from library_trace import Trace
-
+ 
 
 OFFSET = (20, 25)
 
