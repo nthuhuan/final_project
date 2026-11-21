@@ -1,5 +1,5 @@
 """Independent 1F trace of 圖書館1F平面圖修復-1.png (1515 × 1038).
-
+ 
 Coordinates refer directly to the repaired reference; retain the original black
 markup as closed space. No upper-floor footprint or interaction points are used.
 """
