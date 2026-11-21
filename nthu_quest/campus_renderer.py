@@ -7,7 +7,7 @@ from collections import OrderedDict, defaultdict
 import math
 
 import pygame
-
+ 
 from .art_types import ART_SCALE as S, Prop
 from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
                              fence_props)
