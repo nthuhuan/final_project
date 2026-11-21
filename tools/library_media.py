@@ -4,7 +4,7 @@ import math
 from indoor_art import EDGE, arc
 from library_art import rotate
 
-
+ 
 def room(t, vertices, identifier, doors, color='#e5dcd0', title=None, label_at=None):
     """Trace a room's visible outline and any number of axis-aligned doorways."""
     t.polygon('地板', vertices, color, identifier + '-floor')
