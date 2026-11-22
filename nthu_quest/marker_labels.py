@@ -1,6 +1,6 @@
 """Keep overview marker labels readable inside the map viewport."""
 import pygame
- 
+
 
 def place_marker_label(preferred: pygame.Rect, viewport: pygame.Rect,
                        occupied: list[pygame.Rect]) -> pygame.Rect:

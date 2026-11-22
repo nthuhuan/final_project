@@ -2,13 +2,14 @@
 from collections import defaultdict
 import copy
 import hashlib
+import heapq
 import math
 import os
 from pathlib import Path
 import sys
 import unittest
 from unittest.mock import Mock, patch
- 
+
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,8 +22,8 @@ from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.portals import Checkpoint, safe_spawn
-from nthu_quest.quest import FirstQuest, ATMQuest
-from nthu_quest.scenes import LIBRARY_POINTS, SceneManager
+from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
+from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
@@ -48,7 +49,7 @@ class FengyunPortalTests(unittest.TestCase):
         cls.floors = {scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg") for scene in FLOORS}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.floors}
         cls.game_maps = {**cls.maps, **{scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg")
-                                      for scene in LIBRARY_POINTS}}
+                                      for scene in INDOOR_SCENES if scene not in cls.maps}}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
     @classmethod
@@ -110,13 +111,18 @@ class FengyunPortalTests(unittest.TestCase):
             "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
         }
         for scene, floor in self.floors.items():
-            self.assertEqual({point.name for point in floor.checkpoints.values()}, expected[scene])
+            actions = manager.action_points.get(scene, {})
+            self.assertEqual({point.name for point in floor.checkpoints.values()}, expected[scene] | set(actions))
             for point in floor.checkpoints.values():
                 with self.subTest(scene=scene, marker=point.name):
                     landing = safe_spawn(floor, point, self.radius)
                     self.assertTrue(floor.can_stand(landing, self.radius))
                     self.assertTrue(point.touches(landing, self.radius))
-                    self.assertIn((scene, point.id), manager.portal_spawns)
+                    if point.name in actions:
+                        self.assertNotIn((scene, point.id), manager.portal_spawns)
+                        self.assertEqual(manager.action_positions[scene, point.name], landing)
+                    else:
+                        self.assertIn((scene, point.id), manager.portal_spawns)
         # The author reused these SVG IDs across floors; they are distinct portals.
         shared = set.intersection(*(set(floor.checkpoints) for floor in self.floors.values()))
         self.assertTrue(shared)
@@ -311,10 +317,12 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertTrue(self.fresh_space(manager))
         self.assertEqual({path: digest(path) for path in self.svg_files}, self.svg_hashes)
 
-    def run_game(self, scene, events, pressed=None, position=None, first=None, atm=None):
+    def run_game(self, scene, events, pressed=None, position=None, first=None, atm=None,
+                 notebook=None, quest=1, positions=None):
         from nthu_quest import game
 
         first, atm = first or FirstQuest(), atm or ATMQuest()
+        notebook = notebook or NotebookQuest()
         record = {"frames": [], "managers": []}
 
         def create_scenes(*args, **kwargs):
@@ -343,14 +351,23 @@ class FengyunPortalTests(unittest.TestCase):
                 manager = record["managers"][0]
                 record["frames"].append({"map": self.floor, "position": position.copy(),
                     "menu": manager.floor_menu_open, "selected": manager.selected_floor,
-                    "completed": (first.completed, atm.completed)})
+                    "completed": (first.completed, atm.completed),
+                    "notebook": (notebook.has_notebook, notebook.completed)})
                 screen.fill("#253d35", viewport)
                 return camera.transform(self.floor.size, position, viewport)
 
-        arguments = ["main.py", "--scene", scene]
+        arguments = ["main.py", "--scene", scene, "--quest", str(quest)]
         if position is not None:
             arguments.extend(["--at", *map(str, position)])
         states = pressed or [{} for _ in events]
+        event_frames = iter(events)
+        position_frames = iter(positions) if positions is not None else None
+
+        def next_events():
+            if position_frames is not None:
+                record["managers"][0].player.position.update(next(position_frames))
+            return next(event_frames)
+
         with patch.object(sys, "argv", arguments), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "InteriorMap", side_effect=load_interior), \
@@ -359,8 +376,9 @@ class FengyunPortalTests(unittest.TestCase):
              patch.object(game, "SceneManager", side_effect=create_scenes), \
              patch.object(game, "FirstQuest", return_value=first), \
              patch.object(game, "ATMQuest", return_value=atm), \
+             patch.object(game, "NotebookQuest", return_value=notebook), \
              patch.object(pygame.time, "Clock", FastClock), \
-             patch.object(pygame.event, "get", side_effect=events), \
+             patch.object(pygame.event, "get", side_effect=next_events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, state) for state in states]), \
              patch.object(pygame.key, "get_focused", return_value=True):
             game.main()
@@ -421,6 +439,151 @@ class FengyunPortalTests(unittest.TestCase):
                 atm_update.assert_not_called()
                 self.assertFalse(first.completed)
                 self.assertFalse(atm.completed)
+
+    def test_notebook_requires_pickup_then_checkout_and_a_fresh_press_for_each(self):
+        floor = self.floors["fengyun-1f"]
+        pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
+        counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
+        events = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
+        notebook = NotebookQuest()
+        result = self.run_game("fengyun-1f", events, notebook=notebook, quest=3,
+                               positions=[counter, pickup, pickup, pickup, counter, counter, counter, counter])
+        self.assertEqual([frame["notebook"] for frame in result["frames"]],
+                         [(False, False)]*3+[(True, False)]*2+[(True, True)]*3)
+        self.assertTrue(all(frame["map"] is floor for frame in result["frames"]))
+        self.assertTrue(all(frame["completed"] == (False, False) for frame in result["frames"]))
+
+    def test_notebook_progress_survives_task_switches_and_travel_until_reset(self):
+        floor = self.floors["fengyun-1f"]
+        pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
+        inside = safe_spawn(floor, self.point(floor, "風雲樓1"), self.radius)
+        outside = safe_spawn(self.campus, self.point(self.campus, "風雲樓1"), self.radius)
+        counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
+        events = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_3),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_KP3)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
+        result = self.run_game("fengyun-1f", events,
+                               positions=[pickup, pickup, pickup, inside, outside, counter, counter, counter])
+        self.assertEqual([frame["notebook"] for frame in result["frames"]],
+                         [(True, False)]*5+[(True, True), (False, False), (False, False)])
+        self.assertIs(result["frames"][3]["map"], self.campus)
+        self.assertIs(result["frames"][4]["map"], floor)
+        self.assertEqual(result["frames"][6]["position"], self.campus.landmarks["新齋"].entrance)
+
+    def test_notebook_coordinates_in_other_scenes_cannot_pick_up_or_checkout(self):
+        floor = self.floors["fengyun-1f"]
+        for scene in ("campus", "foodcourt", "fengyun-2f", "fengyun-3f", "library-1f"):
+            for carrying, marker in ((False, "筆記本"), (True, "櫃檯")):
+                with self.subTest(scene=scene, carrying=carrying):
+                    notebook = NotebookQuest(has_notebook=carrying)
+                    events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+                              [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                    self.run_game(scene, events, position=self.point(floor, marker).center,
+                                  notebook=notebook, quest=3)
+                    self.assertEqual(notebook.has_notebook, carrying)
+                    self.assertFalse(notebook.completed)
+
+    def test_notebook_walls_block_both_pickup_and_checkout(self):
+        floor = self.floors["fengyun-1f"]
+        for carrying, marker in ((False, "筆記本"), (True, "櫃檯")):
+            with self.subTest(carrying=carrying):
+                notebook = NotebookQuest(has_notebook=carrying)
+                position = safe_spawn(floor, self.point(floor, marker), self.radius)
+                events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+                          [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                with patch.object(floor, "can_move", return_value=False):
+                    self.run_game("fengyun-1f", events, position=position, notebook=notebook, quest=3)
+                self.assertEqual(notebook.has_notebook, carrying)
+                self.assertFalse(notebook.completed)
+
+    def test_notebook_requires_arrival_in_its_authored_mask(self):
+        floor = self.floors["fengyun-1f"]
+        notebook = NotebookQuest()
+        point = self.point(floor, "筆記本")
+        context = {"scene": "fengyun-1f", "radius": self.radius}
+        notebook.update(point.center, point, **context)
+        self.assertFalse(notebook.has_notebook)
+        notebook.update(point.center+(50, 0), point, interact=True, **context)
+        self.assertFalse(notebook.has_notebook)
+        notebook.update(point.center, point, interact=True, reachable=False, **context)
+        self.assertFalse(notebook.has_notebook)
+        notebook.update(point.center, point, interact=True, **context)
+        self.assertTrue(notebook.has_notebook)
+        self.assertEqual(notebook.target_name, "櫃檯")
+        notebook.reset()
+        self.assertFalse(notebook.has_notebook)
+        self.assertFalse(notebook.completed)
+        self.assertEqual(notebook.target_name, "筆記本")
+
+    def test_walk_from_fengyun_entrance_to_notebook_and_checkout(self):
+        manager = self.manager()
+        manager.enter_scene("fengyun-1f", self.point(self.floors["fengyun-1f"], "風雲樓1").id)
+        notebook = NotebookQuest()
+        step = 4
+        for name in ("筆記本", "櫃檯"):
+            point = manager.action_points["fengyun-1f"][name]
+            approach = manager.action_positions["fengyun-1f", name]
+            start = manager.player.position.copy()
+            frontier = [(start.distance_to(approach)/step, 0, (0, 0))]
+            previous, costs = {(0, 0): None}, {(0, 0): 0}
+            found = None
+            while frontier:
+                _, cost, node = heapq.heappop(frontier)
+                if cost != costs[node]:
+                    continue
+                position = start+pygame.Vector2(node)*step
+                if (point.touches(position, self.radius)
+                        and manager.active_map.can_move(position, approach, self.radius)):
+                    found = node
+                    break
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    neighbor = (node[0]+dx, node[1]+dy)
+                    next_cost = cost+1
+                    if next_cost >= costs.get(neighbor, math.inf):
+                        continue
+                    candidate = start+pygame.Vector2(neighbor)*step
+                    if not manager.active_map.can_move(position, candidate, self.radius):
+                        continue
+                    previous[neighbor], costs[neighbor] = node, next_cost
+                    heapq.heappush(frontier, (next_cost+candidate.distance_to(approach)/step,
+                                             next_cost, neighbor))
+            self.assertIsNotNone(found, f"{name} must be reachable on foot")
+            route = []
+            while found is not None:
+                route.append(found)
+                found = previous[found]
+            for node in reversed(route):
+                waypoint = start+pygame.Vector2(node)*step
+                manager.player.move(waypoint-manager.player.position, step/manager.player.speed,
+                                    manager.active_map)
+                self.assertLess(manager.player.position.distance_to(waypoint), .01)
+            notebook.update(manager.player.position, point, interact=True,
+                            scene=manager.scene, radius=self.radius,
+                            reachable=manager.active_map.can_move(manager.player.position, approach, self.radius))
+            self.assertTrue(notebook.has_notebook)
+            self.assertEqual(notebook.completed, name == "櫃檯")
 
 
 if __name__ == "__main__":

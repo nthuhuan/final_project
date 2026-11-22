@@ -1,5 +1,5 @@
 """Preview a layered indoor SVG and check routes with the current game engine.
- 
+
 This is an authoring tool, not a game scene or a portal editor. Empty interaction
 layers are supported. Cases use game coordinates and explicit route-group starts.
 """

@@ -7,13 +7,13 @@ from collections import OrderedDict, defaultdict
 import math
 
 import pygame
- 
+
 from .art_types import ART_SCALE as S, Prop
 from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
                              fence_props)
 from .building_art import building_props
 from .special_art import special_ground, special_props
-from .path_materials import PathMaterials
+from .path_materials import GroundMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
 from .settings import load_forest_coverage
@@ -54,8 +54,7 @@ class CampusRenderer:
         self.overview = None
         self.normal_overview = None
         self.terrain_only = False
-        self._edges = {}
-        self.path_materials = PathMaterials(campus)
+        self.ground_materials = GroundMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
         self.built_mask = pygame.Mask(campus.size)
         self.white_patches = []
@@ -165,20 +164,6 @@ class CampusRenderer:
         layer.blit(_mask_image(mask), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         image.blit(layer, (0, 0))
 
-    def _rim(self, image, shape, rect, width, color):
-        key = shape.id, width
-        if key not in self._edges:
-            inside = shape.mask.copy()
-            for offset in ((width, 0), (-width, 0), (0, width), (0, -width)):
-                inside = inside.overlap_mask(shape.mask, offset)
-            rim = shape.mask.copy()
-            rim.erase(inside, (0, 0))
-            self._edges[key] = rim
-        mask = _part(self._edges[key], shape.bounds.topleft, rect)
-        terrain = _part(self.campus.terrain_mask, (0, 0), rect)
-        mask = mask.overlap_mask(terrain, (0, 0)).scale(image.get_size())
-        image.blit(_mask_image(mask, color), (0, 0))
-
     def _stairs(self, image, shape, rect, mask):
         layer = pygame.Surface(image.get_size(), pygame.SRCALPHA)
         layer.fill("#8e9184")
@@ -245,8 +230,6 @@ class CampusRenderer:
                 material = {"terrain": "terrain", "草皮": "lawn", "山壁": "forest",
                             "road": "road", "water": "water", "小徑": "path", "停車位": "road"}[kind]
                 self._texture(image, material, mask, origin)
-                if kind == "water":
-                    self._rim(image, shape, rect, 2, "#789b79")
             if kind == "停車位":
                 markings = pygame.Surface(image.get_size(), pygame.SRCALPHA)
                 for points, closed in shape.lines:
@@ -255,7 +238,7 @@ class CampusRenderer:
                         pygame.draw.lines(markings, "#eeeeda", True, local, 1)
                 markings.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
                 image.blit(markings, (0, 0))
-        self.path_materials.finish(image, rect)
+        self.ground_materials.finish(image, rect)
         self.chunks[cell] = image
         if len(self.chunks) > 48:
             self.chunks.popitem(last=False)

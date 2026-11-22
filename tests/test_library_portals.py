@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import Mock, patch
- 
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/".deps"))
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -22,7 +22,7 @@ from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.portals import Checkpoint, safe_spawn
 from nthu_quest.quest import FirstQuest, ATMQuest
-from nthu_quest.scenes import INDOOR_SCENES, SceneManager
+from nthu_quest.scenes import INDOOR_SCENES, RESERVED_POINTS, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 LIBRARY = tuple(f"library-{n}f" for n in range(1, 7))
@@ -95,6 +95,9 @@ class LibraryPortalTests(unittest.TestCase):
         for scene in ("learning-center-1f", *LIBRARY):
             for point in self.maps[scene].checkpoints.values():
                 with self.subTest(scene=scene, marker=point.name):
+                    if point.name in RESERVED_POINTS.get(scene, set()):
+                        self.assertNotIn((scene, point.id), manager.portal_spawns)
+                        continue
                     self.assertIn((scene, point.id), manager.portal_spawns)
                     spawn = manager.portal_spawns[scene, point.id]
                     self.assertTrue(self.maps[scene].can_stand(spawn, self.radius))
@@ -182,7 +185,7 @@ class LibraryPortalTests(unittest.TestCase):
                     if dx*dx+dy*dy <= self.radius*self.radius:
                         eligible = eligible.overlap_mask(floor.walkable, (-dx, -dy))
             points = [tuple(round(v) for v in manager.portal_spawns[scene, p.id])
-                      for p in floor.checkpoints.values()]
+                      for p in floor.checkpoints.values() if (scene, p.id) in manager.portal_spawns]
             component = eligible.connected_component(points[0])
             with self.subTest(scene=scene):
                 self.assertTrue(all(component.get_at(p) for p in points))

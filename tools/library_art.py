@@ -4,7 +4,7 @@ from collections import Counter
 
 from indoor_art import Art, SVG, EDGE, WALL, FLOOR, arc
 
- 
+
 def rotate(point, origin=(0, 0), angle=0):
     angle = math.radians(angle)
     x, y = point

@@ -1,0 +1,1602 @@
+{
+  "expected_size": [
+    1340,
+    930
+  ],
+  "radius": 1,
+  "no_checkpoints": false,
+  "required_checkpoint_names": ["禮齋1", "禮齋2", "二區服務中心"],
+  "walkable_points": [
+    {
+      "name": "bedroom-110門前2-0",
+      "point": [
+        742.0,
+        315.0
+      ]
+    },
+    {
+      "name": "bedroom-110室內2-0",
+      "point": [
+        742.0,
+        305.0
+      ]
+    },
+    {
+      "name": "bedroom-110內部",
+      "point": [
+        720.0,
+        260.0
+      ]
+    },
+    {
+      "name": "bedroom-108門前2-0",
+      "point": [
+        822.0,
+        315.0
+      ]
+    },
+    {
+      "name": "bedroom-108室內2-0",
+      "point": [
+        822.0,
+        305.0
+      ]
+    },
+    {
+      "name": "bedroom-108內部",
+      "point": [
+        800.0,
+        260.0
+      ]
+    },
+    {
+      "name": "bedroom-106門前2-0",
+      "point": [
+        902.0,
+        315.0
+      ]
+    },
+    {
+      "name": "bedroom-106室內2-0",
+      "point": [
+        902.0,
+        305.0
+      ]
+    },
+    {
+      "name": "bedroom-106內部",
+      "point": [
+        880.0,
+        260.0
+      ]
+    },
+    {
+      "name": "bedroom-104門前2-0",
+      "point": [
+        982.0,
+        315.0
+      ]
+    },
+    {
+      "name": "bedroom-104室內2-0",
+      "point": [
+        982.0,
+        305.0
+      ]
+    },
+    {
+      "name": "bedroom-104內部",
+      "point": [
+        960.0,
+        260.0
+      ]
+    },
+    {
+      "name": "bedroom-102門前2-0",
+      "point": [
+        1062.0,
+        315.0
+      ]
+    },
+    {
+      "name": "bedroom-102室內2-0",
+      "point": [
+        1062.0,
+        305.0
+      ]
+    },
+    {
+      "name": "bedroom-102內部",
+      "point": [
+        1040.0,
+        260.0
+      ]
+    },
+    {
+      "name": "bedroom-100門前0-0",
+      "point": [
+        742.0,
+        355.0
+      ]
+    },
+    {
+      "name": "bedroom-100室內0-0",
+      "point": [
+        742.0,
+        365.0
+      ]
+    },
+    {
+      "name": "bedroom-100內部",
+      "point": [
+        720.0,
+        410.0
+      ]
+    },
+    {
+      "name": "bedroom-107門前0-0",
+      "point": [
+        822.0,
+        355.0
+      ]
+    },
+    {
+      "name": "bedroom-107室內0-0",
+      "point": [
+        822.0,
+        365.0
+      ]
+    },
+    {
+      "name": "bedroom-107內部",
+      "point": [
+        800.0,
+        410.0
+      ]
+    },
+    {
+      "name": "bedroom-105門前0-0",
+      "point": [
+        902.0,
+        355.0
+      ]
+    },
+    {
+      "name": "bedroom-105室內0-0",
+      "point": [
+        902.0,
+        365.0
+      ]
+    },
+    {
+      "name": "bedroom-105內部",
+      "point": [
+        880.0,
+        410.0
+      ]
+    },
+    {
+      "name": "bedroom-103門前0-0",
+      "point": [
+        982.0,
+        355.0
+      ]
+    },
+    {
+      "name": "bedroom-103室內0-0",
+      "point": [
+        982.0,
+        365.0
+      ]
+    },
+    {
+      "name": "bedroom-103內部",
+      "point": [
+        960.0,
+        410.0
+      ]
+    },
+    {
+      "name": "bedroom-101門前0-0",
+      "point": [
+        1062.0,
+        355.0
+      ]
+    },
+    {
+      "name": "bedroom-101室內0-0",
+      "point": [
+        1062.0,
+        365.0
+      ]
+    },
+    {
+      "name": "bedroom-101內部",
+      "point": [
+        1040.0,
+        410.0
+      ]
+    },
+    {
+      "name": "bedroom-120門前2-0",
+      "point": [
+        298.0,
+        575.0
+      ]
+    },
+    {
+      "name": "bedroom-120室內2-0",
+      "point": [
+        298.0,
+        565.0
+      ]
+    },
+    {
+      "name": "bedroom-120內部",
+      "point": [
+        278.0,
+        520.0
+      ]
+    },
+    {
+      "name": "bedroom-118門前2-0",
+      "point": [
+        374.0,
+        575.0
+      ]
+    },
+    {
+      "name": "bedroom-118室內2-0",
+      "point": [
+        374.0,
+        565.0
+      ]
+    },
+    {
+      "name": "bedroom-118內部",
+      "point": [
+        354.0,
+        520.0
+      ]
+    },
+    {
+      "name": "bedroom-116門前2-0",
+      "point": [
+        450.0,
+        575.0
+      ]
+    },
+    {
+      "name": "bedroom-116室內2-0",
+      "point": [
+        450.0,
+        565.0
+      ]
+    },
+    {
+      "name": "bedroom-116內部",
+      "point": [
+        430.0,
+        520.0
+      ]
+    },
+    {
+      "name": "bedroom-114門前2-0",
+      "point": [
+        526.0,
+        575.0
+      ]
+    },
+    {
+      "name": "bedroom-114室內2-0",
+      "point": [
+        526.0,
+        565.0
+      ]
+    },
+    {
+      "name": "bedroom-114內部",
+      "point": [
+        506.0,
+        520.0
+      ]
+    },
+    {
+      "name": "bedroom-112門前2-0",
+      "point": [
+        602.0,
+        575.0
+      ]
+    },
+    {
+      "name": "bedroom-112室內2-0",
+      "point": [
+        602.0,
+        565.0
+      ]
+    },
+    {
+      "name": "bedroom-112內部",
+      "point": [
+        582.0,
+        520.0
+      ]
+    },
+    {
+      "name": "bedroom-119門前0-0",
+      "point": [
+        298.0,
+        615.0
+      ]
+    },
+    {
+      "name": "bedroom-119室內0-0",
+      "point": [
+        298.0,
+        625.0
+      ]
+    },
+    {
+      "name": "bedroom-119內部",
+      "point": [
+        278.0,
+        670.0
+      ]
+    },
+    {
+      "name": "bedroom-117門前0-0",
+      "point": [
+        374.0,
+        615.0
+      ]
+    },
+    {
+      "name": "bedroom-117室內0-0",
+      "point": [
+        374.0,
+        625.0
+      ]
+    },
+    {
+      "name": "bedroom-117內部",
+      "point": [
+        354.0,
+        670.0
+      ]
+    },
+    {
+      "name": "bedroom-115門前0-0",
+      "point": [
+        450.0,
+        615.0
+      ]
+    },
+    {
+      "name": "bedroom-115室內0-0",
+      "point": [
+        450.0,
+        625.0
+      ]
+    },
+    {
+      "name": "bedroom-115內部",
+      "point": [
+        430.0,
+        670.0
+      ]
+    },
+    {
+      "name": "bedroom-113門前0-0",
+      "point": [
+        526.0,
+        615.0
+      ]
+    },
+    {
+      "name": "bedroom-113室內0-0",
+      "point": [
+        526.0,
+        625.0
+      ]
+    },
+    {
+      "name": "bedroom-113內部",
+      "point": [
+        506.0,
+        670.0
+      ]
+    },
+    {
+      "name": "bedroom-111門前0-0",
+      "point": [
+        602.0,
+        615.0
+      ]
+    },
+    {
+      "name": "bedroom-111室內0-0",
+      "point": [
+        602.0,
+        625.0
+      ]
+    },
+    {
+      "name": "bedroom-111內部",
+      "point": [
+        582.0,
+        670.0
+      ]
+    },
+    {
+      "name": "upper-shower門前2-0",
+      "point": [
+        1158.0,
+        315.0
+      ]
+    },
+    {
+      "name": "upper-shower室內2-0",
+      "point": [
+        1158.0,
+        305.0
+      ]
+    },
+    {
+      "name": "upper-shower內部",
+      "point": [
+        1190.0,
+        275.0
+      ]
+    },
+    {
+      "name": "upper-men門前0-0",
+      "point": [
+        1158.0,
+        355.0
+      ]
+    },
+    {
+      "name": "upper-men室內0-0",
+      "point": [
+        1158.0,
+        365.0
+      ]
+    },
+    {
+      "name": "upper-men內部",
+      "point": [
+        1190.0,
+        395.0
+      ]
+    },
+    {
+      "name": "lower-men門前2-0",
+      "point": [
+        172.0,
+        575.0
+      ]
+    },
+    {
+      "name": "lower-men室內2-0",
+      "point": [
+        172.0,
+        565.0
+      ]
+    },
+    {
+      "name": "lower-men內部",
+      "point": [
+        140.0,
+        535.0
+      ]
+    },
+    {
+      "name": "lower-shower門前0-0",
+      "point": [
+        172.0,
+        615.0
+      ]
+    },
+    {
+      "name": "lower-shower室內0-0",
+      "point": [
+        172.0,
+        625.0
+      ]
+    },
+    {
+      "name": "lower-shower內部",
+      "point": [
+        140.0,
+        655.0
+      ]
+    },
+    {
+      "name": "上翼浴廁前廳",
+      "point": [
+        1190,
+        335
+      ]
+    },
+    {
+      "name": "上翼東側出入口",
+      "point": [
+        1252,
+        335
+      ]
+    },
+    {
+      "name": "下翼浴廁前廳",
+      "point": [
+        140,
+        595
+      ]
+    },
+    {
+      "name": "下翼西側出入口",
+      "point": [
+        78,
+        595
+      ]
+    },
+    {
+      "name": "upper-west-stairs門前0-0",
+      "point": [
+        595.0,
+        185.0
+      ]
+    },
+    {
+      "name": "upper-west-stairs室內0-0",
+      "point": [
+        595.0,
+        195.0
+      ]
+    },
+    {
+      "name": "upper-west-stairs門前1-0",
+      "point": [
+        625.0,
+        260.0
+      ]
+    },
+    {
+      "name": "upper-west-stairs室內1-0",
+      "point": [
+        615.0,
+        260.0
+      ]
+    },
+    {
+      "name": "upper-west-stairs內部",
+      "point": [
+        445,
+        250.0
+      ]
+    },
+    {
+      "name": "upper-west-stairs右側平台",
+      "point": [
+        605,
+        250.0
+      ]
+    },
+    {
+      "name": "unnumbered-north-room門前2-0",
+      "point": [
+        595.0,
+        195.0
+      ]
+    },
+    {
+      "name": "unnumbered-north-room室內2-0",
+      "point": [
+        595.0,
+        185.0
+      ]
+    },
+    {
+      "name": "unnumbered-north-room內部",
+      "point": [
+        525.0,
+        130.0
+      ]
+    },
+    {
+      "name": "北側大門內",
+      "point": [
+        650,
+        165
+      ]
+    },
+    {
+      "name": "北側門外平台",
+      "point": [
+        650,
+        135
+      ]
+    },
+    {
+      "name": "南側門外平台",
+      "point": [
+        650,
+        795
+      ]
+    },
+    {
+      "name": "lower-east-stairs門前3-0",
+      "point": [
+        675.0,
+        650.0
+      ]
+    },
+    {
+      "name": "lower-east-stairs室內3-0",
+      "point": [
+        685.0,
+        650.0
+      ]
+    },
+    {
+      "name": "lower-east-stairs內部",
+      "point": [
+        695,
+        675.0
+      ]
+    },
+    {
+      "name": "lower-east-stairs右側平台",
+      "point": [
+        825,
+        675.0
+      ]
+    },
+    {
+      "name": "2區辦公室櫃檯前",
+      "point": [
+        655,
+        759
+      ]
+    },
+    {
+      "name": "上段樓梯前",
+      "point": [
+        650,
+        260
+      ]
+    },
+    {
+      "name": "上翼走廊交會處",
+      "point": [
+        650,
+        335
+      ]
+    },
+    {
+      "name": "上翼橫走廊",
+      "point": [
+        900,
+        335
+      ]
+    },
+    {
+      "name": "中央連通走廊",
+      "point": [
+        650,
+        475
+      ]
+    },
+    {
+      "name": "下翼走廊交會處",
+      "point": [
+        650,
+        595
+      ]
+    },
+    {
+      "name": "下翼橫走廊",
+      "point": [
+        430,
+        595
+      ]
+    },
+    {
+      "name": "下段樓梯前",
+      "point": [
+        650,
+        650
+      ]
+    },
+    {
+      "name": "辦公室側走廊",
+      "point": [
+        650,
+        750
+      ]
+    },
+    {
+      "name": "中央走廊南端",
+      "point": [
+        650,
+        795
+      ]
+    }
+  ],
+  "blocked_points": [
+    {
+      "name": "upper-west-stairs中隔",
+      "point": [
+        525.0,
+        250.0
+      ]
+    },
+    {
+      "name": "lower-east-stairs中隔",
+      "point": [
+        760.0,
+        675.0
+      ]
+    },
+    {
+      "name": "2區辦公室內部",
+      "point": [
+        780,
+        795
+      ]
+    },
+    {
+      "name": "2區辦公室服務櫃檯",
+      "point": [
+        684,
+        759
+      ]
+    },
+    {
+      "name": "上翼與左上梯廳間的室外",
+      "point": [
+        430,
+        400
+      ]
+    },
+    {
+      "name": "下翼與右下梯廳間的室外",
+      "point": [
+        900,
+        540
+      ]
+    },
+    {
+      "name": "兩翼以外的空白",
+      "point": [
+        100,
+        200
+      ]
+    }
+  ],
+  "route_groups": [
+    {
+      "name": "li-dorm-1f公共通路",
+      "start": [
+        650,
+        475
+      ],
+      "points": [
+        {
+          "name": "bedroom-110門前2-0",
+          "point": [
+            742.0,
+            315.0
+          ]
+        },
+        {
+          "name": "bedroom-110室內2-0",
+          "point": [
+            742.0,
+            305.0
+          ]
+        },
+        {
+          "name": "bedroom-110內部",
+          "point": [
+            720.0,
+            260.0
+          ]
+        },
+        {
+          "name": "bedroom-108門前2-0",
+          "point": [
+            822.0,
+            315.0
+          ]
+        },
+        {
+          "name": "bedroom-108室內2-0",
+          "point": [
+            822.0,
+            305.0
+          ]
+        },
+        {
+          "name": "bedroom-108內部",
+          "point": [
+            800.0,
+            260.0
+          ]
+        },
+        {
+          "name": "bedroom-106門前2-0",
+          "point": [
+            902.0,
+            315.0
+          ]
+        },
+        {
+          "name": "bedroom-106室內2-0",
+          "point": [
+            902.0,
+            305.0
+          ]
+        },
+        {
+          "name": "bedroom-106內部",
+          "point": [
+            880.0,
+            260.0
+          ]
+        },
+        {
+          "name": "bedroom-104門前2-0",
+          "point": [
+            982.0,
+            315.0
+          ]
+        },
+        {
+          "name": "bedroom-104室內2-0",
+          "point": [
+            982.0,
+            305.0
+          ]
+        },
+        {
+          "name": "bedroom-104內部",
+          "point": [
+            960.0,
+            260.0
+          ]
+        },
+        {
+          "name": "bedroom-102門前2-0",
+          "point": [
+            1062.0,
+            315.0
+          ]
+        },
+        {
+          "name": "bedroom-102室內2-0",
+          "point": [
+            1062.0,
+            305.0
+          ]
+        },
+        {
+          "name": "bedroom-102內部",
+          "point": [
+            1040.0,
+            260.0
+          ]
+        },
+        {
+          "name": "bedroom-100門前0-0",
+          "point": [
+            742.0,
+            355.0
+          ]
+        },
+        {
+          "name": "bedroom-100室內0-0",
+          "point": [
+            742.0,
+            365.0
+          ]
+        },
+        {
+          "name": "bedroom-100內部",
+          "point": [
+            720.0,
+            410.0
+          ]
+        },
+        {
+          "name": "bedroom-107門前0-0",
+          "point": [
+            822.0,
+            355.0
+          ]
+        },
+        {
+          "name": "bedroom-107室內0-0",
+          "point": [
+            822.0,
+            365.0
+          ]
+        },
+        {
+          "name": "bedroom-107內部",
+          "point": [
+            800.0,
+            410.0
+          ]
+        },
+        {
+          "name": "bedroom-105門前0-0",
+          "point": [
+            902.0,
+            355.0
+          ]
+        },
+        {
+          "name": "bedroom-105室內0-0",
+          "point": [
+            902.0,
+            365.0
+          ]
+        },
+        {
+          "name": "bedroom-105內部",
+          "point": [
+            880.0,
+            410.0
+          ]
+        },
+        {
+          "name": "bedroom-103門前0-0",
+          "point": [
+            982.0,
+            355.0
+          ]
+        },
+        {
+          "name": "bedroom-103室內0-0",
+          "point": [
+            982.0,
+            365.0
+          ]
+        },
+        {
+          "name": "bedroom-103內部",
+          "point": [
+            960.0,
+            410.0
+          ]
+        },
+        {
+          "name": "bedroom-101門前0-0",
+          "point": [
+            1062.0,
+            355.0
+          ]
+        },
+        {
+          "name": "bedroom-101室內0-0",
+          "point": [
+            1062.0,
+            365.0
+          ]
+        },
+        {
+          "name": "bedroom-101內部",
+          "point": [
+            1040.0,
+            410.0
+          ]
+        },
+        {
+          "name": "bedroom-120門前2-0",
+          "point": [
+            298.0,
+            575.0
+          ]
+        },
+        {
+          "name": "bedroom-120室內2-0",
+          "point": [
+            298.0,
+            565.0
+          ]
+        },
+        {
+          "name": "bedroom-120內部",
+          "point": [
+            278.0,
+            520.0
+          ]
+        },
+        {
+          "name": "bedroom-118門前2-0",
+          "point": [
+            374.0,
+            575.0
+          ]
+        },
+        {
+          "name": "bedroom-118室內2-0",
+          "point": [
+            374.0,
+            565.0
+          ]
+        },
+        {
+          "name": "bedroom-118內部",
+          "point": [
+            354.0,
+            520.0
+          ]
+        },
+        {
+          "name": "bedroom-116門前2-0",
+          "point": [
+            450.0,
+            575.0
+          ]
+        },
+        {
+          "name": "bedroom-116室內2-0",
+          "point": [
+            450.0,
+            565.0
+          ]
+        },
+        {
+          "name": "bedroom-116內部",
+          "point": [
+            430.0,
+            520.0
+          ]
+        },
+        {
+          "name": "bedroom-114門前2-0",
+          "point": [
+            526.0,
+            575.0
+          ]
+        },
+        {
+          "name": "bedroom-114室內2-0",
+          "point": [
+            526.0,
+            565.0
+          ]
+        },
+        {
+          "name": "bedroom-114內部",
+          "point": [
+            506.0,
+            520.0
+          ]
+        },
+        {
+          "name": "bedroom-112門前2-0",
+          "point": [
+            602.0,
+            575.0
+          ]
+        },
+        {
+          "name": "bedroom-112室內2-0",
+          "point": [
+            602.0,
+            565.0
+          ]
+        },
+        {
+          "name": "bedroom-112內部",
+          "point": [
+            582.0,
+            520.0
+          ]
+        },
+        {
+          "name": "bedroom-119門前0-0",
+          "point": [
+            298.0,
+            615.0
+          ]
+        },
+        {
+          "name": "bedroom-119室內0-0",
+          "point": [
+            298.0,
+            625.0
+          ]
+        },
+        {
+          "name": "bedroom-119內部",
+          "point": [
+            278.0,
+            670.0
+          ]
+        },
+        {
+          "name": "bedroom-117門前0-0",
+          "point": [
+            374.0,
+            615.0
+          ]
+        },
+        {
+          "name": "bedroom-117室內0-0",
+          "point": [
+            374.0,
+            625.0
+          ]
+        },
+        {
+          "name": "bedroom-117內部",
+          "point": [
+            354.0,
+            670.0
+          ]
+        },
+        {
+          "name": "bedroom-115門前0-0",
+          "point": [
+            450.0,
+            615.0
+          ]
+        },
+        {
+          "name": "bedroom-115室內0-0",
+          "point": [
+            450.0,
+            625.0
+          ]
+        },
+        {
+          "name": "bedroom-115內部",
+          "point": [
+            430.0,
+            670.0
+          ]
+        },
+        {
+          "name": "bedroom-113門前0-0",
+          "point": [
+            526.0,
+            615.0
+          ]
+        },
+        {
+          "name": "bedroom-113室內0-0",
+          "point": [
+            526.0,
+            625.0
+          ]
+        },
+        {
+          "name": "bedroom-113內部",
+          "point": [
+            506.0,
+            670.0
+          ]
+        },
+        {
+          "name": "bedroom-111門前0-0",
+          "point": [
+            602.0,
+            615.0
+          ]
+        },
+        {
+          "name": "bedroom-111室內0-0",
+          "point": [
+            602.0,
+            625.0
+          ]
+        },
+        {
+          "name": "bedroom-111內部",
+          "point": [
+            582.0,
+            670.0
+          ]
+        },
+        {
+          "name": "upper-shower門前2-0",
+          "point": [
+            1158.0,
+            315.0
+          ]
+        },
+        {
+          "name": "upper-shower室內2-0",
+          "point": [
+            1158.0,
+            305.0
+          ]
+        },
+        {
+          "name": "upper-shower內部",
+          "point": [
+            1190.0,
+            275.0
+          ]
+        },
+        {
+          "name": "upper-men門前0-0",
+          "point": [
+            1158.0,
+            355.0
+          ]
+        },
+        {
+          "name": "upper-men室內0-0",
+          "point": [
+            1158.0,
+            365.0
+          ]
+        },
+        {
+          "name": "upper-men內部",
+          "point": [
+            1190.0,
+            395.0
+          ]
+        },
+        {
+          "name": "lower-men門前2-0",
+          "point": [
+            172.0,
+            575.0
+          ]
+        },
+        {
+          "name": "lower-men室內2-0",
+          "point": [
+            172.0,
+            565.0
+          ]
+        },
+        {
+          "name": "lower-men內部",
+          "point": [
+            140.0,
+            535.0
+          ]
+        },
+        {
+          "name": "lower-shower門前0-0",
+          "point": [
+            172.0,
+            615.0
+          ]
+        },
+        {
+          "name": "lower-shower室內0-0",
+          "point": [
+            172.0,
+            625.0
+          ]
+        },
+        {
+          "name": "lower-shower內部",
+          "point": [
+            140.0,
+            655.0
+          ]
+        },
+        {
+          "name": "上翼浴廁前廳",
+          "point": [
+            1190,
+            335
+          ]
+        },
+        {
+          "name": "上翼東側出入口",
+          "point": [
+            1252,
+            335
+          ]
+        },
+        {
+          "name": "下翼浴廁前廳",
+          "point": [
+            140,
+            595
+          ]
+        },
+        {
+          "name": "下翼西側出入口",
+          "point": [
+            78,
+            595
+          ]
+        },
+        {
+          "name": "upper-west-stairs門前0-0",
+          "point": [
+            595.0,
+            185.0
+          ]
+        },
+        {
+          "name": "upper-west-stairs室內0-0",
+          "point": [
+            595.0,
+            195.0
+          ]
+        },
+        {
+          "name": "upper-west-stairs門前1-0",
+          "point": [
+            625.0,
+            260.0
+          ]
+        },
+        {
+          "name": "upper-west-stairs室內1-0",
+          "point": [
+            615.0,
+            260.0
+          ]
+        },
+        {
+          "name": "upper-west-stairs內部",
+          "point": [
+            445,
+            250.0
+          ]
+        },
+        {
+          "name": "upper-west-stairs右側平台",
+          "point": [
+            605,
+            250.0
+          ]
+        },
+        {
+          "name": "unnumbered-north-room門前2-0",
+          "point": [
+            595.0,
+            195.0
+          ]
+        },
+        {
+          "name": "unnumbered-north-room室內2-0",
+          "point": [
+            595.0,
+            185.0
+          ]
+        },
+        {
+          "name": "unnumbered-north-room內部",
+          "point": [
+            525.0,
+            130.0
+          ]
+        },
+        {
+          "name": "北側大門內",
+          "point": [
+            650,
+            165
+          ]
+        },
+        {
+          "name": "北側門外平台",
+          "point": [
+            650,
+            135
+          ]
+        },
+        {
+          "name": "南側門外平台",
+          "point": [
+            650,
+            795
+          ]
+        },
+        {
+          "name": "lower-east-stairs門前3-0",
+          "point": [
+            675.0,
+            650.0
+          ]
+        },
+        {
+          "name": "lower-east-stairs室內3-0",
+          "point": [
+            685.0,
+            650.0
+          ]
+        },
+        {
+          "name": "lower-east-stairs內部",
+          "point": [
+            695,
+            675.0
+          ]
+        },
+        {
+          "name": "lower-east-stairs右側平台",
+          "point": [
+            825,
+            675.0
+          ]
+        },
+        {
+          "name": "2區辦公室櫃檯前",
+          "point": [
+            655,
+            759
+          ]
+        },
+        {
+          "name": "上段樓梯前",
+          "point": [
+            650,
+            260
+          ]
+        },
+        {
+          "name": "上翼走廊交會處",
+          "point": [
+            650,
+            335
+          ]
+        },
+        {
+          "name": "上翼橫走廊",
+          "point": [
+            900,
+            335
+          ]
+        },
+        {
+          "name": "中央連通走廊",
+          "point": [
+            650,
+            475
+          ]
+        },
+        {
+          "name": "下翼走廊交會處",
+          "point": [
+            650,
+            595
+          ]
+        },
+        {
+          "name": "下翼橫走廊",
+          "point": [
+            430,
+            595
+          ]
+        },
+        {
+          "name": "下段樓梯前",
+          "point": [
+            650,
+            650
+          ]
+        },
+        {
+          "name": "辦公室側走廊",
+          "point": [
+            650,
+            750
+          ]
+        },
+        {
+          "name": "中央走廊南端",
+          "point": [
+            650,
+            795
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_probes": [
+    {
+      "name": "辦公室櫃檯",
+      "start": [
+        655,
+        759
+      ],
+      "direction": [
+        1,
+        0
+      ],
+      "seconds": 2,
+      "max_displacement": 23
+    },
+    {
+      "name": "寢室分隔牆",
+      "start": [
+        735,
+        250
+      ],
+      "direction": [
+        1,
+        0
+      ],
+      "seconds": 2,
+      "max_displacement": 27
+    },
+    {
+      "name": "中央走廊外牆",
+      "start": [
+        650,
+        475
+      ],
+      "direction": [
+        1,
+        0
+      ],
+      "seconds": 2,
+      "max_displacement": 32
+    }
+  ],
+  "disconnected_pairs": [],
+  "closeups": [
+    {
+      "name": "上翼寢室與浴廁",
+      "center": [
+        940,
+        335
+      ],
+      "zoom": 2,
+      "size": [
+        1500,
+        800
+      ]
+    },
+    {
+      "name": "下翼寢室與浴廁",
+      "center": [
+        370,
+        595
+      ],
+      "zoom": 2,
+      "size": [
+        1500,
+        800
+      ]
+    },
+    {
+      "name": "左上樓梯與未編號空間",
+      "center": [
+        555,
+        200
+      ],
+      "zoom": 3,
+      "size": [
+        1050,
+        850
+      ]
+    },
+    {
+      "name": "右下樓梯與辦公室櫃檯",
+      "center": [
+        750,
+        750
+      ],
+      "zoom": 3,
+      "size": [
+        1050,
+        950
+      ]
+    }
+  ],
+  "inventory": {
+    "rooms": 27,
+    "bedrooms": 20,
+    "showers": 2,
+    "restrooms": 2,
+    "stairs": 2,
+    "offices": 1,
+    "service_counters": 1
+  }
+}

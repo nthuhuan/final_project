@@ -8,7 +8,7 @@ DEFAULT_FOLLOW_ZOOM = 6.0
 DEFAULT_MOVE_SPEED = 87.75
 DEFAULT_FOREST_COVERAGE = 0.65
 
- 
+
 def _load_value(key, default, filename):
     try:
         with Path(filename).open(encoding="utf-8-sig") as source:

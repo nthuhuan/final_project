@@ -2,7 +2,7 @@
 import math
 from indoor_art import EDGE, quadratic, arc
 from library_trace import Trace
- 
+
 
 def footprint():
     curve=quadratic((514,464),(818,594),(922,894),36)

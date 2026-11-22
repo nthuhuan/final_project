@@ -1,0 +1,31 @@
+"""Build one General Building II floor map without overwriting user edits."""
+import argparse
+import json
+from pathlib import Path
+
+from general_2 import build as build_first_floor
+from general_2_2f import build as build_second_floor
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--floor',type=int,choices=(1,2),default=1)
+    parser.add_argument('--output-dir',type=Path,default=ROOT/'nthu_map')
+    parser.add_argument('--force',action='store_true',help='Explicitly replace existing output files.')
+    args = parser.parse_args()
+    slug = f'general-2-{args.floor}f'
+    paths = [args.output_dir/(slug+suffix) for suffix in ('.svg','.validation.json')]
+    existing = [str(p) for p in paths if p.exists()]
+    if existing and not args.force:
+        parser.error('已有地圖或驗證資料，為保留手動編輯而停止；請改用 --output-dir 或明確加 --force：'+', '.join(existing))
+    art,cases = build_first_floor() if args.floor==1 else build_second_floor()
+    args.output_dir.mkdir(parents=True,exist_ok=True)
+    art.write(paths[0])
+    paths[1].write_text(json.dumps(cases,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
+    print(f'{slug}: {dict(art.inventory)}；單張合成圖，互動點留空')
+
+
+if __name__ == '__main__':
+    main()

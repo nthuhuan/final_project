@@ -1,6 +1,6 @@
 # 清大冒險島：像素校園探索
 
-Python 3.10+ / Pygame 的 2D 校園探索遊戲。地圖採俯視 3/4 視角，使用固定像素網格、有限色階與成簇材質描繪清大校園。提供兩個可自由切換的任務：「校園初探」從新齋出發，抵達第四綜合大樓外的黃色任務圓圈即完成；「ATM 領錢」前往郵局 ATM，靠近互動位置後按空白鍵領錢完成。
+Python 3.10+ / Pygame 的 2D 校園探索遊戲。地圖採俯視 3/4 視角，使用固定像素網格、有限色階與成簇材質描繪清大校園。提供三個可自由切換的任務：「校園初探」從新齋出發，抵達第四綜合大樓外的黃色任務圓圈即完成；「ATM 領錢」前往郵局 ATM，靠近互動位置後按空白鍵領錢完成；「買筆記本」到風雲樓一樓水木書苑拿取筆記本，再到櫃檯結帳完成。
 
 ## 安裝與執行
 
@@ -13,15 +13,15 @@ python -m venv .venv
 ```
 
 `nthu_map/map.svg` 透過 Git LFS 儲存，必須取得真正的 SVG，不能只有 LFS 指標檔。遊戲從任意工作目錄啟動都能找到地圖。首次解析與建立像素素材可能需要數十秒，會顯示載入畫面。
- 
+
 ## 操作
 
 | 按鍵 | 功能 |
 | --- | --- |
 | WASD / 方向鍵 | 移動 |
-| 空白鍵（按一下） | 進出建物、使用樓梯／電梯，或在 ATM 任務目標附近領錢 |
+| 空白鍵（按一下） | 進出建物、使用樓梯／電梯、領錢，或拿取筆記本／結帳 |
 | 按住空白鍵＋移動 | 加速 |
-| 1 / 2（含數字鍵盤） | 切換校園初探／ATM 領錢任務 |
+| 1 / 2 / 3（含數字鍵盤） | 切換校園初探／ATM 領錢／買筆記本任務 |
 | M | 平滑拉遠至全圖／拉近跟隨角色 |
 | R | 回到新齋並重置全部任務，切回校園初探 |
 | Esc | 關閉電梯選單；其他時候離開遊戲 |
@@ -32,7 +32,9 @@ python -m venv .venv
 
 風雲樓的兩個校園入口分別接至一樓「風雲樓1」與三樓「風雲樓2」。樓梯可在一、二樓及二、三樓間雙向移動；在「選擇樓層」處按空白鍵開啟電梯選單，以 W／S 或上下方向鍵移動選項，再放開並按空白鍵確認。確認目前樓層只會關閉選單，Esc 可返回；選單開啟時人物暫停移動。換樓層保留任務進度，M 查看目前樓層。
 
-空白鍵統一處理遊戲動作：每次新按下時先處理所在出入口，沒有出入口時才處理可達的 ATM 領錢；提示使用相同優先順序，一次只觸發一個互動。按住空白鍵移動可加速，但從遠處一路按住跑進互動範圍不會延遲觸發進出或領錢，須放開後再按。放開、失焦及重置均保留防止同幀重複互動的保護。介面操作仍使用 M、R、1／2 與 Esc。
+按 3 選擇「買筆記本」後，校園箭頭先指向風雲樓一樓入口；進入一樓後，黃色標記與箭頭指向目前步驟的互動點。靠近「筆記本」按空白鍵拿取，再靠近「櫃檯」放開並按空白鍵結帳；尚未拿取時不能結帳，抵達本身不會完成互動，也不能隔牆或在其他場景的相同座標觸發。切換任務、進出建物及換樓層保留拿取與結帳進度，R 清除全部進度。目前不檢查金錢，也不需要先完成 ATM 任務。可用 `python main.py --quest 3` 直接選擇任務，或加上 `--scene fengyun-1f` 從室內預覽。
+
+空白鍵統一處理遊戲動作：每次新按下時先處理所在出入口，沒有出入口時才處理目前任務可達的領錢、拿取或結帳；提示使用相同優先順序，一次只觸發一個互動。按住空白鍵移動可加速，但從遠處一路按住跑進互動範圍不會延遲觸發動作，須放開後再按。放開、失焦及重置均保留防止同幀重複互動的保護。介面操作仍使用 M、R、1／2／3 與 Esc。
 
 一般移動速度由 `map-settings.json` 的 `move_speed` 控制，目前設定為每秒 45 遊戲座標，約為原本 87.75 的一半；空白鍵加速倍率為 1.65。斜走不會比較快；碰到障礙物時只保留沿牆方向的速度，正面撞牆時停止。遊戲會停用文字輸入模式，避免輸入法組字攔截遊戲按鍵。
 
@@ -86,6 +88,10 @@ python -m venv .venv
 
 學習資源中心與圖書館已使用手工互動點接入遊戲：校園的「學習資源中心1／2」各自進出一樓外層大廳，再由「圖書館」進入館內一樓。圖書館六層可經電梯選單或相鄰樓梯往返，五、六樓的兩組樓梯依名稱尾碼 1／2 分別配對。圖書館電梯只列 1～6 樓，與風雲樓的選單分開；長按空白鍵不會連續切換。SVG 與互動點位置由使用者維護，請勿以製圖腳本覆寫；對照表見 [圖書館製圖與連接說明](nthu_map/library-notes.md)。
 
+禮齋一樓已使用手工互動點接入遊戲：校園的「禮齋1／2」分別連至一樓南、北出入口，可按空白鍵雙向進出；「二區服務中心」是面向中央走廊的櫃檯服務點，靠近後按空白鍵查看。二、三樓待標記互動點後再接入。請直接維護 SVG，勿用製圖腳本覆寫；詳見 [禮齋製圖與連接說明](nthu_map/li-dorm-notes.md)。
+
+第二綜合大樓一、二樓已接入遊戲：三個校園入口連至一樓同名點，三組樓梯依尾碼配對，三組電梯各自抵達另一層的同名電梯。二樓左右兩區保持不相通，電梯選單只列本棟一、二樓。二樓「第二綜合大樓206」及圖書館一樓「影印機」只保留點位，暫不啟用互動；詳見 [第二綜合大樓製圖與連接說明](nthu_map/general-2-notes.md)。
+
 ### 小徑與木棧道如何區分
 
 目前沒有獨立的「木棧道」圖層。程式先確認物件位於「小徑」圖層，再讀取 SVG 的 Inkscape 物件名稱（`inkscape:label`，缺少時使用物件 ID）：名稱包含「棧」或「橋」，就將**整個物件**渲染為沿路線轉向的木板。目前符合此規則的物件為：
@@ -136,8 +142,11 @@ python -m venv .venv
 .venv\Scripts\python main.py --smoke-test --scene fengyun-3f --overview --screenshot artifacts\fengyun-portals\3f-game.png
 .venv\Scripts\python main.py --smoke-test --scene learning-center-1f --overview --screenshot artifacts\library-portals\learning-center-game.png
 .venv\Scripts\python main.py --smoke-test --scene library-6f --overview --screenshot artifacts\library-portals\6f-game.png
+.venv\Scripts\python main.py --smoke-test --scene li-dorm-1f --overview --screenshot artifacts\li-dorm\portals\1f-game.png
+.venv\Scripts\python main.py --smoke-test --scene general-2-1f --overview --screenshot artifacts\general-2-portals\1f-game.png
+.venv\Scripts\python main.py --smoke-test --scene general-2-2f --overview --screenshot artifacts\general-2-portals\2f-game.png
 ```
 
-`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--at X Y` 指定目前場景的遊戲座標，搭配 `--screenshot` 儲存 PNG；`--overview` 從目前場景全圖開始，`--quest 2` 選取 ATM 領錢任務。`--scene foodcourt` 從小吃部1的內部安全落點開始，`--scene fengyun-1f`／`fengyun-2f`／`fengyun-3f` 預覽風雲樓，`learning-center-1f` 預覽學習資源中心，`library-1f`～`library-6f` 預覽圖書館各樓，省略時從校園新齋開始。
+`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--at X Y` 指定目前場景的遊戲座標，搭配 `--screenshot` 儲存 PNG；`--overview` 從目前場景全圖開始，`--quest 2` 選取 ATM 領錢任務。`--scene foodcourt` 從小吃部1的內部安全落點開始，`--scene fengyun-1f`／`fengyun-2f`／`fengyun-3f` 預覽風雲樓，`learning-center-1f` 預覽學習資源中心，`library-1f`～`library-6f` 預覽圖書館各樓，`li-dorm-1f` 預覽禮齋一樓，`general-2-1f`／`general-2-2f` 預覽第二綜合大樓一、二樓，省略時從校園新齋開始。
 
 驗證涵蓋真實 SVG 圖層、三種樹木、道路／障礙重疊、施工與圍欄優先級、校地範圍、巢狀變換與孔洞、出生點與任務點、碰撞滑動、移動速度、任務觸發與鏡頭。渲染另檢查固定素材、不透明的前後遮擋、外圍森林與施工純白；近景、全圖及各地標預覽仍需逐張目視檢查。中文介面優先採系統微軟正黑體，其他系統請安裝 Noto Sans CJK 字型。

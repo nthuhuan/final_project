@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 from unittest.mock import Mock, patch
- 
+
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
@@ -22,7 +22,7 @@ from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest, ATMQuest
 from nthu_quest.portals import Checkpoint, pair_checkpoints, read_checkpoints, safe_spawn
-from nthu_quest.scenes import LIBRARY_POINTS, SceneManager
+from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 
@@ -228,7 +228,7 @@ class FoodCourtSceneTests(unittest.TestCase):
         cls.fengyun = {f"fengyun-{number}f": InteriorMap(directory/f"fengyun-{number}f.svg")
                        for number in (1, 2, 3)}
         cls.game_maps = {**cls.fengyun, **{scene: InteriorMap(directory/f"{scene}.svg")
-                                         for scene in LIBRARY_POINTS}}
+                                         for scene in INDOOR_SCENES if scene not in cls.fengyun}}
         cls.links = pair_checkpoints(cls.campus.checkpoints, cls.indoor.checkpoints)
         cls.radius = math.ceil(Player.RADIUS / load_follow_zoom())
 
