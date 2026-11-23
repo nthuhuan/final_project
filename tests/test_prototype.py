@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 from nthu_quest.map_manager import CampusMap, MAP_LAYERS, contours
 from nthu_quest.player import Player
-from nthu_quest.quest import FirstQuest, ATMQuest
+from nthu_quest.quest import Quest, FirstQuest, ATMQuest
 from svgelements import Path as SvgPath
 from nthu_quest.camera import Camera
 from nthu_quest.settings import load_follow_zoom
@@ -66,7 +66,7 @@ class PrototypeTests(unittest.TestCase):
         self.assertLessEqual(cardinal.position.length(), 40)
 
     def test_arrival_latches_and_resets(self):
-        quest = FirstQuest()
+        quest = Quest()
         destination = pygame.Vector2(100, 100)
         quest.update(pygame.Vector2(0, 0), destination)
         self.assertFalse(quest.completed)
@@ -95,27 +95,43 @@ class PrototypeTests(unittest.TestCase):
         quest.reset()
         self.assertFalse(quest.completed)
 
-    def test_atm_selection_interaction_preserves_progress_and_reset_in_game_loop(self):
+    def test_untracked_atm_requires_item_and_confirmation_and_resets_in_game_loop(self):
         atm = ATMQuest()
         first = FirstQuest()
+        progress = game.Progress(first=first, atm=atm)
+        progress.activate("atm")
         snapshots = []
-        actions = [pygame.K_2, pygame.K_SPACE, pygame.K_1, pygame.K_2, pygame.K_r, pygame.K_ESCAPE]
+        frames = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_2)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
 
         def events():
-            snapshots.append((first.completed, atm.completed))
-            return [pygame.event.Event(pygame.KEYDOWN, key=actions.pop(0))]
+            snapshots.append((first.completed, atm.completed, progress.cash, progress.tracked))
+            return frames.pop(0)
 
-        with patch.object(sys, "argv", ["main.py", "--at", *map(str, self.campus.atms["郵局"].entrance)]), \
+        with patch.object(sys, "argv", ["main.py", "--scene", "campus", "--at", *map(str, self.campus.atms["郵局"].entrance)]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "FirstQuest", return_value=first), \
              patch.object(game, "ATMQuest", return_value=atm), \
+             patch.object(game, "Progress", return_value=progress), \
              patch.object(game.CampusRenderer, "prepare_overview"), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", return_value=defaultdict(bool)), \
              patch.object(pygame.key, "get_focused", return_value=True):
             game.main()
-        self.assertEqual(snapshots, [(False, False), (False, False), (False, True),
-                                     (False, True), (False, True), (False, False)])
+        self.assertEqual(snapshots[:6], [(False, False, 0, "campus")]*6)
+        self.assertEqual(snapshots[6:9], [(False, True, 500, "campus")]*3)
+        self.assertEqual(snapshots[9], (False, False, 0, "campus"))
 
     def test_real_postal_atm_screen_is_visible_on_its_supporting_facade(self):
         renderer = game.CampusRenderer(self.campus)
@@ -300,7 +316,7 @@ class PrototypeTests(unittest.TestCase):
             {pygame.K_d: True},
             {},
         ]
-        with patch.object(sys, "argv", ["main.py"]), \
+        with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
              patch.object(pygame.time, "Clock", FixedClock), \
@@ -319,7 +335,7 @@ class PrototypeTests(unittest.TestCase):
         self.assertEqual(distances[5], 0)
 
     def test_walk_from_start_to_destination(self):
-        self.walk_route(self.campus.landmarks["第四綜合大樓"].entrance, FirstQuest())
+        self.walk_route(self.campus.landmarks["第四綜合大樓"].entrance, Quest())
 
     def test_walk_from_start_to_atm_and_withdraw(self):
         self.walk_route(self.campus.atms["郵局"].entrance, ATMQuest())
@@ -356,7 +372,7 @@ class PrototypeTests(unittest.TestCase):
                 costs[neighbor] = next_cost
                 heapq.heappush(frontier, (next_cost+candidate.distance_to(target)/step,
                                          next_cost, neighbor))
-        self.assertIsNotNone(found, f"{quest.title} must have a traversable route")
+        self.assertIsNotNone(found, f"{getattr(quest, 'title', '目的地')} must have a traversable route")
         route = []
         while found is not None:
             route.append(found)

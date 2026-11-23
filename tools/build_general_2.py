@@ -2,17 +2,21 @@
 import argparse
 import json
 from pathlib import Path
+import sys
 
 from general_2 import build as build_first_floor
 from general_2_2f import build as build_second_floor
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from nthu_quest.map_assets import BUILDING_DIRS
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--floor',type=int,choices=(1,2),default=1)
-    parser.add_argument('--output-dir',type=Path,default=ROOT/'nthu_map')
+    parser.add_argument('--output-dir',type=Path,default=BUILDING_DIRS["general-2"])
     parser.add_argument('--force',action='store_true',help='Explicitly replace existing output files.')
     args = parser.parse_args()
     slug = f'general-2-{args.floor}f'

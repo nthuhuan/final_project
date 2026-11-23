@@ -16,13 +16,14 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 
+from nthu_quest.map_assets import MAP_ROOT, indoor_map_path
 from nthu_quest.camera import Camera
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.portals import Checkpoint, safe_spawn
 from nthu_quest.quest import FirstQuest, ATMQuest
-from nthu_quest.scenes import INDOOR_SCENES, RESERVED_POINTS, SceneManager
+from nthu_quest.scenes import ACTION_POINTS, INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 LIBRARY = tuple(f"library-{n}f" for n in range(1, 7))
@@ -40,11 +41,11 @@ class LibraryPortalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.assets = [ROOT/"map-settings.json", *ROOT.glob("nthu_map/*.svg")]
+        cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
         cls.campus = CampusMap()
         cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg") for scene in INDOOR_SCENES}
+        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.interiors}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
@@ -95,8 +96,9 @@ class LibraryPortalTests(unittest.TestCase):
         for scene in ("learning-center-1f", *LIBRARY):
             for point in self.maps[scene].checkpoints.values():
                 with self.subTest(scene=scene, marker=point.name):
-                    if point.name in RESERVED_POINTS.get(scene, set()):
+                    if point.name in ACTION_POINTS.get(scene, set()):
                         self.assertNotIn((scene, point.id), manager.portal_spawns)
+                        self.assertIn(point.name, manager.action_points[scene])
                         continue
                     self.assertIn((scene, point.id), manager.portal_spawns)
                     spawn = manager.portal_spawns[scene, point.id]

@@ -32,7 +32,7 @@
 
 七張圖的「互動點」圖層現已由使用者手工標記並接入遊戲。程式依 Inkscape 名稱配對，以「場景＋SVG ID」區分不同樓層重複的 ID，沿用原始形狀、位置與變換。啟動時檢查每個落點可容納角色，切換時須放開再按空白鍵；本次接線不重畫或覆寫 SVG。
 
-一樓另有使用者新增的「影印機」互動點，依要求保留作未來用途，暫不啟用：不顯示遊戲互動標記、不提供傳送或動作，也不要求有安全落點。此點不影響既有出入口、樓梯與電梯；其他未配對名稱仍會回報錯誤。
+一樓使用者新增的「影印機」互動點現已接成英文免修影列印動作點，必須有安全操作位置，不提供傳送。先在手機記下服務資訊並填妥申請表，再於機台出示成績單正本，出示電子票證並確認支付 2 元，取得影本與申請單。學生證入館改由遊戲互動層檢核，出入口與地圖形狀保持原樣；其他未配對名稱仍會回報錯誤。
 
 ## 互動點連接
 
@@ -80,14 +80,14 @@
 .venv\Scripts\python -X utf8 tools/build_library.py --output-dir artifacts/library/rebuilt
 ```
 
-可加 `--scene library-4f` 只建立一張。預設輸出為 `nthu_map`；只要目標 SVG 或驗證資料已存在，就會停止。`--force` 會覆寫整張圖，使用者加好互動點或手改之後不要直接用它覆蓋主檔。
+可加 `--scene library-4f` 只建立一張。預設依場景分別輸出至 `nthu_map/buildings/library/` 與 `nthu_map/buildings/learning-center/`；指定 `--output-dir` 時，所有選定場景輸出至該目錄；只要目標 SVG 或驗證資料已存在，就會停止。`--force` 會覆寫整張圖，使用者加好互動點或手改之後不要直接用它覆蓋主檔。
 
 ## 驗證與預覽
 
 每張 SVG 對應同名 `.validation.json`，以現有 `InteriorMap` 和 `Player` 檢查實際碰撞、門口、公共通路、家具旁走道，以及逐段實際移動。四樓另檢查夜讀區與館內分屬不同可走連通區。驗證資料已改為核對使用者互動點名稱；原製圖腳本仍只產生沒有互動點的底稿，勿用 `--force` 覆寫現在的 SVG。製圖驗證座標不會新增或改動互動點。
 
 ```powershell
-.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/library-4f.svg --cases nthu_map/library-4f.validation.json --output-dir artifacts/library/library-4f
+.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/buildings/library/library-4f.svg --cases nthu_map/buildings/library/library-4f.validation.json --output-dir artifacts/library/library-4f
 ```
 
 各圖預覽、近景、碰撞遮罩與結果位於 `artifacts/library/<檔名主體>/`。七張合併預覽為 `artifacts/library/overview-all.png`。完整結果與重建／保留檢查為 `artifacts/library/summary.json`。

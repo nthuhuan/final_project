@@ -25,7 +25,7 @@ SVG 維持「地板、牆面、裝飾、文字、互動點」五圖層。已使�
 
 產生圖面：`.venv/Scripts/python.exe tools/build_general_2.py`。已有 SVG 或驗證檔時會停止，避免蓋掉手動修改；可用 `--output-dir` 另存比較，只有明確重建時才加 `--force`。
 
-通行驗證：`.venv/Scripts/python.exe tools/review_indoor.py --svg nthu_map/general-2-1f.svg --cases nthu_map/general-2-1f.validation.json --output-dir artifacts/general-2/review`。使用實際遊戲的地圖解析與角色移動，檢查左右連通、各房門、開放區、梯段、梯廁及隔間可達性，以及藝術中心色塊、井道、外牆、固定構件及室外空間的阻擋。
+通行驗證：`.venv/Scripts/python.exe tools/review_indoor.py --svg nthu_map/buildings/general-2/general-2-1f.svg --cases nthu_map/buildings/general-2/general-2-1f.validation.json --output-dir artifacts/general-2/review`。使用實際遊戲的地圖解析與角色移動，檢查左右連通、各房門、開放區、梯段、梯廁及隔間可達性，以及藝術中心色塊、井道、外牆、固定構件及室外空間的阻擋。
 
 ## 二樓
 
@@ -57,4 +57,4 @@ SVG 維持「地板、牆面、裝飾、文字、互動點」五圖層。已使�
 
 所有路線雙向連接，依名稱尾碼分別配對，不依 SVG ID 或最近距離猜測。電梯選單只列本棟一、二樓，抵達同一組電梯；2／3 號電梯與 3 號樓梯通往二樓左側梯廳，1 號電梯與 1／2 號樓梯通往右側教室區。選擇目前樓層只關閉選單，不能用電梯在二樓左右兩側間跳轉。長按空白鍵不會連續切換。
 
-二樓「第二綜合大樓206」依使用者要求保留作未來用途，暫不顯示遊戲互動標記、不提供傳送或動作，也不要求有安全落點。SVG、互動點位置與使用者修改均原樣保留；請勿用製圖腳本覆寫。可用 `python main.py --smoke-test --scene general-2-1f` 或 `general-2-2f` 離屏預覽。
+二樓「第二綜合大樓206」現已接成英文免修交件動作點，必須有可容納角色的安全操作位置，但不提供傳送。玩家開啟道具欄，逐一出示學生證、成績單正本、影本與申請單；全部檢核後正式受理。學生證不觸發遺失，正本與學生證歸還，影本及申請單收下。SVG、互動點位置與使用者修改均原樣保留；請勿用製圖腳本覆寫。可用 `python main.py --smoke-test --scene general-2-1f` 或 `general-2-2f` 離屏預覽。

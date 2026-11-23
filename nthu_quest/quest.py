@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import ClassVar
+from .course import CLASS_SCENE, LECTURE
 
 
 @dataclass
@@ -18,11 +19,28 @@ class Quest:
         self.completed = False
 
 
+@dataclass
 class FirstQuest(Quest):
-    title = "校園初探"
-    objective = "走到第四綜合大樓"
-    hint = "在黃色圓圈附近即可完成"
-    completion_message = "已抵達第四綜合大樓"
+    title = "旁聽第一堂中文課"
+    objective = "還沒選上中文課，先到劉炯朗館 125 旁聽第一堂課的規則與加簽說明。"
+    hint = "進入教室後逐段聽課；暫停或離開會保留進度。"
+    completion_message = "已聽完中文課說明"
+    lesson_index: int = 0
+
+    def update(self, position, destination, *, interact=False, reachable=True):
+        # Merely reaching the building or classroom cannot finish a lesson.
+        return False
+
+    def acknowledge(self, scene, expected_segment):
+        if self.completed or scene != CLASS_SCENE or expected_segment != self.lesson_index:
+            return False
+        self.lesson_index += 1
+        self.completed = self.lesson_index == len(LECTURE)
+        return True
+
+    def reset(self):
+        super().reset()
+        self.lesson_index = 0
 
 
 @dataclass

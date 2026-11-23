@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT/".deps"))
 
 import pygame
 
+from nthu_quest.map_assets import CAMPUS_MAP, indoor_map_path
 from nthu_quest.camera import Camera
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
@@ -41,14 +42,14 @@ class FengyunPortalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.svg_files = [ROOT/"nthu_map/map.svg", ROOT/"nthu_map/foodcourt-1f.svg",
-                         *(ROOT/f"nthu_map/{scene}.svg" for scene in FLOORS)]
+        cls.svg_files = [CAMPUS_MAP, indoor_map_path("foodcourt-1f"),
+                         *(indoor_map_path(scene) for scene in FLOORS)]
         cls.svg_hashes = {path: digest(path) for path in cls.svg_files}
         cls.campus = CampusMap()
         cls.foodcourt = InteriorMap()
-        cls.floors = {scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg") for scene in FLOORS}
+        cls.floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in FLOORS}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.floors}
-        cls.game_maps = {**cls.maps, **{scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg")
+        cls.game_maps = {**cls.maps, **{scene: InteriorMap(indoor_map_path(scene))
                                       for scene in INDOOR_SCENES if scene not in cls.maps}}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
@@ -330,6 +331,18 @@ class FengyunPortalTests(unittest.TestCase):
             record["managers"].append(manager)
             return manager
 
+        original_progress = game.Progress
+
+        def create_progress(*args, **kwargs):
+            record["progress"] = original_progress(*args, **kwargs)
+            return record["progress"]
+
+        original_hud = game.HUD
+
+        def create_hud(*args, **kwargs):
+            record["ui"] = original_hud(*args, **kwargs)
+            return record["ui"]
+
         def load_interior(filename=None):
             return self.foodcourt if filename is None else self.game_maps[Path(filename).stem]
 
@@ -377,6 +390,8 @@ class FengyunPortalTests(unittest.TestCase):
              patch.object(game, "FirstQuest", return_value=first), \
              patch.object(game, "ATMQuest", return_value=atm), \
              patch.object(game, "NotebookQuest", return_value=notebook), \
+             patch.object(game, "Progress", side_effect=create_progress), \
+             patch.object(game, "HUD", side_effect=create_hud), \
              patch.object(pygame.time, "Clock", FastClock), \
              patch.object(pygame.event, "get", side_effect=next_events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, state) for state in states]), \
@@ -412,7 +427,7 @@ class FengyunPortalTests(unittest.TestCase):
         result = self.run_game("fengyun-1f", events, pressed, start, first, atm)
         frames = result["frames"]
         self.assertEqual([frame["map"] for frame in frames],
-                         [self.floors["fengyun-1f"]]*7+[self.floors["fengyun-2f"]]*2+[self.campus]*2)
+                         [self.floors["fengyun-1f"]]*7+[self.floors["fengyun-2f"]]*2+[self.game_maps["li-dorm-103"]]*2)
         self.assertEqual([frame["menu"] for frame in frames],
                          [True, True, True, False, True, True, True, False, True, False, False])
         self.assertEqual([frames[index]["selected"] for index in (1, 2, 5, 6)], [1, 1, 1, 1])
@@ -422,7 +437,7 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertEqual(frames[8]["position"], destination)
         self.assertTrue(all(frame["completed"] == (True, True) for frame in frames[:9]))
         self.assertEqual(frames[9]["completed"], (False, False))
-        self.assertEqual(frames[9]["position"], self.campus.landmarks["新齋"].entrance)
+        self.assertEqual(frames[9]["position"], result["managers"][0].home_position)
 
     def test_game_fengyun_floors_never_complete_campus_tasks_from_indoor_coordinates(self):
         target = self.campus.landmarks["第四綜合大樓"].entrance
@@ -440,57 +455,96 @@ class FengyunPortalTests(unittest.TestCase):
                 self.assertFalse(first.completed)
                 self.assertFalse(atm.completed)
 
+    def test_phone_and_inventory_pause_movement_and_close_without_leaking_actions(self):
+        start = pygame.Vector2(848, 422)
+        events = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
+        pressed = [{pygame.K_d: True} for _ in events]
+        pressed[-1] = {}
+        result = self.run_game("fengyun-1f", events, pressed=pressed, position=start)
+        frames = result["frames"]
+        self.assertTrue(all(frame["position"] == start for frame in frames[:7]))
+        self.assertGreater(frames[7]["position"].distance_to(start), 0)
+        self.assertEqual(result["ui"].phone.page, "chat")
+        self.assertFalse(result["ui"].modal)
+        self.assertEqual(result["progress"].inventory.selected, "transit_card")
+        self.assertTrue(all(frame["map"] is self.floors["fengyun-1f"] for frame in frames))
+
     def test_notebook_requires_pickup_then_checkout_and_a_fresh_press_for_each(self):
         floor = self.floors["fengyun-1f"]
         pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
         counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d) for _ in range(4)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
         ]
         notebook = NotebookQuest()
-        result = self.run_game("fengyun-1f", events, notebook=notebook, quest=3,
-                               positions=[counter, pickup, pickup, pickup, counter, counter, counter, counter])
+        result = self.run_game("fengyun-1f", events, notebook=notebook, quest=3, atm=ATMQuest(completed=True),
+                               positions=[counter, counter, pickup, pickup, pickup]+[counter]*11)
         self.assertEqual([frame["notebook"] for frame in result["frames"]],
-                         [(False, False)]*3+[(True, False)]*2+[(True, True)]*3)
+                         [(False, False)]*4+[(True, False)]*7+[(True, True)]*5)
         self.assertTrue(all(frame["map"] is floor for frame in result["frames"]))
-        self.assertTrue(all(frame["completed"] == (False, False) for frame in result["frames"]))
+        self.assertTrue(all(frame["completed"] == (False, True) for frame in result["frames"]))
+        self.assertEqual(result["progress"].cash, 440)
 
-    def test_notebook_progress_survives_task_switches_and_travel_until_reset(self):
+    def test_untracked_notebook_progress_survives_ignored_number_keys_and_travel_until_reset(self):
         floor = self.floors["fengyun-1f"]
         pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
         inside = safe_spawn(floor, self.point(floor, "風雲樓1"), self.radius)
         outside = safe_spawn(self.campus, self.point(self.campus, "風雲樓1"), self.radius)
         counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
         events = [
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_3),
-             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_KP3)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_KP3)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)]+
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d) for _ in range(4)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
         ]
-        result = self.run_game("fengyun-1f", events,
-                               positions=[pickup, pickup, pickup, inside, outside, counter, counter, counter])
+        result = self.run_game("fengyun-1f", events, first=FirstQuest(completed=True), atm=ATMQuest(completed=True),
+                               positions=[pickup, pickup, pickup, inside, outside]+[counter]*7)
         self.assertEqual([frame["notebook"] for frame in result["frames"]],
-                         [(True, False)]*5+[(True, True), (False, False), (False, False)])
+                         [(True, False)]*7+[(True, True)]*3+[(False, False)]*2)
         self.assertIs(result["frames"][3]["map"], self.campus)
         self.assertIs(result["frames"][4]["map"], floor)
-        self.assertEqual(result["frames"][6]["position"], self.campus.landmarks["新齋"].entrance)
+        self.assertEqual(result["frames"][10]["position"], result["managers"][0].home_position)
 
     def test_notebook_coordinates_in_other_scenes_cannot_pick_up_or_checkout(self):
         floor = self.floors["fengyun-1f"]

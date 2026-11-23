@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 
 import pygame
 
+from nthu_quest.map_assets import indoor_map_path
 from nthu_quest.camera import Camera
 from nthu_quest.interior import InteriorMap, IndoorRenderer
 from nthu_quest.map_manager import CampusMap
@@ -224,10 +225,9 @@ class FoodCourtSceneTests(unittest.TestCase):
         pygame.init()
         cls.campus = CampusMap()
         cls.indoor = InteriorMap()
-        directory = Path(__file__).resolve().parents[1]/"nthu_map"
-        cls.fengyun = {f"fengyun-{number}f": InteriorMap(directory/f"fengyun-{number}f.svg")
+        cls.fengyun = {f"fengyun-{number}f": InteriorMap(indoor_map_path(f"fengyun-{number}f"))
                        for number in (1, 2, 3)}
-        cls.game_maps = {**cls.fengyun, **{scene: InteriorMap(directory/f"{scene}.svg")
+        cls.game_maps = {**cls.fengyun, **{scene: InteriorMap(indoor_map_path(scene))
                                          for scene in INDOOR_SCENES if scene not in cls.fengyun}}
         cls.links = pair_checkpoints(cls.campus.checkpoints, cls.indoor.checkpoints)
         cls.radius = math.ceil(Player.RADIUS / load_follow_zoom())
@@ -501,7 +501,7 @@ class FoodCourtSceneTests(unittest.TestCase):
     def test_authoring_footers_are_removed_without_rebuilding_user_portals(self):
         label = "{http://www.inkscape.org/namespaces/inkscape}label"
         workspace = Path(__file__).resolve().parents[1]
-        root = ET.parse(workspace/"nthu_map/foodcourt-1f.svg").getroot()
+        root = ET.parse(indoor_map_path("foodcourt-1f")).getroot()
         rebuilt = ET.fromstring(runpy.run_path(str(workspace/"tools/build_foodcourt.py"))["build"]())
         for source in (root, rebuilt):
             texts = ["".join(node.itertext()).strip() for node in source.findall(".//{*}text")]
@@ -598,18 +598,24 @@ class FoodCourtSceneTests(unittest.TestCase):
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT)],
             [],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
-            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
         ]
-        pressed = [{pygame.K_LSHIFT: True}, {pygame.K_SPACE: True}, {pygame.K_SPACE: True},
-                   {}, {pygame.K_SPACE: True}, {pygame.K_SPACE: True}]
-        result = self.run_game(["--quest", "2", "--at", *map(str, target)], events,
+        pressed = [{pygame.K_LSHIFT: True}, {pygame.K_SPACE: True}, {pygame.K_SPACE: True}]+[{}]*8
+        result = self.run_game(["--scene", "campus", "--quest", "2", "--at", *map(str, target)], events,
                                pressed=pressed, atm=atm)
         self.assertEqual([frame["completed"][1] for frame in result["frames"]],
-                         [False, False, False, False, True, True])
+                         [False]*7+[True]*4)
 
-    def test_game_loop_switches_preserves_tasks_recovers_focus_and_resets_to_campus(self):
+    def test_game_loop_switches_preserves_tasks_recovers_focus_and_resets_to_dorm(self):
         inside_id = next(iter(self.links))
         outside = self.campus.checkpoints[self.links[inside_id]]
         outside_position = safe_spawn(self.campus, outside, self.radius)
@@ -632,7 +638,7 @@ class FoodCourtSceneTests(unittest.TestCase):
         ]
         # Movement during each transition is suppressed even if D is held.
         pressed = [{}, {pygame.K_d: True}, {}, {}, {pygame.K_d: True}, {}, {}, {}]
-        result = self.run_game(["--at", *map(str, outside_position)], events, pressed, first, atm)
+        result = self.run_game(["--scene", "campus", "--at", *map(str, outside_position)], events, pressed, first, atm)
         self.assertEqual([frame["map"] is self.indoor for frame in result["frames"]],
                          [False, True, True, True, False, False, False, False])
         self.assertEqual(result["frames"][1]["position"],
@@ -640,7 +646,8 @@ class FoodCourtSceneTests(unittest.TestCase):
         self.assertEqual(result["frames"][4]["position"], outside_position)
         self.assertTrue(all(frame["completed"] == (True, True) for frame in result["frames"][:6]))
         self.assertEqual(result["frames"][6]["completed"], (False, False))
-        self.assertEqual(result["managers"][0].player.position, self.campus.landmarks["新齋"].entrance)
+        self.assertEqual(result["managers"][0].scene, "li-dorm-103")
+        self.assertEqual(result["managers"][0].player.position, result["managers"][0].home_position)
         self.assertEqual(result["stop_text_count"], 2)
 
 

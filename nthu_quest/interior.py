@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pygame
 
+from .map_assets import indoor_map_path
 from .art_types import ART_SCALE
 from .map_manager import (
     CampusMap, DEFAULT_STYLE, LABEL, SCALE, _elements, _fill_mask, _geometry,
@@ -30,7 +31,7 @@ class InteriorMap(CampusMap):
     def __init__(self, filename=None):
         from .portals import read_checkpoints
 
-        filename = filename or Path(__file__).resolve().parents[1]/"nthu_map/foodcourt-1f.svg"
+        filename = filename or indoor_map_path("foodcourt-1f")
         self.root = ET.parse(filename).getroot()
         viewbox = [float(v) for v in re.split(r"[\s,]+", self.root.attrib["viewBox"].strip())]
         if len(viewbox) != 4 or viewbox[:2] != [0, 0] or not all(
@@ -142,6 +143,7 @@ class IndoorRenderer:
         self.font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
         self.fonts = {}
         self.text_images = {}
+        self.hidden_labels = set()
         self.label_groups = []
         for label in interior.labels:
             x, y = label["point"]
@@ -179,6 +181,9 @@ class IndoorRenderer:
     def _draw_labels(self, screen, zoom, origin, viewport):
         occupied = []
         for group in self.label_groups:
+            group = [label for label in group if label["text"] not in self.hidden_labels]
+            if not group:
+                continue
             pixels = max(14 if group[0]["kind"] == "area" else 10,
                          min(28 if group[0]["kind"] == "area" else 24,
                              round(group[0]["size"]*zoom)))

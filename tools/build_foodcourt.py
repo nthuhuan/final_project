@@ -2,9 +2,13 @@
 import argparse
 import math
 from pathlib import Path
+import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from nthu_quest.map_assets import indoor_map_path
 SVG = "http://www.w3.org/2000/svg"
 INK = "http://www.inkscape.org/namespaces/inkscape"
 LAYER_NAMES = ("地板", "牆面", "裝飾", "文字", "互動點")
@@ -315,7 +319,7 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT/"nthu_map/foodcourt-1f.svg")
+    parser.add_argument("--output", type=Path, default=indoor_map_path("foodcourt-1f"))
     parser.add_argument("--force", action="store_true", help="覆寫前確認尚未在SVG手動標點或修改")
     args = parser.parse_args()
     if args.output.exists() and not args.force:

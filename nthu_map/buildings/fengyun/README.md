@@ -81,9 +81,9 @@
 ## 驗證與預覽
 
 ```powershell
-.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/fengyun-1f.svg --cases nthu_map/fengyun-1f.validation.json --output-dir artifacts/fengyun-portals/1f
-.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/fengyun-2f.svg --cases nthu_map/fengyun-2f.validation.json --output-dir artifacts/fengyun-portals/2f
-.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/fengyun-3f.svg --cases nthu_map/fengyun-3f.validation.json --output-dir artifacts/fengyun-portals/3f
+.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/buildings/fengyun/fengyun-1f.svg --cases nthu_map/buildings/fengyun/fengyun-1f.validation.json --output-dir artifacts/fengyun-portals/1f
+.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/buildings/fengyun/fengyun-2f.svg --cases nthu_map/buildings/fengyun/fengyun-2f.validation.json --output-dir artifacts/fengyun-portals/2f
+.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/buildings/fengyun/fengyun-3f.svg --cases nthu_map/buildings/fengyun/fengyun-3f.validation.json --output-dir artifacts/fengyun-portals/3f
 ```
 
 工具使用目前遊戲的 `InteriorMap` 與 `Player`，檢查三個手工互動點名稱、安全落點、唯一物件 ID、圖層及畫布範圍，並驗證公共起點至各互動點、門廳、櫃檯前、桌間、回收區前與樓梯平台的路線。可走路徑以實際移動系統重走；被排除空間、桌椅、廚房、櫃檯及井體另外檢查阻擋。驗證資料中的座標只用於離屏檢查，不會變成地圖上的互動點。

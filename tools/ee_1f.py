@@ -1,6 +1,7 @@
 """1F from 20261118_114738.jpg; broad entrance hall and curved stair alcove."""
 from ee_art import Plan
 from indoor_art import EDGE, arc
+from ee_125 import seal_125_overview
 
 
 def threshold(t, x, y, gap=30, vertical=False, span=50):
@@ -93,4 +94,6 @@ def build():
     t.a.blocked('兩翼之間的室外區域',600,300)
     t.a.probes.append({'name':'中庭側大廳外牆','start':[550,530],
                         'direction':[0,-1],'seconds':2,'max_displacement':23})
-    return t.finish_rotated((615,600))
+    art,cases = t.finish_rotated((615,600))
+    seal_125_overview(art.root,cases)
+    return art,cases

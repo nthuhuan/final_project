@@ -1,0 +1,854 @@
+{
+  "expected_size": [
+    980,
+    820
+  ],
+  "radius": 2,
+  "no_checkpoints": true,
+  "walkable_points": [
+    {
+      "name": "room-112門前2-0",
+      "point": [
+        115.0,
+        325.0
+      ]
+    },
+    {
+      "name": "room-112室內2-0",
+      "point": [
+        115.0,
+        315.0
+      ]
+    },
+    {
+      "name": "room-112內部",
+      "point": [
+        165.0,
+        200.0
+      ]
+    },
+    {
+      "name": "room-111門前2-0",
+      "point": [
+        380.0,
+        325.0
+      ]
+    },
+    {
+      "name": "room-111室內2-0",
+      "point": [
+        380.0,
+        315.0
+      ]
+    },
+    {
+      "name": "room-111內部",
+      "point": [
+        330.0,
+        200.0
+      ]
+    },
+    {
+      "name": "room-110門前2-0",
+      "point": [
+        515.0,
+        415.0
+      ]
+    },
+    {
+      "name": "room-110室內2-0",
+      "point": [
+        515.0,
+        405.0
+      ]
+    },
+    {
+      "name": "room-110內部",
+      "point": [
+        495.0,
+        245.0
+      ]
+    },
+    {
+      "name": "room-168門前1-0",
+      "point": [
+        825.0,
+        445.0
+      ]
+    },
+    {
+      "name": "room-168室內1-0",
+      "point": [
+        815.0,
+        445.0
+      ]
+    },
+    {
+      "name": "room-168門前2-0",
+      "point": [
+        655.0,
+        480.0
+      ]
+    },
+    {
+      "name": "room-168室內2-0",
+      "point": [
+        655.0,
+        470.0
+      ]
+    },
+    {
+      "name": "room-168門前3-0",
+      "point": [
+        605.0,
+        390.0
+      ]
+    },
+    {
+      "name": "room-168室內3-0",
+      "point": [
+        615.0,
+        390.0
+      ]
+    },
+    {
+      "name": "room-168內部",
+      "point": [
+        715.0,
+        307.5
+      ]
+    },
+    {
+      "name": "room-108門前1-0",
+      "point": [
+        615.0,
+        630.0
+      ]
+    },
+    {
+      "name": "room-108室內1-0",
+      "point": [
+        605.0,
+        630.0
+      ]
+    },
+    {
+      "name": "room-108內部",
+      "point": [
+        420.0,
+        630.0
+      ]
+    },
+    {
+      "name": "room-113門前0-0",
+      "point": [
+        710.0,
+        525.0
+      ]
+    },
+    {
+      "name": "room-113室內0-0",
+      "point": [
+        710.0,
+        535.0
+      ]
+    },
+    {
+      "name": "room-113內部",
+      "point": [
+        750.0,
+        605.0
+      ]
+    },
+    {
+      "name": "services-central-stairs門前2-0",
+      "point": [
+        210.0,
+        480.0
+      ]
+    },
+    {
+      "name": "services-central-stairs室內2-0",
+      "point": [
+        210.0,
+        470.0
+      ]
+    },
+    {
+      "name": "services-central-stairs內部",
+      "point": [
+        251,
+        466
+      ]
+    },
+    {
+      "name": "services-small-room門前2-0",
+      "point": [
+        400.0,
+        480.0
+      ]
+    },
+    {
+      "name": "services-small-room室內2-0",
+      "point": [
+        400.0,
+        470.0
+      ]
+    },
+    {
+      "name": "services-small-room內部",
+      "point": [
+        390.0,
+        440.0
+      ]
+    },
+    {
+      "name": "電梯前",
+      "point": [
+        65,
+        330
+      ]
+    },
+    {
+      "name": "services-accessible門前0-0",
+      "point": [
+        107.5,
+        525.0
+      ]
+    },
+    {
+      "name": "services-accessible室內0-0",
+      "point": [
+        107.5,
+        535.0
+      ]
+    },
+    {
+      "name": "services-accessible內部",
+      "point": [
+        107.5,
+        547
+      ]
+    },
+    {
+      "name": "services-women門前0-0",
+      "point": [
+        162.5,
+        525.0
+      ]
+    },
+    {
+      "name": "services-women室內0-0",
+      "point": [
+        162.5,
+        535.0
+      ]
+    },
+    {
+      "name": "services-women內部",
+      "point": [
+        162.5,
+        547
+      ]
+    },
+    {
+      "name": "services-men門前1-0",
+      "point": [
+        195.0,
+        640.0
+      ]
+    },
+    {
+      "name": "services-men室內1-0",
+      "point": [
+        185.0,
+        640.0
+      ]
+    },
+    {
+      "name": "services-men內部",
+      "point": [
+        135.0,
+        663
+      ]
+    },
+    {
+      "name": "168東側樓梯平台",
+      "point": [
+        848,
+        295
+      ]
+    },
+    {
+      "name": "西入口內",
+      "point": [
+        70,
+        502
+      ]
+    },
+    {
+      "name": "北側公共廳",
+      "point": [
+        290,
+        345
+      ]
+    },
+    {
+      "name": "110門前廳",
+      "point": [
+        540,
+        450
+      ]
+    },
+    {
+      "name": "中樓梯東側通路",
+      "point": [
+        285,
+        430
+      ]
+    },
+    {
+      "name": "南側橫廳",
+      "point": [
+        530,
+        502
+      ]
+    },
+    {
+      "name": "東入口內",
+      "point": [
+        860,
+        510
+      ]
+    },
+    {
+      "name": "108西側通路",
+      "point": [
+        210,
+        640
+      ]
+    },
+    {
+      "name": "銀行西側通路",
+      "point": [
+        645,
+        630
+      ]
+    },
+    {
+      "name": "銀行南側通路",
+      "point": [
+        750,
+        700
+      ]
+    },
+    {
+      "name": "銀行東側通路",
+      "point": [
+        850,
+        630
+      ]
+    },
+    {
+      "name": "衛浴前廳",
+      "point": [
+        163,
+        515
+      ]
+    }
+  ],
+  "blocked_points": [
+    {
+      "name": "services-central-stairs中隔",
+      "point": [
+        210.0,
+        400
+      ]
+    },
+    {
+      "name": "services-central-shaft",
+      "point": [
+        390.0,
+        382.5
+      ]
+    },
+    {
+      "name": "services-lift",
+      "point": [
+        65.0,
+        272.5
+      ]
+    },
+    {
+      "name": "services-accessible隔間0",
+      "point": [
+        92.0,
+        583
+      ]
+    },
+    {
+      "name": "services-accessible隔間1",
+      "point": [
+        112.5,
+        583
+      ]
+    },
+    {
+      "name": "services-accessible洗手台",
+      "point": [
+        94,
+        560
+      ]
+    },
+    {
+      "name": "services-women隔間0",
+      "point": [
+        147.0,
+        583
+      ]
+    },
+    {
+      "name": "services-women隔間1",
+      "point": [
+        167.5,
+        583
+      ]
+    },
+    {
+      "name": "services-women洗手台",
+      "point": [
+        149,
+        560
+      ]
+    },
+    {
+      "name": "services-men隔間0",
+      "point": [
+        92.0,
+        612
+      ]
+    },
+    {
+      "name": "services-men隔間1",
+      "point": [
+        140.0,
+        612
+      ]
+    },
+    {
+      "name": "services-men洗手台",
+      "point": [
+        94,
+        649
+      ]
+    },
+    {
+      "name": "與主棟之間空地",
+      "point": [
+        25,
+        502
+      ]
+    },
+    {
+      "name": "雨遮下未設室內地板",
+      "point": [
+        900,
+        220
+      ]
+    }
+  ],
+  "route_groups": [
+    {
+      "name": "administration-1f-services全圖通路",
+      "start": [
+        530,
+        502
+      ],
+      "points": [
+        {
+          "name": "room-112門前2-0",
+          "point": [
+            115.0,
+            325.0
+          ]
+        },
+        {
+          "name": "room-112室內2-0",
+          "point": [
+            115.0,
+            315.0
+          ]
+        },
+        {
+          "name": "room-112內部",
+          "point": [
+            165.0,
+            200.0
+          ]
+        },
+        {
+          "name": "room-111門前2-0",
+          "point": [
+            380.0,
+            325.0
+          ]
+        },
+        {
+          "name": "room-111室內2-0",
+          "point": [
+            380.0,
+            315.0
+          ]
+        },
+        {
+          "name": "room-111內部",
+          "point": [
+            330.0,
+            200.0
+          ]
+        },
+        {
+          "name": "room-110門前2-0",
+          "point": [
+            515.0,
+            415.0
+          ]
+        },
+        {
+          "name": "room-110室內2-0",
+          "point": [
+            515.0,
+            405.0
+          ]
+        },
+        {
+          "name": "room-110內部",
+          "point": [
+            495.0,
+            245.0
+          ]
+        },
+        {
+          "name": "room-168門前1-0",
+          "point": [
+            825.0,
+            445.0
+          ]
+        },
+        {
+          "name": "room-168室內1-0",
+          "point": [
+            815.0,
+            445.0
+          ]
+        },
+        {
+          "name": "room-168門前2-0",
+          "point": [
+            655.0,
+            480.0
+          ]
+        },
+        {
+          "name": "room-168室內2-0",
+          "point": [
+            655.0,
+            470.0
+          ]
+        },
+        {
+          "name": "room-168門前3-0",
+          "point": [
+            605.0,
+            390.0
+          ]
+        },
+        {
+          "name": "room-168室內3-0",
+          "point": [
+            615.0,
+            390.0
+          ]
+        },
+        {
+          "name": "room-168內部",
+          "point": [
+            715.0,
+            307.5
+          ]
+        },
+        {
+          "name": "room-108門前1-0",
+          "point": [
+            615.0,
+            630.0
+          ]
+        },
+        {
+          "name": "room-108室內1-0",
+          "point": [
+            605.0,
+            630.0
+          ]
+        },
+        {
+          "name": "room-108內部",
+          "point": [
+            420.0,
+            630.0
+          ]
+        },
+        {
+          "name": "room-113門前0-0",
+          "point": [
+            710.0,
+            525.0
+          ]
+        },
+        {
+          "name": "room-113室內0-0",
+          "point": [
+            710.0,
+            535.0
+          ]
+        },
+        {
+          "name": "room-113內部",
+          "point": [
+            750.0,
+            605.0
+          ]
+        },
+        {
+          "name": "services-central-stairs門前2-0",
+          "point": [
+            210.0,
+            480.0
+          ]
+        },
+        {
+          "name": "services-central-stairs室內2-0",
+          "point": [
+            210.0,
+            470.0
+          ]
+        },
+        {
+          "name": "services-central-stairs內部",
+          "point": [
+            251,
+            466
+          ]
+        },
+        {
+          "name": "services-small-room門前2-0",
+          "point": [
+            400.0,
+            480.0
+          ]
+        },
+        {
+          "name": "services-small-room室內2-0",
+          "point": [
+            400.0,
+            470.0
+          ]
+        },
+        {
+          "name": "services-small-room內部",
+          "point": [
+            390.0,
+            440.0
+          ]
+        },
+        {
+          "name": "電梯前",
+          "point": [
+            65,
+            330
+          ]
+        },
+        {
+          "name": "services-accessible門前0-0",
+          "point": [
+            107.5,
+            525.0
+          ]
+        },
+        {
+          "name": "services-accessible室內0-0",
+          "point": [
+            107.5,
+            535.0
+          ]
+        },
+        {
+          "name": "services-accessible內部",
+          "point": [
+            107.5,
+            547
+          ]
+        },
+        {
+          "name": "services-women門前0-0",
+          "point": [
+            162.5,
+            525.0
+          ]
+        },
+        {
+          "name": "services-women室內0-0",
+          "point": [
+            162.5,
+            535.0
+          ]
+        },
+        {
+          "name": "services-women內部",
+          "point": [
+            162.5,
+            547
+          ]
+        },
+        {
+          "name": "services-men門前1-0",
+          "point": [
+            195.0,
+            640.0
+          ]
+        },
+        {
+          "name": "services-men室內1-0",
+          "point": [
+            185.0,
+            640.0
+          ]
+        },
+        {
+          "name": "services-men內部",
+          "point": [
+            135.0,
+            663
+          ]
+        },
+        {
+          "name": "168東側樓梯平台",
+          "point": [
+            848,
+            295
+          ]
+        },
+        {
+          "name": "西入口內",
+          "point": [
+            70,
+            502
+          ]
+        },
+        {
+          "name": "北側公共廳",
+          "point": [
+            290,
+            345
+          ]
+        },
+        {
+          "name": "110門前廳",
+          "point": [
+            540,
+            450
+          ]
+        },
+        {
+          "name": "中樓梯東側通路",
+          "point": [
+            285,
+            430
+          ]
+        },
+        {
+          "name": "南側橫廳",
+          "point": [
+            530,
+            502
+          ]
+        },
+        {
+          "name": "東入口內",
+          "point": [
+            860,
+            510
+          ]
+        },
+        {
+          "name": "108西側通路",
+          "point": [
+            210,
+            640
+          ]
+        },
+        {
+          "name": "銀行西側通路",
+          "point": [
+            645,
+            630
+          ]
+        },
+        {
+          "name": "銀行南側通路",
+          "point": [
+            750,
+            700
+          ]
+        },
+        {
+          "name": "銀行東側通路",
+          "point": [
+            850,
+            630
+          ]
+        },
+        {
+          "name": "衛浴前廳",
+          "point": [
+            163,
+            515
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_probes": [],
+  "inventory": {
+    "rooms": 11,
+    "stairs": 2,
+    "lifts": 1,
+    "restrooms": 3
+  },
+  "closeups": [
+    {
+      "name": "出納與銀行入口",
+      "center": [
+        610,
+        530
+      ],
+      "zoom": 2.4,
+      "size": [
+        1050,
+        800
+      ]
+    },
+    {
+      "name": "公共梯廳與衛浴",
+      "center": [
+        210,
+        500
+      ],
+      "zoom": 2.8,
+      "size": [
+        1000,
+        850
+      ]
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+"""Online reporting and actual authored kiosk / pickup contacts."""
+from pathlib import Path
+import math
+import os
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'.deps'))
+os.environ['SDL_VIDEODRIVER'] = 'dummy'
+os.environ['SDL_AUDIODRIVER'] = 'dummy'
+import pygame
+from nthu_quest.progress import Progress
+from nthu_quest.phone import Phone
+from nthu_quest.hud import HUD
+from nthu_quest.camera import Camera
+from nthu_quest.player import Player
+from nthu_quest.map_manager import CampusMap
+from nthu_quest.map_assets import indoor_map_path
+from nthu_quest.interior import InteriorMap
+from nthu_quest.scenes import SceneManager, LIBRARY_POINTS, GENERAL_2_POINTS
+from nthu_quest.interactions import WorldActions
+
+
+class CardPhoneTests(unittest.TestCase):
+    def choose(self, phone, label):
+        options = phone.view().options
+        phone.indices[phone.path[-1]] = next(i for i, option in enumerate(options) if option.label == label)
+        phone.choose()
+
+    def test_full_online_report_requires_navigation_and_confirmation(self):
+        p = Progress(); p.card.lose(p); phone = Phone(p)
+        phone.go('article', 'card')
+        self.assertFalse(p.card.known)
+        self.choose(phone, '記下辦理資訊'); phone.back()
+        self.choose(phone, '進入校務資訊系統')
+        for label in ('校內其他系統', '校園電子票證掛失／補發／密碼變更系統', '個人資料', '掛失退費'):
+            self.choose(phone, label)
+        for label in ('填寫遺失原因：學生證遺失', '核對主角基本資料', '不退費', '立即送出', '預覽掛失資料'):
+            self.choose(phone, label)
+        self.assertFalse(p.card.reported)
+        self.choose(phone, '確認掛失並停用原卡')
+        self.assertTrue(p.card.reported)
+        self.assertEqual((p.cash, p.transit), (0, 10))
+        p.withdraw(); p.card.pay(p)
+        phone.go('wait'); self.choose(phone, '等到新學生證製作完成')
+        self.assertTrue(p.card.ready)
+        self.assertFalse(p.card.completed)
+
+
+class CardWorldTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pygame.init()
+        cls.campus = CampusMap()
+        cls.foodcourt = InteriorMap()
+        ids = ('administration-1f-main', 'campus-security-1f', *LIBRARY_POINTS, *GENERAL_2_POINTS)
+        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in ids}
+
+    def setUp(self):
+        pygame.init()
+        self.p = Progress(); self.ui = HUD(self.p)
+        self.s = SceneManager(self.campus, self.foodcourt, Player(self.campus.landmarks['新齋'].entrance, radius=1), Camera(), self.interiors)
+        self.w = WorldActions(self.s, self.p, self.ui.present)
+
+    def place(self, scene, name):
+        self.s.enter_scene(scene)
+        self.s.player.position.update(self.s.action_positions[scene, name])
+        self.s.begin_frame()
+
+    def report(self):
+        self.p.card.lose(self.p); self.p.card.known = True
+        self.p.card.report(self.p, reason=True, details=True, refund='none', immediate=True)
+
+    def click(self, label):
+        dialog = self.ui.dialog
+        dialog.index = next(i for i, (text, _) in enumerate(dialog.choices) if text == label)
+        self.s.release_space(); self.s.begin_frame()
+        self.assertTrue(self.s.press_space(item_action=self.ui.activate))
+
+    def verified_kiosk(self, name='繳費機1'):
+        self.place('administration-1f-main', name)
+        self.w.interact()
+        for label in ('學位生', '填入主角正確的證號末 6 碼', '填入主角正確的民國生日', '確定驗證',
+                      '學生證遺失補發 · 200 元 · 1 個工作天', '1 份'):
+            self.click(label)
+
+    def test_four_admin_entrances_and_two_kiosks_have_safe_contacts(self):
+        self.assertEqual(sum(scene == 'administration-1f-main' for scene, _ in self.s.portal_spawns), 4)
+        for name in ('繳費機1', '繳費機2'):
+            self.place('administration-1f-main', name)
+            self.assertTrue(self.w.nearby().id.startswith('card_payment:'))
+            with patch.object(self.s.active_map, 'can_move', return_value=False):
+                self.assertIsNone(self.w.nearby())
+
+    def test_kiosk_confirmation_cancel_insufficient_cash_and_single_payment(self):
+        self.report(); self.verified_kiosk()
+        self.assertFalse(self.p.card.paid)
+        self.assertEqual(self.p.cash, 0)
+        self.click('確認以現金支付 200 元')
+        self.assertFalse(self.p.card.paid)
+        self.p.withdraw(); self.ui.dismiss()
+        self.verified_kiosk('繳費機2')
+        self.click('取消')
+        self.assertEqual(self.p.cash, 500)
+        self.verified_kiosk('繳費機2'); self.click('確認以現金支付 200 元')
+        self.assertEqual(self.p.cash, 300)
+        self.assertTrue(self.p.card.paid)
+        self.ui.dismiss(); self.w.interact()
+        self.assertEqual(self.p.cash, 300)
+
+    def test_bad_identity_quantity_and_remote_confirmation_never_charge(self):
+        self.report(); self.p.withdraw()
+        self.place('administration-1f-main', '繳費機1'); self.w.interact()
+        self.click('學位生'); self.click('確定驗證')
+        self.assertEqual(self.p.cash, 500)
+        self.place('administration-1f-main', '繳費機1'); self.w.interact()
+        for label in ('學位生', '填入主角正確的證號末 6 碼', '填入主角正確的民國生日', '確定驗證',
+                      '學生證遺失補發 · 200 元 · 1 個工作天', '2 份'):
+            self.click(label)
+        self.assertFalse(self.p.card.paid)
+        self.verified_kiosk()
+        self.s.enter_scene('campus')
+        self.click('確認以現金支付 200 元')
+        self.assertFalse(self.p.card.paid)
+        self.verified_kiosk(); self.click('確認以現金支付 200 元')
+        self.assertEqual(self.p.cash, 300)
+
+    def test_lost_card_blocks_library_then_receipt_pickup_restores_entrance(self):
+        self.report(); self.p.withdraw(); self.p.card.pay(self.p)
+        self.s.enter_scene('learning-center-1f')
+        door = next(q for q in self.s.active_map.checkpoints.values() if q.name == '圖書館')
+        self.s.player.position.update(self.s.portal_spawns[self.s.scene, door.id])
+        self.assertFalse(self.w.before_travel('library-1f', 'unused'))
+        self.assertEqual(self.s.scene, 'learning-center-1f')
+        self.place('campus-security-1f', '發卡中心')
+        self.w.use_item('card_payment_receipt')
+        self.assertFalse(self.p.card.completed)
+        self.p.advance(self.p.card.ready_at-self.p.minutes)
+        self.w.use_item('card_payment_receipt')
+        self.assertTrue(self.p.has_student_card)
+        self.s.enter_scene('learning-center-1f')
+        self.s.player.position.update(self.s.portal_spawns[self.s.scene, door.id])
+        self.w.use_item('student_card')
+        self.assertEqual(self.s.scene, 'library-1f')
+
+    def test_sdl_wait_triggers_loss_and_reset_starts_a_new_single_loss_schedule(self):
+        from collections import defaultdict
+        from nthu_quest import game
+        record, frames = {}, []
+        original_progress = game.Progress
+        def progress(*args):
+            record['p'] = original_progress(*args)
+            return record['p']
+        events = [
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE), pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+        ]
+        class Renderer:
+            def __init__(self, floor): self.floor = floor
+            def prepare_overview(self, *args, **kwargs): pass
+            def apply_construction(self, *args): pass
+            def draw(self, screen, camera, position, viewport, player_image=None):
+                p = record['p']
+                frames.append((p.card.lost, p.has_student_card, p.transit))
+                return camera.transform(self.floor.size, position, viewport)
+        with patch.object(sys, 'argv', ['main.py', '--card-loss-in', '1', '--phone', 'wait']), \
+             patch.object(game, 'INDOOR_SCENES', tuple(self.interiors)), \
+             patch.object(game, 'CampusMap', return_value=self.campus), \
+             patch.object(game, 'InteriorMap', side_effect=lambda filename=None: self.foodcourt if filename is None else self.interiors[Path(filename).stem]), \
+             patch.object(game, 'Progress', side_effect=progress), \
+             patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
+             patch.object(pygame.event, 'get', side_effect=events), \
+             patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
+             patch.object(pygame.key, 'get_focused', return_value=True):
+            game.main()
+        self.assertEqual(frames, [(True, False, 10)]*2+[(False, True, 10)]*2)
+        self.assertEqual(record['p'].card.loss_at, 541)
+
+
+if __name__ == '__main__':
+    unittest.main()

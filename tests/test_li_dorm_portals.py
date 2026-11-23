@@ -16,9 +16,11 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 
+from nthu_quest.map_assets import MAP_ROOT, indoor_map_path
 from nthu_quest.camera import Camera
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
+from nthu_quest.navigation import Navigator
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
 from nthu_quest.scenes import INDOOR_SCENES, SERVICE_POINTS, SceneManager
@@ -32,11 +34,11 @@ class LiDormPortalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.assets = [ROOT/"map-settings.json", *ROOT.glob("nthu_map/*.svg")]
+        cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
         cls.campus = CampusMap()
         cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg") for scene in INDOOR_SCENES}
+        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
         cls.floor = cls.interiors[SCENE]
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
@@ -47,11 +49,12 @@ class LiDormPortalTests(unittest.TestCase):
     def setUp(self):
         pygame.init()
 
-    def manager(self, campus=None, floor=None):
+    def manager(self, campus=None, floor=None, room=None):
         campus = campus or self.campus
         player = Player(campus.landmarks["新齋"].entrance, radius=self.radius)
         return SceneManager(campus, self.foodcourt, player, Camera(),
-                            {SCENE: self.floor if floor is None else floor})
+                            {SCENE: self.floor if floor is None else floor,
+                             "li-dorm-103": self.interiors["li-dorm-103"] if room is None else room})
 
     @staticmethod
     def point(floor, name):
@@ -142,7 +145,7 @@ class LiDormPortalTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "找不到互動點「禮齋2」"):
             self.manager(campus=broken)
 
-    def test_campus_legend_and_preview_register_only_the_authored_first_floor(self):
+    def test_campus_legend_keeps_two_entrances_and_unmarked_floors_unloaded(self):
         manager = self.manager()
         groups = {title: {p.name for p in points} for title, points in manager.campus_groups}
         self.assertEqual(groups["禮齋"], {"禮齋1", "禮齋2"})
@@ -152,6 +155,103 @@ class LiDormPortalTests(unittest.TestCase):
         manager.enter_scene(SCENE)
         self.assertEqual(manager.scene_title, "禮齋 1F")
         self.assertNotIn(SCENE, manager.elevators)
+
+    def test_103_has_four_bed_desk_sets_two_ladders_and_only_one_door_marker(self):
+        room=self.interiors['li-dorm-103']
+        kinds=[e.get('data-kind') for e in room.root.iter()]
+        for kind in ('loft-bed','study-desk','study-chair','wardrobe','drawer-pedestal'):
+            self.assertEqual(kinds.count(kind),4,kind)
+        self.assertEqual(kinds.count('bed-ladder'),2)
+        self.assertEqual([p.name for p in room.checkpoints.values()],['103'])
+        self.assertIn('li-dorm-103',INDOOR_SCENES)
+
+    def test_103_only_has_a_longitudinal_aisle_and_transverse_ladders_are_solid(self):
+        room=self.interiors['li-dorm-103']
+        self.assertTrue(room.can_move((340,93),(340,750),self.radius))
+        for point in ((80,420),(160,420),(240,420),(440,420),(520,420),(600,420)):
+            with self.subTest(ladder=point):
+                self.assertFalse(room.can_stand(point,0))
+        for point in ((321,270),(359,270),(321,570),(359,570)):
+            with self.subTest(bedside=point):
+                self.assertTrue(room.can_stand(point,self.radius))
+
+    def test_103_hall_marker_enters_the_room_and_returns_without_bouncing(self):
+        manager=self.manager()
+        hall_point=self.point(self.floor,'103')
+        room=self.interiors['li-dorm-103']
+        room_point=self.point(room,'103')
+        manager.enter_scene(SCENE,hall_point.id)
+        self.assertIn('前往禮齋 103室',manager.prompt)
+        self.assertTrue(self.press(manager))
+        self.assertEqual(manager.scene,'li-dorm-103')
+        self.assertTrue(room_point.touches(manager.player.position,self.radius))
+        self.assertTrue(room.can_stand(manager.player.position,self.radius))
+        manager.begin_frame()
+        self.assertFalse(manager.press_space())
+        self.assertEqual(manager.scene,'li-dorm-103')
+        self.assertTrue(self.press(manager))
+        self.assertEqual(manager.scene,SCENE)
+        self.assertTrue(hall_point.touches(manager.player.position,self.radius))
+        self.assertTrue(self.floor.can_stand(manager.player.position,self.radius))
+        manager.release_space()
+        self.assertFalse(manager.press_space())
+
+    def test_103_overview_is_filled_and_the_authored_marker_remains_approachable(self):
+        manager=self.manager()
+        manager.enter_scene(SCENE,self.point(self.floor,'103').id)
+        self.assertFalse(self.floor.can_stand((960,410),0))
+        for _ in range(60):
+            manager.player.move((0,1),1/60,self.floor)
+        self.assertEqual(manager.scene,SCENE)
+        self.assertLess(manager.player.position.y,360)
+        self.assertTrue(self.floor.can_stand(manager.player.position,self.radius))
+        self.assertTrue(self.press(manager))
+        self.assertEqual(manager.scene,'li-dorm-103')
+
+    def test_103_navigation_returns_via_the_hall_without_changing_progress(self):
+        from nthu_quest.interactions import WorldActions
+        from nthu_quest.progress import Progress
+
+        manager=self.manager()
+        manager.enter_scene('li-dorm-103')
+        manager.player.position.update(340,600)
+        target=self.campus.atms['郵局'].entrance
+        nav=Navigator(manager)
+        result=nav.toward('campus',target,'郵局 ATM')
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0],'li-dorm-103')
+        self.assertTrue(self.point(self.interiors['li-dorm-103'],'103').touches(result[1],self.radius))
+        progress=Progress()
+        before=(progress.cash,progress.bank,progress.transit,progress.inventory.items[:],
+                progress.first.completed,progress.has_student_card,copy.deepcopy(vars(progress.card)))
+        present=Mock()
+        world=WorldActions(manager,progress,present)
+        manager.player.position.update(result[1])
+        self.assertTrue(self.press(manager,world.interact))
+        world.on_scene_entered()
+        self.assertEqual(manager.scene,SCENE)
+        result=nav.toward('campus',target,'郵局 ATM')
+        self.assertIsNotNone(result)
+        self.assertEqual(result[0],SCENE)
+        self.assertIn(result[2].split(' → ')[0],{'禮齋1','禮齋2'})
+        self.assertEqual((progress.cash,progress.bank,progress.transit,progress.inventory.items[:],
+                          progress.first.completed,progress.has_student_card,vars(progress.card)),before)
+        present.assert_not_called()
+
+    def test_103_missing_or_duplicate_room_markers_fail_clearly(self):
+        hall=copy.copy(self.floor)
+        hall.checkpoints={k:p for k,p in self.floor.checkpoints.items() if p.name!='103'}
+        with self.assertRaisesRegex(ValueError,'缺少互動點'):
+            self.manager(floor=hall)
+        room=copy.copy(self.interiors['li-dorm-103'])
+        room.checkpoints={}
+        with self.assertRaisesRegex(ValueError,'缺少互動點'):
+            self.manager(room=room)
+        duplicate=copy.copy(self.point(self.interiors['li-dorm-103'],'103'))
+        duplicate.id='duplicate-103'
+        room.checkpoints={**self.interiors['li-dorm-103'].checkpoints,duplicate.id:duplicate}
+        with self.assertRaisesRegex(ValueError,'重複'):
+            self.manager(room=room)
 
     def test_real_game_requires_a_fresh_press_to_view_the_counter_and_preserves_quests(self):
         from nthu_quest import game
@@ -163,6 +263,7 @@ class LiDormPortalTests(unittest.TestCase):
         events = [[], [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
                   [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
                    pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+                  [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
                   [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
                   [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
 
@@ -180,14 +281,15 @@ class LiDormPortalTests(unittest.TestCase):
                 screen.fill("#253d35", viewport)
                 return camera.transform(self.floor.size, position, viewport)
 
-        original_font = pygame.font.Font
+        original_hud = game.HUD
 
-        class RecordingFont:
-            def __init__(self, *args): self.font = original_font(*args)
-            def render(self, message, *args, **kwargs):
+        class RecordingHUD(original_hud):
+            def draw(self, screen, scene_title, target, position, prompt, floor_menu=False):
                 if captured:
-                    captured[-1].append(message)
-                return self.font.render(message, *args, **kwargs)
+                    captured[-1].append(prompt or "")
+                    if self.dialog:
+                        captured[-1].append(self.dialog.body)
+                return super().draw(screen, scene_title, target, position, prompt, floor_menu)
 
         with patch.object(sys, "argv", ["main.py", "--scene", SCENE, "--at", *map(str, start)]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
@@ -197,7 +299,7 @@ class LiDormPortalTests(unittest.TestCase):
              patch.object(game, "CampusRenderer", Renderer), patch.object(game, "IndoorRenderer", Renderer), \
              patch.object(game, "FirstQuest", return_value=first), patch.object(game, "ATMQuest", return_value=atm), \
              patch.object(game, "NotebookQuest", return_value=notebook), \
-             patch.object(pygame.font, "Font", RecordingFont), \
+             patch.object(game, "HUD", RecordingHUD), \
              patch.object(pygame.time, "Clock", return_value=Mock(tick=lambda rate: 16)), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_focused", return_value=True), \
@@ -205,12 +307,13 @@ class LiDormPortalTests(unittest.TestCase):
             game.main()
         prompt = f"空白鍵：查看{COUNTER}"
         notice = SERVICE_POINTS[SCENE][COUNTER]
-        self.assertIn(prompt, captured[0])
-        self.assertIn(prompt, captured[1])
-        self.assertIn(notice, captured[2])
+        self.assertTrue(any(prompt in text for text in captured[0]))
+        self.assertTrue(any(prompt in text for text in captured[1]))
+        self.assertTrue(any(notice in text for text in captured[2]))
         self.assertEqual(states[:3], [(True, True, True, False)]*3)
         self.assertNotIn(notice, captured[3])
-        self.assertEqual(record["manager"].scene, "campus")
+        self.assertEqual(record["manager"].scene, "li-dorm-103")
+        self.assertEqual(record["manager"].player.position, record["manager"].home_position)
         self.assertFalse(first.completed or atm.completed or notebook.has_notebook or notebook.completed)
 
     def test_travel_and_service_lookup_leave_all_authored_files_untouched(self):

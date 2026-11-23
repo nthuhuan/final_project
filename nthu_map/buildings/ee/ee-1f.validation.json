@@ -4,7 +4,7 @@
     1180
   ],
   "radius": 1,
-  "no_checkpoints": true,
+  "no_checkpoints": false,
   "walkable_points": [
     {
       "name": "ee-1f-001-room門前1-0",
@@ -228,20 +228,6 @@
       "point": [
         230.0,
         220.0
-      ]
-    },
-    {
-      "name": "ee-1f-011-room室內1-0",
-      "point": [
-        230.0,
-        230.0
-      ]
-    },
-    {
-      "name": "ee-1f-011-room內部",
-      "point": [
-        175.0,
-        282.5
       ]
     },
     {
@@ -917,6 +903,13 @@
         330,
         540
       ]
+    },
+    {
+      "name": "125教室總覽填色區",
+      "point": [
+        175,
+        282.5
+      ]
     }
   ],
   "route_groups": [
@@ -1149,20 +1142,6 @@
           "point": [
             230.0,
             220.0
-          ]
-        },
-        {
-          "name": "ee-1f-011-room室內1-0",
-          "point": [
-            230.0,
-            230.0
-          ]
-        },
-        {
-          "name": "ee-1f-011-room內部",
-          "point": [
-            175.0,
-            282.5
           ]
         },
         {
@@ -1790,6 +1769,19 @@
       ],
       "seconds": 2,
       "max_displacement": 23
+    },
+    {
+      "name": "125門口以互動進入詳細圖",
+      "start": [
+        228,
+        220
+      ],
+      "direction": [
+        0,
+        1
+      ],
+      "seconds": 1,
+      "max_displacement": 3
     }
   ],
   "closeups": [
@@ -1833,6 +1825,16 @@
   "inventory": {
     "rooms": 32,
     "stairs": 5,
-    "shafts": 3
-  }
+    "shafts": 3,
+    "separate_classrooms": 1
+  },
+  "required_checkpoint_names": [
+    "劉炯朗館1",
+    "劉炯朗館2",
+    "劉炯朗館3",
+    "劉炯朗館125",
+    "選擇樓層1",
+    "選擇樓層2",
+    "選擇樓層3"
+  ]
 }

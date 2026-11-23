@@ -1,0 +1,574 @@
+{
+  "expected_size": [
+    980,
+    660
+  ],
+  "radius": 2,
+  "no_checkpoints": true,
+  "walkable_points": [
+    {
+      "name": "room-117門前1-0",
+      "point": [
+        365.0,
+        405.0
+      ]
+    },
+    {
+      "name": "room-117室內1-0",
+      "point": [
+        355.0,
+        405.0
+      ]
+    },
+    {
+      "name": "room-117門前2-0",
+      "point": [
+        280.0,
+        425.0
+      ]
+    },
+    {
+      "name": "room-117室內2-0",
+      "point": [
+        280.0,
+        415.0
+      ]
+    },
+    {
+      "name": "room-117門前5-0",
+      "point": [
+        75.0,
+        430.0
+      ]
+    },
+    {
+      "name": "room-117室內5-0",
+      "point": [
+        85.0,
+        430.0
+      ]
+    },
+    {
+      "name": "room-117內部",
+      "point": [
+        210,
+        350
+      ]
+    },
+    {
+      "name": "personnel-inner-room門前0-0",
+      "point": [
+        280.0,
+        415.0
+      ]
+    },
+    {
+      "name": "personnel-inner-room室內0-0",
+      "point": [
+        280.0,
+        425.0
+      ]
+    },
+    {
+      "name": "personnel-inner-room內部",
+      "point": [
+        290.0,
+        490.0
+      ]
+    },
+    {
+      "name": "auditorium-men門前2-0",
+      "point": [
+        402.5,
+        395.0
+      ]
+    },
+    {
+      "name": "auditorium-men室內2-0",
+      "point": [
+        402.5,
+        385.0
+      ]
+    },
+    {
+      "name": "auditorium-men內部",
+      "point": [
+        402.5,
+        373
+      ]
+    },
+    {
+      "name": "auditorium-women門前2-0",
+      "point": [
+        487.5,
+        395.0
+      ]
+    },
+    {
+      "name": "auditorium-women室內2-0",
+      "point": [
+        487.5,
+        385.0
+      ]
+    },
+    {
+      "name": "auditorium-women內部",
+      "point": [
+        487.5,
+        373
+      ]
+    },
+    {
+      "name": "auditorium-curved-stairs門前1-0",
+      "point": [
+        535.0,
+        515.0
+      ]
+    },
+    {
+      "name": "auditorium-curved-stairs室內1-0",
+      "point": [
+        525.0,
+        515.0
+      ]
+    },
+    {
+      "name": "auditorium-curved-stairs內部",
+      "point": [
+        521,
+        551
+      ]
+    },
+    {
+      "name": "room-114門前2-0",
+      "point": [
+        845.0,
+        495.0
+      ]
+    },
+    {
+      "name": "room-114室內2-0",
+      "point": [
+        845.0,
+        485.0
+      ]
+    },
+    {
+      "name": "room-114門前2-1",
+      "point": [
+        655.0,
+        495.0
+      ]
+    },
+    {
+      "name": "room-114室內2-1",
+      "point": [
+        655.0,
+        485.0
+      ]
+    },
+    {
+      "name": "room-114內部",
+      "point": [
+        720,
+        285
+      ]
+    },
+    {
+      "name": "演藝廳東側樓梯",
+      "point": [
+        848,
+        195
+      ]
+    },
+    {
+      "name": "西側入口內",
+      "point": [
+        70,
+        430
+      ]
+    },
+    {
+      "name": "人事室東側梯廳",
+      "point": [
+        375,
+        414
+      ]
+    },
+    {
+      "name": "梯廁前廳",
+      "point": [
+        550,
+        420
+      ]
+    },
+    {
+      "name": "北入口內",
+      "point": [
+        570,
+        355
+      ]
+    },
+    {
+      "name": "南入口內",
+      "point": [
+        570,
+        543
+      ]
+    },
+    {
+      "name": "演藝廳前廳",
+      "point": [
+        680,
+        535
+      ]
+    },
+    {
+      "name": "東側入口內",
+      "point": [
+        865,
+        520
+      ]
+    }
+  ],
+  "blocked_points": [
+    {
+      "name": "auditorium-men隔間0",
+      "point": [
+        372.0,
+        312
+      ]
+    },
+    {
+      "name": "auditorium-men隔間1",
+      "point": [
+        407.5,
+        312
+      ]
+    },
+    {
+      "name": "auditorium-men洗手台",
+      "point": [
+        374,
+        359
+      ]
+    },
+    {
+      "name": "auditorium-women隔間0",
+      "point": [
+        457.0,
+        312
+      ]
+    },
+    {
+      "name": "auditorium-women隔間1",
+      "point": [
+        492.5,
+        312
+      ]
+    },
+    {
+      "name": "auditorium-women洗手台",
+      "point": [
+        459,
+        359
+      ]
+    },
+    {
+      "name": "auditorium-curved-stairs中隔",
+      "point": [
+        423.0,
+        500.0
+      ]
+    },
+    {
+      "name": "演藝廳東側梯牆",
+      "point": [
+        820,
+        170
+      ]
+    },
+    {
+      "name": "演藝廳櫃檯",
+      "point": [
+        750,
+        511
+      ]
+    },
+    {
+      "name": "與主棟之間空地",
+      "point": [
+        35,
+        430
+      ]
+    }
+  ],
+  "route_groups": [
+    {
+      "name": "administration-1f-auditorium全圖通路",
+      "start": [
+        570,
+        420
+      ],
+      "points": [
+        {
+          "name": "room-117門前1-0",
+          "point": [
+            365.0,
+            405.0
+          ]
+        },
+        {
+          "name": "room-117室內1-0",
+          "point": [
+            355.0,
+            405.0
+          ]
+        },
+        {
+          "name": "room-117門前2-0",
+          "point": [
+            280.0,
+            425.0
+          ]
+        },
+        {
+          "name": "room-117室內2-0",
+          "point": [
+            280.0,
+            415.0
+          ]
+        },
+        {
+          "name": "room-117門前5-0",
+          "point": [
+            75.0,
+            430.0
+          ]
+        },
+        {
+          "name": "room-117室內5-0",
+          "point": [
+            85.0,
+            430.0
+          ]
+        },
+        {
+          "name": "room-117內部",
+          "point": [
+            210,
+            350
+          ]
+        },
+        {
+          "name": "personnel-inner-room門前0-0",
+          "point": [
+            280.0,
+            415.0
+          ]
+        },
+        {
+          "name": "personnel-inner-room室內0-0",
+          "point": [
+            280.0,
+            425.0
+          ]
+        },
+        {
+          "name": "personnel-inner-room內部",
+          "point": [
+            290.0,
+            490.0
+          ]
+        },
+        {
+          "name": "auditorium-men門前2-0",
+          "point": [
+            402.5,
+            395.0
+          ]
+        },
+        {
+          "name": "auditorium-men室內2-0",
+          "point": [
+            402.5,
+            385.0
+          ]
+        },
+        {
+          "name": "auditorium-men內部",
+          "point": [
+            402.5,
+            373
+          ]
+        },
+        {
+          "name": "auditorium-women門前2-0",
+          "point": [
+            487.5,
+            395.0
+          ]
+        },
+        {
+          "name": "auditorium-women室內2-0",
+          "point": [
+            487.5,
+            385.0
+          ]
+        },
+        {
+          "name": "auditorium-women內部",
+          "point": [
+            487.5,
+            373
+          ]
+        },
+        {
+          "name": "auditorium-curved-stairs門前1-0",
+          "point": [
+            535.0,
+            515.0
+          ]
+        },
+        {
+          "name": "auditorium-curved-stairs室內1-0",
+          "point": [
+            525.0,
+            515.0
+          ]
+        },
+        {
+          "name": "auditorium-curved-stairs內部",
+          "point": [
+            521,
+            551
+          ]
+        },
+        {
+          "name": "room-114門前2-0",
+          "point": [
+            845.0,
+            495.0
+          ]
+        },
+        {
+          "name": "room-114室內2-0",
+          "point": [
+            845.0,
+            485.0
+          ]
+        },
+        {
+          "name": "room-114門前2-1",
+          "point": [
+            655.0,
+            495.0
+          ]
+        },
+        {
+          "name": "room-114室內2-1",
+          "point": [
+            655.0,
+            485.0
+          ]
+        },
+        {
+          "name": "room-114內部",
+          "point": [
+            720,
+            285
+          ]
+        },
+        {
+          "name": "演藝廳東側樓梯",
+          "point": [
+            848,
+            195
+          ]
+        },
+        {
+          "name": "西側入口內",
+          "point": [
+            70,
+            430
+          ]
+        },
+        {
+          "name": "人事室東側梯廳",
+          "point": [
+            375,
+            414
+          ]
+        },
+        {
+          "name": "梯廁前廳",
+          "point": [
+            550,
+            420
+          ]
+        },
+        {
+          "name": "北入口內",
+          "point": [
+            570,
+            355
+          ]
+        },
+        {
+          "name": "南入口內",
+          "point": [
+            570,
+            543
+          ]
+        },
+        {
+          "name": "演藝廳前廳",
+          "point": [
+            680,
+            535
+          ]
+        },
+        {
+          "name": "東側入口內",
+          "point": [
+            865,
+            520
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_probes": [],
+  "inventory": {
+    "rooms": 6,
+    "restrooms": 2,
+    "stairs": 2,
+    "counters": 1
+  },
+  "closeups": [
+    {
+      "name": "人事室與梯廁",
+      "center": [
+        360,
+        430
+      ],
+      "zoom": 2.5,
+      "size": [
+        1050,
+        780
+      ]
+    },
+    {
+      "name": "演藝廳入口與櫃檯",
+      "center": [
+        735,
+        470
+      ],
+      "zoom": 3,
+      "size": [
+        1050,
+        700
+      ]
+    }
+  ]
+}

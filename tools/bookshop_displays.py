@@ -8,11 +8,15 @@ from copy import deepcopy
 import json
 import math
 from pathlib import Path
+import sys
 import xml.etree.ElementTree as ET
 
 from indoor_art import Art, SVG, INK, EDGE
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from nthu_quest.map_assets import indoor_map_path
 GROUPS = {"牆面": "bookshop-display-collision", "裝飾": "bookshop-display-art",
           "文字": "bookshop-display-labels"}
 # The attached screenshot uses the existing floor bounds, zoom=10/11 and
@@ -284,8 +288,8 @@ def apply(svg_path, cases_path, replace=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--svg", type=Path, default=ROOT/"nthu_map/fengyun-1f.svg")
-    parser.add_argument("--cases", type=Path, default=ROOT/"nthu_map/fengyun-1f.validation.json")
+    parser.add_argument("--svg", type=Path, default=indoor_map_path("fengyun-1f"))
+    parser.add_argument("--cases", type=Path, default=indoor_map_path("fengyun-1f").with_suffix(".validation.json"))
     parser.add_argument("--replace-displays", action="store_true")
     args = parser.parse_args()
     apply(args.svg, args.cases, args.replace_displays)

@@ -16,14 +16,18 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 
+from nthu_quest.map_assets import MAP_ROOT, indoor_map_path
 from nthu_quest.camera import Camera
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player
 from nthu_quest.portals import Checkpoint
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
-from nthu_quest.scenes import INDOOR_SCENES, RESERVED_POINTS, SceneManager
+from nthu_quest.scenes import ACTION_POINTS, INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from nthu_quest.progress import Progress
+from nthu_quest.interactions import WorldActions
+from nthu_quest.hud import HUD
 
 FLOORS = ("general-2-1f", "general-2-2f")
 
@@ -32,11 +36,11 @@ class General2PortalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.assets = [ROOT/"map-settings.json", *ROOT.glob("nthu_map/*.svg")]
+        cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
         cls.campus = CampusMap()
         cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(ROOT/f"nthu_map/{scene}.svg") for scene in INDOOR_SCENES}
+        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
     @classmethod
@@ -85,7 +89,7 @@ class General2PortalTests(unittest.TestCase):
         for scene, count in zip(FLOORS, (9, 6)):
             self.assertEqual(sum(s == scene for s, _ in manager.portal_spawns), count)
             for name in (p.name for p in self.interiors[scene].checkpoints.values()
-                         if p.name not in RESERVED_POINTS.get(scene, set())):
+                         if p.name not in ACTION_POINTS.get(scene, set())):
                 self.place(manager, scene, name)
                 self.landed(manager, scene, name)
 
@@ -170,7 +174,7 @@ class General2PortalTests(unittest.TestCase):
             self.assertTrue(right.get_at(position(FLOORS[1], name)), name)
             self.assertFalse(left.get_at(position(FLOORS[1], name)), name)
 
-    def test_reserved_206_and_copier_points_have_no_game_interaction(self):
+    def test_206_and_copier_are_safe_contextual_actions_and_never_portals(self):
         manager = self.manager()
         for scene, name in ((FLOORS[1], "第二綜合大樓206"), ("library-1f", "影印機")):
             self.place(manager, scene, "選擇樓層1" if scene in FLOORS else "選擇樓層")
@@ -178,19 +182,21 @@ class General2PortalTests(unittest.TestCase):
             manager.player.position.update(point.center)
             self.assertNotIn((scene, point.id), manager.portal_links)
             self.assertNotIn((scene, point.id), manager.portal_spawns)
-            self.assertNotIn(name, manager.action_points.get(scene, {}))
+            self.assertIn(name, manager.action_points.get(scene, {}))
+            approach = manager.action_positions[scene, name]
+            self.assertTrue(manager.active_map.can_stand(approach, self.radius))
+            self.assertTrue(point.touches(approach, self.radius))
             self.assertNotIn(point, manager.checkpoints)
             self.assertIsNone(manager.prompt)
             self.assertIsNone(manager.nearby_service_point())
             self.assertFalse(self.press(manager))
             self.assertEqual(manager.scene, scene)
-        # Reserving a future point must not make its presence or location mandatory.
-        overrides = {}
-        for scene, names in RESERVED_POINTS.items():
+        # These points are required now that gameplay uses them.
+        for scene, names in {"general-2-2f": {"第二綜合大樓206"}, "library-1f": {"影印機"}}.items():
             floor = copy.copy(self.interiors[scene])
             floor.checkpoints = {key: p for key, p in floor.checkpoints.items() if p.name not in names}
-            overrides[scene] = floor
-        self.manager(overrides)
+            with self.subTest(scene=scene), self.assertRaisesRegex(ValueError, "缺少互動點"):
+                self.manager({scene: floor})
 
     def test_missing_duplicate_and_unknown_active_points_are_rejected(self):
         for name in ("選擇樓層3", "第二綜合大樓1樓3"):
@@ -205,6 +211,121 @@ class General2PortalTests(unittest.TestCase):
                                   Checkpoint("extra", name, point.mask, point.bounds.copy())}
             with self.subTest(extra=name), self.assertRaisesRegex(ValueError, "重複|未配對"):
                 self.manager({FLOORS[1]: broken})
+
+    def test_document_handover_uses_authored_contact_and_never_consumes_a_wrong_item(self):
+        manager = self.manager()
+        p = Progress()
+        notices = []
+        world = WorldActions(manager, p, lambda *args: notices.append(args))
+        manager.enter_scene("general-2-2f")
+        manager.player.position.update(manager.action_positions["general-2-2f", "第二綜合大樓206"])
+        manager.begin_frame()
+        self.assertEqual(world.nearby().id, "english_office")
+        original_items = p.inventory.items[:]
+        world.use_item("bank_card")
+        self.assertEqual(p.inventory.items, original_items)
+        with patch.object(manager.active_map, "can_move", return_value=False):
+            self.assertIsNone(world.nearby())
+            world.use_item("student_card")
+        self.assertFalse(p.english.checked)
+        self.assertEqual(p.inventory.items, original_items)
+        self.assertTrue(notices)
+
+    def test_navigation_leaves_the_disconnected_wing_instead_of_pointing_through_the_wall(self):
+        manager = self.manager()
+        self.place(manager, "general-2-2f", "選擇樓層3")
+        p = Progress()
+        p.track("english")
+        p.english.read("english")
+        p.english.printed = True
+        world = WorldActions(manager, p, lambda *args: None)
+        target = manager.action_positions["general-2-2f", "第二綜合大樓206"]
+        source_component = world.navigator.component(manager.scene, manager.player.position)
+        self.assertNotEqual(source_component, world.navigator.component(manager.scene, target))
+        navigation = world.navigation()
+        self.assertIsNotNone(navigation)
+        self.assertNotEqual(navigation[1], target)
+        self.assertEqual(world.navigator.component(manager.scene, navigation[1]), source_component)
+
+    def test_library_gate_checks_the_selected_item_and_keeps_the_student_card(self):
+        manager = self.manager()
+        p = Progress()
+        notices = []
+        world = WorldActions(manager, p, lambda *args: notices.append(args))
+        self.place(manager, "learning-center-1f", "圖書館")
+        self.assertFalse(world.before_travel("library-1f", "unused"))
+        world.use_item("bank_card")
+        self.assertEqual(manager.scene, "learning-center-1f")
+        manager.begin_frame()
+        world.use_item("student_card")
+        self.assertEqual(manager.scene, "library-1f")
+        self.assertIn("student_card", p.inventory)
+
+    def test_complete_untracked_exemption_uses_phone_and_actual_service_points(self):
+        manager = self.manager()
+        p = Progress()
+        ui = HUD(p)
+        world = WorldActions(manager, p, ui.present)
+
+        def phone_choose(label):
+            options = ui.phone.view().options
+            ui.phone.indices[ui.phone.path[-1]] = next(i for i, option in enumerate(options) if option.label == label)
+            ui.phone.choose()
+
+        def read(topic):
+            ui.phone.go("article", topic)
+            phone_choose("記下辦理資訊")
+            ui.phone.back()
+
+        def place_action(scene, name):
+            manager.enter_scene(scene)
+            manager.player.position.update(manager.action_positions[scene, name])
+
+        def hand(item):
+            p.inventory.select(item)
+            manager.release_space(); manager.begin_frame()
+            self.assertTrue(manager.press_space(item_action=lambda: world.use_item(p.inventory.selected)))
+
+        read("english")
+        ui.phone.go("chat")
+        phone_choose("請家人寄成績單正本"); ui.phone.back()
+        phone_choose("傳送完整收件資料"); ui.phone.back()
+        ui.phone.go("wait")
+        phone_choose("休息一小時"); ui.phone.back()
+        phone_choose("休息一小時"); ui.phone.back()
+        read("parcel")
+        place_action("li-dorm-1f", "二區服務中心")
+        hand("student_card")
+        self.assertIn("ielts_original", p.inventory)
+        ui.dismiss()
+        ui.phone.go("form")
+        phone_choose("選擇 IELTS 6.5")
+        phone_choose("確認送出申請表"); ui.phone.back()
+        read("printing")
+        place_action("library-1f", "影印機")
+        hand("ielts_original"); ui.dismiss()
+        hand("transit_card")
+        self.assertEqual(p.transit, 10, "Opening the payment confirmation must not charge the card")
+        manager.release_space(); manager.begin_frame()
+        manager.press_space(item_action=ui.activate)
+        manager.begin_frame()
+        self.assertFalse(manager.press_space(item_action=ui.activate))
+        self.assertEqual(p.transit, 8)
+        self.assertIn("english_form", p.inventory)
+        self.assertNotIn("atm", p.started)
+        ui.dismiss()
+        place_action("general-2-2f", "第二綜合大樓206")
+        for item in ("english_form", "student_card", "ielts_copy", "ielts_original"):
+            hand(item)
+            ui.dismiss()
+        self.assertTrue(p.english.accepted)
+        self.assertIn("student_card", p.inventory)
+        self.assertIn("ielts_original", p.inventory)
+        self.assertIn("english_receipt", p.inventory)
+        self.assertNotIn("ielts_copy", p.inventory)
+        self.assertNotIn("english_form", p.inventory)
+        self.assertEqual(p.tracked, "campus")
+        self.assertEqual((p.cash, p.bank), (0, 1000))
 
     def test_campus_legend_groups_all_three_entrances(self):
         groups = {title: {p.name for p in points} for title, points in self.manager().campus_groups}

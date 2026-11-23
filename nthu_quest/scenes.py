@@ -10,7 +10,11 @@ SCENE_TITLES = {
     "learning-center-1f": "學習資源中心 1F",
     **{f"library-{number}f": f"圖書館 {number}F" for number in range(1, 7)},
     "li-dorm-1f": "禮齋 1F",
+    "li-dorm-103": "禮齋 103室",
+    "campus-security-1f": "駐警隊",
+    "administration-1f-main": "行政大樓 1F",
     "general-2-1f": "第二綜合大樓 1F", "general-2-2f": "第二綜合大樓 2F",
+    "ee-1f": "劉炯朗館 1F", "ee-125": "劉炯朗館 125室",
 }
 FENGYUN_POINTS = {
     "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層"},
@@ -19,9 +23,13 @@ FENGYUN_POINTS = {
 }
 SERVICE_POINTS = {"li-dorm-1f": {"二區服務中心": "二區服務中心 · 禮齋一樓服務櫃檯"}}
 ACTION_POINTS = {"fengyun-1f": {"筆記本", "櫃檯"},
+                 "library-1f": {"影印機"},
+                 "general-2-2f": {"第二綜合大樓206"},
+                 "administration-1f-main": {"繳費機1", "繳費機2"},
+                 "campus-security-1f": {"發卡中心"},
                  **{scene: set(points) for scene, points in SERVICE_POINTS.items()}}
-# Authored placeholders are optional and remain invisible/inactive in the game.
-RESERVED_POINTS = {"general-2-2f": {"第二綜合大樓206"}, "library-1f": {"影印機"}}
+# Authored markers reserved for later work are neither portals nor actions.
+RESERVED_POINTS = {"ee-1f": {f"選擇樓層{n}" for n in range(1, 4)}}
 FENGYUN_LINKS = (
     (("campus", "風雲樓1"), ("fengyun-1f", "風雲樓1")),
     (("campus", "風雲樓2"), ("fengyun-3f", "風雲樓2")),
@@ -49,10 +57,12 @@ LIBRARY_LINKS = (
     (("library-5f", "圖書館6樓1"), ("library-6f", "圖書館5樓1")),
     (("library-5f", "圖書館6樓2"), ("library-6f", "圖書館5樓2")),
 )
-LI_DORM_POINTS = {"li-dorm-1f": {"禮齋1", "禮齋2"}}
+LI_DORM_POINTS = {"li-dorm-1f": {"禮齋1", "禮齋2", "103"},
+                  "li-dorm-103": {"103"}}
 LI_DORM_LINKS = (
     (("campus", "禮齋1"), ("li-dorm-1f", "禮齋1")),
     (("campus", "禮齋2"), ("li-dorm-1f", "禮齋2")),
+    (("li-dorm-1f", "103"), ("li-dorm-103", "103")),
 )
 GENERAL_2_POINTS = {
     "general-2-1f": {*(f"第二綜合大樓{n}" for n in range(1, 4)),
@@ -70,7 +80,20 @@ GENERAL_2_LINKS = (
 ELEVATOR_GROUPS = {"風雲樓": tuple(FENGYUN_POINTS), "圖書館": LIBRARY_FLOORS,
                    "第二綜合大樓": tuple(GENERAL_2_POINTS)}
 ELEVATOR_MARKERS = {"選擇樓層", *(f"選擇樓層{n}" for n in range(1, 4))}
-INDOOR_SCENES = (*FENGYUN_POINTS, *LIBRARY_POINTS, *LI_DORM_POINTS, *GENERAL_2_POINTS)
+EE_POINTS = {"ee-1f": {"劉炯朗館1", "劉炯朗館2", "劉炯朗館3", "劉炯朗館125"},
+             "ee-125": {"劉炯朗館125"}}
+EE_LINKS = (
+    *((("campus", f"劉炯朗館{n}"), ("ee-1f", f"劉炯朗館{n}")) for n in range(1, 4)),
+    (("ee-1f", "劉炯朗館125"), ("ee-125", "劉炯朗館125")),
+)
+CAMPUS_SECURITY_POINTS = {"campus-security-1f": {"駐警隊"}}
+CAMPUS_SECURITY_LINKS = (
+    (("campus", "駐警隊"), ("campus-security-1f", "駐警隊")),
+)
+ADMINISTRATION_POINTS = {"administration-1f-main": {f"第一綜合大樓{n}" for n in range(1, 5)}}
+ADMINISTRATION_LINKS = tuple((("campus", f"第一綜合大樓{n}"), ("administration-1f-main", f"第一綜合大樓{n}")) for n in range(1, 5))
+INDOOR_SCENES = (*FENGYUN_POINTS, *LIBRARY_POINTS, *LI_DORM_POINTS, *GENERAL_2_POINTS,
+                 *EE_POINTS, *CAMPUS_SECURITY_POINTS, *ADMINISTRATION_POINTS)
 
 
 class SceneManager:
@@ -93,6 +116,8 @@ class SceneManager:
         self.cameras["foodcourt-1f"] = self.interior_camera
         self.scene = "campus"
         self.start = campus.landmarks["新齋"].entrance.copy()
+        self.home_scene = "campus"
+        self.home_position = self.start.copy()
         # Preserve the existing food-court-only interface.
         self.links = pair_checkpoints(campus.checkpoints, interior.checkpoints)
         if not self.links:
@@ -105,7 +130,10 @@ class SceneManager:
                 ("風雲樓", FENGYUN_POINTS, FENGYUN_LINKS),
                 ("學習資源中心與圖書館", LIBRARY_POINTS, LIBRARY_LINKS),
                 ("禮齋", LI_DORM_POINTS, LI_DORM_LINKS),
-                ("第二綜合大樓", GENERAL_2_POINTS, GENERAL_2_LINKS)):
+                ("第二綜合大樓", GENERAL_2_POINTS, GENERAL_2_LINKS),
+                ("劉炯朗館", EE_POINTS, EE_LINKS),
+                ("駐警隊", CAMPUS_SECURITY_POINTS, CAMPUS_SECURITY_LINKS),
+                ("行政大樓", ADMINISTRATION_POINTS, ADMINISTRATION_LINKS)):
             loaded_floors = set(self.interiors) & set(expected_points)
             if not loaded_floors:
                 continue
@@ -208,7 +236,10 @@ class SceneManager:
         for title, destinations in (("風雲樓", set(FENGYUN_POINTS)),
                                     ("學習資源中心", {"learning-center-1f"}),
                                     ("禮齋", set(LI_DORM_POINTS)),
-                                    ("第二綜合大樓", set(GENERAL_2_POINTS))):
+                                    ("第二綜合大樓", set(GENERAL_2_POINTS)),
+                                    ("劉炯朗館", {"ee-1f"}),
+                                    ("駐警隊", set(CAMPUS_SECURITY_POINTS)),
+                                    ("行政大樓", set(ADMINISTRATION_POINTS))):
             points = [self.campus.checkpoints[identifier]
                       for (scene, identifier), (target, _) in self.portal_links.items()
                       if scene == "campus" and target in destinations]
@@ -325,7 +356,7 @@ class SceneManager:
             self.enter_scene(destination, self.elevator_stops[destination][point.name])
         return True
 
-    def press_space(self, on_interact=None):
+    def press_space(self, on_interact=None, *, item_action=None, before_travel=None):
         """One fresh press handles a floor menu, a portal or a contextual action."""
         if self._space_down:
             return False
@@ -334,6 +365,9 @@ class SceneManager:
             return False
         if self.floor_menu_open:
             return self._confirm_floor()
+        if item_action is not None:
+            self._acted = bool(item_action())
+            return self._acted
         point = self.nearby_checkpoint()
         if point is None:
             if on_interact is not None and on_interact():
@@ -350,8 +384,19 @@ class SceneManager:
             self._acted = True
             self._transitioned = True
             return True
-        self.enter_scene(*self.portal_links[self.scene, point.id])
+        destination = self.portal_links[self.scene, point.id]
+        if before_travel is not None and not before_travel(*destination):
+            self._acted = True
+            return True
+        self.enter_scene(*destination)
         return True
 
+    def set_home(self, scene, position):
+        if scene not in self.maps or not self.maps[scene].can_stand(position, self.player.radius):
+            raise ValueError("起始位置必須位於已載入場景的可站立區域。")
+        self.home_scene = scene
+        self.home_position = pygame.Vector2(position)
+
     def reset(self):
-        self.enter_scene("campus")
+        self.enter_scene(self.home_scene)
+        self.player.position.update(self.home_position)

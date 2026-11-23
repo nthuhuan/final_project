@@ -67,7 +67,7 @@ SVG 是交付後的主來源，可直接在 Inkscape 修改。根畫布 `4000 ×
 ## 預覽與驗證
 
 ```powershell
-.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/foodcourt-1f.svg --cases nthu_map/foodcourt-1f.validation.json --output-dir artifacts/foodcourt-1f
+.venv\Scripts\python -X utf8 tools/review_indoor.py --svg nthu_map/buildings/foodcourt/foodcourt-1f.svg --cases nthu_map/buildings/foodcourt/foodcourt-1f.validation.json --output-dir artifacts/foodcourt-1f
 ```
 
 使用與遊戲相同的 `InteriorMap`、碰撞與 `Player`，離屏驗證公共通道、各櫃檯前、7-11、麥當勞、左右出入口內側、桌間走道、店前、回收區、上方獨立通廊及六攤工作區；逐條路線以實際移動系統重走。封閉區、分隔牆、櫃檯、桌椅與回收桶另檢查阻擋，也檢查切除的右下外廊無法站立，並檢查三個互動點名稱和安全落點。單層製圖驗證之外，`tests/test_interiors.py` 與遊戲事件迴圈測試涵蓋真實三門雙向切換、按鍵、相機和任務保留。

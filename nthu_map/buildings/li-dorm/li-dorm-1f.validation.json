@@ -5,7 +5,12 @@
   ],
   "radius": 1,
   "no_checkpoints": false,
-  "required_checkpoint_names": ["禮齋1", "禮齋2", "二區服務中心"],
+  "required_checkpoint_names": [
+    "禮齋1",
+    "禮齋2",
+    "二區服務中心",
+    "103"
+  ],
   "walkable_points": [
     {
       "name": "bedroom-110門前2-0",
@@ -180,20 +185,6 @@
       "point": [
         982.0,
         355.0
-      ]
-    },
-    {
-      "name": "bedroom-103室內0-0",
-      "point": [
-        982.0,
-        365.0
-      ]
-    },
-    {
-      "name": "bedroom-103內部",
-      "point": [
-        960.0,
-        410.0
       ]
     },
     {
@@ -771,6 +762,13 @@
         100,
         200
       ]
+    },
+    {
+      "name": "103寢室總覽填色區",
+      "point": [
+        960,
+        410
+      ]
     }
   ],
   "route_groups": [
@@ -954,20 +952,6 @@
           "point": [
             982.0,
             355.0
-          ]
-        },
-        {
-          "name": "bedroom-103室內0-0",
-          "point": [
-            982.0,
-            365.0
-          ]
-        },
-        {
-          "name": "bedroom-103內部",
-          "point": [
-            960.0,
-            410.0
           ]
         },
         {
@@ -1537,6 +1521,19 @@
       ],
       "seconds": 2,
       "max_displacement": 32
+    },
+    {
+      "name": "103門口須以互動進房",
+      "start": [
+        982,
+        355
+      ],
+      "direction": [
+        0,
+        1
+      ],
+      "seconds": 1,
+      "max_displacement": 4
     }
   ],
   "disconnected_pairs": [],
@@ -1597,6 +1594,7 @@
     "restrooms": 2,
     "stairs": 2,
     "offices": 1,
-    "service_counters": 1
+    "service_counters": 1,
+    "separate_bedrooms": 1
   }
 }

@@ -3,15 +3,19 @@ import argparse
 import importlib
 import json
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from nthu_quest.map_assets import BUILDING_DIRS
 AVAILABLE = (8,7,6,5,4,3,2,1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--floor', type=int, choices=AVAILABLE, action='append')
-    parser.add_argument('--output-dir', type=Path, default=ROOT/'nthu_map')
+    parser.add_argument('--output-dir', type=Path, default=BUILDING_DIRS["ee"])
     parser.add_argument('--force', action='store_true', help='Explicitly replace existing maps and validation data.')
     args = parser.parse_args()
     floors = list(dict.fromkeys(args.floor or AVAILABLE))

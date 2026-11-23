@@ -1,0 +1,1890 @@
+{
+  "expected_size": [
+    1540,
+    2040
+  ],
+  "radius": 2,
+  "no_checkpoints": true,
+  "walkable_points": [
+    {
+      "name": "main-3f-north-stairs門前1-0",
+      "point": [
+        230.0,
+        370.0
+      ]
+    },
+    {
+      "name": "main-3f-north-stairs室內1-0",
+      "point": [
+        220.0,
+        370.0
+      ]
+    },
+    {
+      "name": "main-3f-north-stairs內部",
+      "point": [
+        216,
+        391
+      ]
+    },
+    {
+      "name": "main-3f-women門前2-0",
+      "point": [
+        283.75,
+        355.0
+      ]
+    },
+    {
+      "name": "main-3f-women室內2-0",
+      "point": [
+        283.75,
+        345.0
+      ]
+    },
+    {
+      "name": "main-3f-women內部",
+      "point": [
+        283.75,
+        333
+      ]
+    },
+    {
+      "name": "main-3f-men門前2-0",
+      "point": [
+        401.25,
+        355.0
+      ]
+    },
+    {
+      "name": "main-3f-men室內2-0",
+      "point": [
+        401.25,
+        345.0
+      ]
+    },
+    {
+      "name": "main-3f-men內部",
+      "point": [
+        401.25,
+        333
+      ]
+    },
+    {
+      "name": "room-307門前1-0",
+      "point": [
+        230.0,
+        520.0
+      ]
+    },
+    {
+      "name": "room-307室內1-0",
+      "point": [
+        220.0,
+        520.0
+      ]
+    },
+    {
+      "name": "room-307內部",
+      "point": [
+        147.5,
+        472.5
+      ]
+    },
+    {
+      "name": "room-305門前1-0",
+      "point": [
+        230.0,
+        740.0
+      ]
+    },
+    {
+      "name": "room-305室內1-0",
+      "point": [
+        220.0,
+        740.0
+      ]
+    },
+    {
+      "name": "room-305內部",
+      "point": [
+        147.5,
+        657.5
+      ]
+    },
+    {
+      "name": "room-303門前1-0",
+      "point": [
+        230.0,
+        800.0
+      ]
+    },
+    {
+      "name": "room-303室內1-0",
+      "point": [
+        220.0,
+        800.0
+      ]
+    },
+    {
+      "name": "room-303內部",
+      "point": [
+        185.0,
+        847.5
+      ]
+    },
+    {
+      "name": "room-301門前1-0",
+      "point": [
+        230.0,
+        1040.0
+      ]
+    },
+    {
+      "name": "room-301室內1-0",
+      "point": [
+        220.0,
+        1040.0
+      ]
+    },
+    {
+      "name": "room-301內部",
+      "point": [
+        185.0,
+        997.5
+      ]
+    },
+    {
+      "name": "room-302門前1-0",
+      "point": [
+        285.0,
+        1270.0
+      ]
+    },
+    {
+      "name": "room-302室內1-0",
+      "point": [
+        275.0,
+        1270.0
+      ]
+    },
+    {
+      "name": "room-302內部",
+      "point": [
+        212.5,
+        1250.0
+      ]
+    },
+    {
+      "name": "room-304門前1-0",
+      "point": [
+        285.0,
+        1350.0
+      ]
+    },
+    {
+      "name": "room-304室內1-0",
+      "point": [
+        275.0,
+        1350.0
+      ]
+    },
+    {
+      "name": "room-304門前1-1",
+      "point": [
+        285.0,
+        1540.0
+      ]
+    },
+    {
+      "name": "room-304室內1-1",
+      "point": [
+        275.0,
+        1540.0
+      ]
+    },
+    {
+      "name": "room-304內部",
+      "point": [
+        212.5,
+        1430.0
+      ]
+    },
+    {
+      "name": "main-3f-south-small-room門前1-0",
+      "point": [
+        285.0,
+        1660.0
+      ]
+    },
+    {
+      "name": "main-3f-south-small-room室內1-0",
+      "point": [
+        275.0,
+        1660.0
+      ]
+    },
+    {
+      "name": "main-3f-south-small-room內部",
+      "point": [
+        235.0,
+        1642.5
+      ]
+    },
+    {
+      "name": "room-311門前0-0",
+      "point": [
+        310.0,
+        395.0
+      ]
+    },
+    {
+      "name": "room-311室內0-0",
+      "point": [
+        310.0,
+        405.0
+      ]
+    },
+    {
+      "name": "room-311門前2-0",
+      "point": [
+        370.0,
+        550.0
+      ]
+    },
+    {
+      "name": "room-311室內2-0",
+      "point": [
+        370.0,
+        540.0
+      ]
+    },
+    {
+      "name": "room-311內部",
+      "point": [
+        370.0,
+        472.5
+      ]
+    },
+    {
+      "name": "room-311-1門前0-0",
+      "point": [
+        370.0,
+        540.0
+      ]
+    },
+    {
+      "name": "room-311-1室內0-0",
+      "point": [
+        370.0,
+        550.0
+      ]
+    },
+    {
+      "name": "room-311-1門前3-0",
+      "point": [
+        330.0,
+        630.0
+      ]
+    },
+    {
+      "name": "room-311-1室內3-0",
+      "point": [
+        340.0,
+        630.0
+      ]
+    },
+    {
+      "name": "room-311-1內部",
+      "point": [
+        397.5,
+        600.0
+      ]
+    },
+    {
+      "name": "main-3f-east-small-room門前3-0",
+      "point": [
+        275.0,
+        700.0
+      ]
+    },
+    {
+      "name": "main-3f-east-small-room室內3-0",
+      "point": [
+        285.0,
+        700.0
+      ]
+    },
+    {
+      "name": "main-3f-east-small-room內部",
+      "point": [
+        370.0,
+        697.5
+      ]
+    },
+    {
+      "name": "room-313門前3-0",
+      "point": [
+        275.0,
+        770.0
+      ]
+    },
+    {
+      "name": "room-313室內3-0",
+      "point": [
+        285.0,
+        770.0
+      ]
+    },
+    {
+      "name": "room-313內部",
+      "point": [
+        370.0,
+        842.5
+      ]
+    },
+    {
+      "name": "room-315門前3-0",
+      "point": [
+        330.0,
+        970.0
+      ]
+    },
+    {
+      "name": "room-315室內3-0",
+      "point": [
+        340.0,
+        970.0
+      ]
+    },
+    {
+      "name": "room-315內部",
+      "point": [
+        397.5,
+        1007.5
+      ]
+    },
+    {
+      "name": "room-310門前3-0",
+      "point": [
+        330.0,
+        1480.0
+      ]
+    },
+    {
+      "name": "room-310室內3-0",
+      "point": [
+        340.0,
+        1480.0
+      ]
+    },
+    {
+      "name": "room-310內部",
+      "point": [
+        397.5,
+        1290.0
+      ]
+    },
+    {
+      "name": "room-308門前4-0",
+      "point": [
+        330.0,
+        1580.0
+      ]
+    },
+    {
+      "name": "room-308室內4-0",
+      "point": [
+        340.0,
+        1580.0
+      ]
+    },
+    {
+      "name": "room-308內部",
+      "point": [
+        399,
+        1610
+      ]
+    },
+    {
+      "name": "main-3f-curved-stairs門前1-0",
+      "point": [
+        285.0,
+        1135.0
+      ]
+    },
+    {
+      "name": "main-3f-curved-stairs室內1-0",
+      "point": [
+        275.0,
+        1135.0
+      ]
+    },
+    {
+      "name": "main-3f-curved-stairs內部",
+      "point": [
+        271,
+        1171
+      ]
+    },
+    {
+      "name": "main-3f-stair-utility門前1-0",
+      "point": [
+        285.0,
+        1195.0
+      ]
+    },
+    {
+      "name": "main-3f-stair-utility室內1-0",
+      "point": [
+        275.0,
+        1195.0
+      ]
+    },
+    {
+      "name": "main-3f-stair-utility內部",
+      "point": [
+        212.5,
+        1195.0
+      ]
+    },
+    {
+      "name": "三樓南梯平台",
+      "point": [
+        235,
+        1770
+      ]
+    },
+    {
+      "name": "三樓北端梯廳",
+      "point": [
+        250,
+        375
+      ]
+    },
+    {
+      "name": "三樓上段走廊",
+      "point": [
+        250,
+        740
+      ]
+    },
+    {
+      "name": "311-1前廊",
+      "point": [
+        305,
+        610
+      ]
+    },
+    {
+      "name": "315室外走廊",
+      "point": [
+        305,
+        995
+      ]
+    },
+    {
+      "name": "三樓中央梯廳",
+      "point": [
+        305,
+        1135
+      ]
+    },
+    {
+      "name": "304室外走廊",
+      "point": [
+        305,
+        1380
+      ]
+    },
+    {
+      "name": "308室外走廊",
+      "point": [
+        305,
+        1640
+      ]
+    },
+    {
+      "name": "三樓連橋西側廳",
+      "point": [
+        410,
+        1742
+      ]
+    },
+    {
+      "name": "room-320門前2-0",
+      "point": [
+        685.0,
+        1565.0
+      ]
+    },
+    {
+      "name": "room-320室內2-0",
+      "point": [
+        685.0,
+        1555.0
+      ]
+    },
+    {
+      "name": "room-320內部",
+      "point": [
+        735.0,
+        1440.0
+      ]
+    },
+    {
+      "name": "room-319門前2-0",
+      "point": [
+        885.0,
+        1495.0
+      ]
+    },
+    {
+      "name": "room-319室內2-0",
+      "point": [
+        885.0,
+        1485.0
+      ]
+    },
+    {
+      "name": "room-319內部",
+      "point": [
+        900.0,
+        1405.0
+      ]
+    },
+    {
+      "name": "southeast-3f-north-small-room門前2-0",
+      "point": [
+        1060.0,
+        1445.0
+      ]
+    },
+    {
+      "name": "southeast-3f-north-small-room室內2-0",
+      "point": [
+        1060.0,
+        1435.0
+      ]
+    },
+    {
+      "name": "southeast-3f-north-small-room內部",
+      "point": [
+        1065.0,
+        1380.0
+      ]
+    },
+    {
+      "name": "room-318門前0-0",
+      "point": [
+        1060.0,
+        1435.0
+      ]
+    },
+    {
+      "name": "room-318室內0-0",
+      "point": [
+        1060.0,
+        1445.0
+      ]
+    },
+    {
+      "name": "room-318門前2-0",
+      "point": [
+        1085.0,
+        1655.0
+      ]
+    },
+    {
+      "name": "room-318室內2-0",
+      "point": [
+        1085.0,
+        1645.0
+      ]
+    },
+    {
+      "name": "room-318內部",
+      "point": [
+        1065.0,
+        1545.0
+      ]
+    },
+    {
+      "name": "room-317門前5-0",
+      "point": [
+        1145.0,
+        1742.0
+      ]
+    },
+    {
+      "name": "room-317室內5-0",
+      "point": [
+        1155.0,
+        1742.0
+      ]
+    },
+    {
+      "name": "room-317門前7-0",
+      "point": [
+        1175.0,
+        1685.0
+      ]
+    },
+    {
+      "name": "room-317室內7-0",
+      "point": [
+        1185.0,
+        1685.0
+      ]
+    },
+    {
+      "name": "room-317內部",
+      "point": [
+        1310,
+        1810
+      ]
+    },
+    {
+      "name": "room-316門前0-0",
+      "point": [
+        1030.0,
+        1765.0
+      ]
+    },
+    {
+      "name": "room-316室內0-0",
+      "point": [
+        1030.0,
+        1775.0
+      ]
+    },
+    {
+      "name": "room-316內部",
+      "point": [
+        1090.0,
+        1870.0
+      ]
+    },
+    {
+      "name": "southeast-3f-south-small-room門前0-0",
+      "point": [
+        830.0,
+        1765.0
+      ]
+    },
+    {
+      "name": "southeast-3f-south-small-room室內0-0",
+      "point": [
+        830.0,
+        1775.0
+      ]
+    },
+    {
+      "name": "southeast-3f-south-small-room內部",
+      "point": [
+        900.0,
+        1870.0
+      ]
+    },
+    {
+      "name": "southeast-3f-stairs門前1-0",
+      "point": [
+        1050.0,
+        1685.0
+      ]
+    },
+    {
+      "name": "southeast-3f-stairs室內1-0",
+      "point": [
+        1040.0,
+        1685.0
+      ]
+    },
+    {
+      "name": "southeast-3f-stairs內部",
+      "point": [
+        1036,
+        1706
+      ]
+    },
+    {
+      "name": "三樓電梯前",
+      "point": [
+        635,
+        1570
+      ]
+    },
+    {
+      "name": "southeast-3f-men門前0-0",
+      "point": [
+        677.5,
+        1765.0
+      ]
+    },
+    {
+      "name": "southeast-3f-men室內0-0",
+      "point": [
+        677.5,
+        1775.0
+      ]
+    },
+    {
+      "name": "southeast-3f-men內部",
+      "point": [
+        677.5,
+        1787
+      ]
+    },
+    {
+      "name": "southeast-3f-women門前0-0",
+      "point": [
+        732.5,
+        1765.0
+      ]
+    },
+    {
+      "name": "southeast-3f-women室內0-0",
+      "point": [
+        732.5,
+        1775.0
+      ]
+    },
+    {
+      "name": "southeast-3f-women內部",
+      "point": [
+        732.5,
+        1787
+      ]
+    },
+    {
+      "name": "三樓東南棟西廳",
+      "point": [
+        640,
+        1742
+      ]
+    },
+    {
+      "name": "320室前廳",
+      "point": [
+        850,
+        1580
+      ]
+    },
+    {
+      "name": "319室前廳",
+      "point": [
+        850,
+        1535
+      ]
+    },
+    {
+      "name": "三樓梯廳西側通路",
+      "point": [
+        890,
+        1630
+      ]
+    },
+    {
+      "name": "318室前廳",
+      "point": [
+        1090,
+        1670
+      ]
+    },
+    {
+      "name": "三樓梯廳橫廊",
+      "point": [
+        1100,
+        1742
+      ]
+    },
+    {
+      "name": "三樓衛浴前廳",
+      "point": [
+        730,
+        1755
+      ]
+    },
+    {
+      "name": "三樓南側小室西廊",
+      "point": [
+        780,
+        1870
+      ]
+    },
+    {
+      "name": "lower-bridge西端",
+      "point": [
+        452,
+        1742.5
+      ]
+    },
+    {
+      "name": "lower-bridge中間",
+      "point": [
+        540.0,
+        1742.5
+      ]
+    },
+    {
+      "name": "lower-bridge東端",
+      "point": [
+        628,
+        1742.5
+      ]
+    }
+  ],
+  "blocked_points": [
+    {
+      "name": "main-3f-north-stairs中隔",
+      "point": [
+        187.5,
+        305
+      ]
+    },
+    {
+      "name": "main-3f-women隔間0",
+      "point": [
+        237.0,
+        297
+      ]
+    },
+    {
+      "name": "main-3f-women隔間1",
+      "point": [
+        288.75,
+        297
+      ]
+    },
+    {
+      "name": "main-3f-women洗手台",
+      "point": [
+        239,
+        319
+      ]
+    },
+    {
+      "name": "main-3f-men隔間0",
+      "point": [
+        354.5,
+        297
+      ]
+    },
+    {
+      "name": "main-3f-men隔間1",
+      "point": [
+        406.25,
+        297
+      ]
+    },
+    {
+      "name": "main-3f-men洗手台",
+      "point": [
+        356.5,
+        319
+      ]
+    },
+    {
+      "name": "main-3f-curved-stairs中隔",
+      "point": [
+        197.5,
+        1125.0
+      ]
+    },
+    {
+      "name": "三樓南梯中隔",
+      "point": [
+        290,
+        1749
+      ]
+    },
+    {
+      "name": "southeast-3f-central-shaft",
+      "point": [
+        805.0,
+        1677.5
+      ]
+    },
+    {
+      "name": "southeast-3f-upper-void",
+      "point": [
+        940.0,
+        1602.5
+      ]
+    },
+    {
+      "name": "southeast-3f-stairs中隔",
+      "point": [
+        972.5,
+        1665
+      ]
+    },
+    {
+      "name": "southeast-3f-lift",
+      "point": [
+        635.0,
+        1512.5
+      ]
+    },
+    {
+      "name": "southeast-3f-men隔間0",
+      "point": [
+        662.0,
+        1903
+      ]
+    },
+    {
+      "name": "southeast-3f-men隔間1",
+      "point": [
+        682.5,
+        1903
+      ]
+    },
+    {
+      "name": "southeast-3f-men洗手台",
+      "point": [
+        664,
+        1800
+      ]
+    },
+    {
+      "name": "southeast-3f-women隔間0",
+      "point": [
+        717.0,
+        1903
+      ]
+    },
+    {
+      "name": "southeast-3f-women隔間1",
+      "point": [
+        737.5,
+        1903
+      ]
+    },
+    {
+      "name": "southeast-3f-women洗手台",
+      "point": [
+        719,
+        1800
+      ]
+    },
+    {
+      "name": "三樓斜線屋頂不可通行",
+      "point": [
+        1300,
+        1430
+      ]
+    },
+    {
+      "name": "lower-bridge護欄",
+      "point": [
+        540.0,
+        1715
+      ]
+    },
+    {
+      "name": "三樓沒有上方連橋",
+      "point": [
+        555,
+        375
+      ]
+    },
+    {
+      "name": "四樓插圖不屬於三樓地坪",
+      "point": [
+        1100,
+        365
+      ]
+    },
+    {
+      "name": "三樓棟間空地",
+      "point": [
+        900,
+        950
+      ]
+    }
+  ],
+  "route_groups": [
+    {
+      "name": "administration-3f全圖通路",
+      "start": [
+        250,
+        375
+      ],
+      "points": [
+        {
+          "name": "main-3f-north-stairs門前1-0",
+          "point": [
+            230.0,
+            370.0
+          ]
+        },
+        {
+          "name": "main-3f-north-stairs室內1-0",
+          "point": [
+            220.0,
+            370.0
+          ]
+        },
+        {
+          "name": "main-3f-north-stairs內部",
+          "point": [
+            216,
+            391
+          ]
+        },
+        {
+          "name": "main-3f-women門前2-0",
+          "point": [
+            283.75,
+            355.0
+          ]
+        },
+        {
+          "name": "main-3f-women室內2-0",
+          "point": [
+            283.75,
+            345.0
+          ]
+        },
+        {
+          "name": "main-3f-women內部",
+          "point": [
+            283.75,
+            333
+          ]
+        },
+        {
+          "name": "main-3f-men門前2-0",
+          "point": [
+            401.25,
+            355.0
+          ]
+        },
+        {
+          "name": "main-3f-men室內2-0",
+          "point": [
+            401.25,
+            345.0
+          ]
+        },
+        {
+          "name": "main-3f-men內部",
+          "point": [
+            401.25,
+            333
+          ]
+        },
+        {
+          "name": "room-307門前1-0",
+          "point": [
+            230.0,
+            520.0
+          ]
+        },
+        {
+          "name": "room-307室內1-0",
+          "point": [
+            220.0,
+            520.0
+          ]
+        },
+        {
+          "name": "room-307內部",
+          "point": [
+            147.5,
+            472.5
+          ]
+        },
+        {
+          "name": "room-305門前1-0",
+          "point": [
+            230.0,
+            740.0
+          ]
+        },
+        {
+          "name": "room-305室內1-0",
+          "point": [
+            220.0,
+            740.0
+          ]
+        },
+        {
+          "name": "room-305內部",
+          "point": [
+            147.5,
+            657.5
+          ]
+        },
+        {
+          "name": "room-303門前1-0",
+          "point": [
+            230.0,
+            800.0
+          ]
+        },
+        {
+          "name": "room-303室內1-0",
+          "point": [
+            220.0,
+            800.0
+          ]
+        },
+        {
+          "name": "room-303內部",
+          "point": [
+            185.0,
+            847.5
+          ]
+        },
+        {
+          "name": "room-301門前1-0",
+          "point": [
+            230.0,
+            1040.0
+          ]
+        },
+        {
+          "name": "room-301室內1-0",
+          "point": [
+            220.0,
+            1040.0
+          ]
+        },
+        {
+          "name": "room-301內部",
+          "point": [
+            185.0,
+            997.5
+          ]
+        },
+        {
+          "name": "room-302門前1-0",
+          "point": [
+            285.0,
+            1270.0
+          ]
+        },
+        {
+          "name": "room-302室內1-0",
+          "point": [
+            275.0,
+            1270.0
+          ]
+        },
+        {
+          "name": "room-302內部",
+          "point": [
+            212.5,
+            1250.0
+          ]
+        },
+        {
+          "name": "room-304門前1-0",
+          "point": [
+            285.0,
+            1350.0
+          ]
+        },
+        {
+          "name": "room-304室內1-0",
+          "point": [
+            275.0,
+            1350.0
+          ]
+        },
+        {
+          "name": "room-304門前1-1",
+          "point": [
+            285.0,
+            1540.0
+          ]
+        },
+        {
+          "name": "room-304室內1-1",
+          "point": [
+            275.0,
+            1540.0
+          ]
+        },
+        {
+          "name": "room-304內部",
+          "point": [
+            212.5,
+            1430.0
+          ]
+        },
+        {
+          "name": "main-3f-south-small-room門前1-0",
+          "point": [
+            285.0,
+            1660.0
+          ]
+        },
+        {
+          "name": "main-3f-south-small-room室內1-0",
+          "point": [
+            275.0,
+            1660.0
+          ]
+        },
+        {
+          "name": "main-3f-south-small-room內部",
+          "point": [
+            235.0,
+            1642.5
+          ]
+        },
+        {
+          "name": "room-311門前0-0",
+          "point": [
+            310.0,
+            395.0
+          ]
+        },
+        {
+          "name": "room-311室內0-0",
+          "point": [
+            310.0,
+            405.0
+          ]
+        },
+        {
+          "name": "room-311門前2-0",
+          "point": [
+            370.0,
+            550.0
+          ]
+        },
+        {
+          "name": "room-311室內2-0",
+          "point": [
+            370.0,
+            540.0
+          ]
+        },
+        {
+          "name": "room-311內部",
+          "point": [
+            370.0,
+            472.5
+          ]
+        },
+        {
+          "name": "room-311-1門前0-0",
+          "point": [
+            370.0,
+            540.0
+          ]
+        },
+        {
+          "name": "room-311-1室內0-0",
+          "point": [
+            370.0,
+            550.0
+          ]
+        },
+        {
+          "name": "room-311-1門前3-0",
+          "point": [
+            330.0,
+            630.0
+          ]
+        },
+        {
+          "name": "room-311-1室內3-0",
+          "point": [
+            340.0,
+            630.0
+          ]
+        },
+        {
+          "name": "room-311-1內部",
+          "point": [
+            397.5,
+            600.0
+          ]
+        },
+        {
+          "name": "main-3f-east-small-room門前3-0",
+          "point": [
+            275.0,
+            700.0
+          ]
+        },
+        {
+          "name": "main-3f-east-small-room室內3-0",
+          "point": [
+            285.0,
+            700.0
+          ]
+        },
+        {
+          "name": "main-3f-east-small-room內部",
+          "point": [
+            370.0,
+            697.5
+          ]
+        },
+        {
+          "name": "room-313門前3-0",
+          "point": [
+            275.0,
+            770.0
+          ]
+        },
+        {
+          "name": "room-313室內3-0",
+          "point": [
+            285.0,
+            770.0
+          ]
+        },
+        {
+          "name": "room-313內部",
+          "point": [
+            370.0,
+            842.5
+          ]
+        },
+        {
+          "name": "room-315門前3-0",
+          "point": [
+            330.0,
+            970.0
+          ]
+        },
+        {
+          "name": "room-315室內3-0",
+          "point": [
+            340.0,
+            970.0
+          ]
+        },
+        {
+          "name": "room-315內部",
+          "point": [
+            397.5,
+            1007.5
+          ]
+        },
+        {
+          "name": "room-310門前3-0",
+          "point": [
+            330.0,
+            1480.0
+          ]
+        },
+        {
+          "name": "room-310室內3-0",
+          "point": [
+            340.0,
+            1480.0
+          ]
+        },
+        {
+          "name": "room-310內部",
+          "point": [
+            397.5,
+            1290.0
+          ]
+        },
+        {
+          "name": "room-308門前4-0",
+          "point": [
+            330.0,
+            1580.0
+          ]
+        },
+        {
+          "name": "room-308室內4-0",
+          "point": [
+            340.0,
+            1580.0
+          ]
+        },
+        {
+          "name": "room-308內部",
+          "point": [
+            399,
+            1610
+          ]
+        },
+        {
+          "name": "main-3f-curved-stairs門前1-0",
+          "point": [
+            285.0,
+            1135.0
+          ]
+        },
+        {
+          "name": "main-3f-curved-stairs室內1-0",
+          "point": [
+            275.0,
+            1135.0
+          ]
+        },
+        {
+          "name": "main-3f-curved-stairs內部",
+          "point": [
+            271,
+            1171
+          ]
+        },
+        {
+          "name": "main-3f-stair-utility門前1-0",
+          "point": [
+            285.0,
+            1195.0
+          ]
+        },
+        {
+          "name": "main-3f-stair-utility室內1-0",
+          "point": [
+            275.0,
+            1195.0
+          ]
+        },
+        {
+          "name": "main-3f-stair-utility內部",
+          "point": [
+            212.5,
+            1195.0
+          ]
+        },
+        {
+          "name": "三樓南梯平台",
+          "point": [
+            235,
+            1770
+          ]
+        },
+        {
+          "name": "三樓北端梯廳",
+          "point": [
+            250,
+            375
+          ]
+        },
+        {
+          "name": "三樓上段走廊",
+          "point": [
+            250,
+            740
+          ]
+        },
+        {
+          "name": "311-1前廊",
+          "point": [
+            305,
+            610
+          ]
+        },
+        {
+          "name": "315室外走廊",
+          "point": [
+            305,
+            995
+          ]
+        },
+        {
+          "name": "三樓中央梯廳",
+          "point": [
+            305,
+            1135
+          ]
+        },
+        {
+          "name": "304室外走廊",
+          "point": [
+            305,
+            1380
+          ]
+        },
+        {
+          "name": "308室外走廊",
+          "point": [
+            305,
+            1640
+          ]
+        },
+        {
+          "name": "三樓連橋西側廳",
+          "point": [
+            410,
+            1742
+          ]
+        },
+        {
+          "name": "room-320門前2-0",
+          "point": [
+            685.0,
+            1565.0
+          ]
+        },
+        {
+          "name": "room-320室內2-0",
+          "point": [
+            685.0,
+            1555.0
+          ]
+        },
+        {
+          "name": "room-320內部",
+          "point": [
+            735.0,
+            1440.0
+          ]
+        },
+        {
+          "name": "room-319門前2-0",
+          "point": [
+            885.0,
+            1495.0
+          ]
+        },
+        {
+          "name": "room-319室內2-0",
+          "point": [
+            885.0,
+            1485.0
+          ]
+        },
+        {
+          "name": "room-319內部",
+          "point": [
+            900.0,
+            1405.0
+          ]
+        },
+        {
+          "name": "southeast-3f-north-small-room門前2-0",
+          "point": [
+            1060.0,
+            1445.0
+          ]
+        },
+        {
+          "name": "southeast-3f-north-small-room室內2-0",
+          "point": [
+            1060.0,
+            1435.0
+          ]
+        },
+        {
+          "name": "southeast-3f-north-small-room內部",
+          "point": [
+            1065.0,
+            1380.0
+          ]
+        },
+        {
+          "name": "room-318門前0-0",
+          "point": [
+            1060.0,
+            1435.0
+          ]
+        },
+        {
+          "name": "room-318室內0-0",
+          "point": [
+            1060.0,
+            1445.0
+          ]
+        },
+        {
+          "name": "room-318門前2-0",
+          "point": [
+            1085.0,
+            1655.0
+          ]
+        },
+        {
+          "name": "room-318室內2-0",
+          "point": [
+            1085.0,
+            1645.0
+          ]
+        },
+        {
+          "name": "room-318內部",
+          "point": [
+            1065.0,
+            1545.0
+          ]
+        },
+        {
+          "name": "room-317門前5-0",
+          "point": [
+            1145.0,
+            1742.0
+          ]
+        },
+        {
+          "name": "room-317室內5-0",
+          "point": [
+            1155.0,
+            1742.0
+          ]
+        },
+        {
+          "name": "room-317門前7-0",
+          "point": [
+            1175.0,
+            1685.0
+          ]
+        },
+        {
+          "name": "room-317室內7-0",
+          "point": [
+            1185.0,
+            1685.0
+          ]
+        },
+        {
+          "name": "room-317內部",
+          "point": [
+            1310,
+            1810
+          ]
+        },
+        {
+          "name": "room-316門前0-0",
+          "point": [
+            1030.0,
+            1765.0
+          ]
+        },
+        {
+          "name": "room-316室內0-0",
+          "point": [
+            1030.0,
+            1775.0
+          ]
+        },
+        {
+          "name": "room-316內部",
+          "point": [
+            1090.0,
+            1870.0
+          ]
+        },
+        {
+          "name": "southeast-3f-south-small-room門前0-0",
+          "point": [
+            830.0,
+            1765.0
+          ]
+        },
+        {
+          "name": "southeast-3f-south-small-room室內0-0",
+          "point": [
+            830.0,
+            1775.0
+          ]
+        },
+        {
+          "name": "southeast-3f-south-small-room內部",
+          "point": [
+            900.0,
+            1870.0
+          ]
+        },
+        {
+          "name": "southeast-3f-stairs門前1-0",
+          "point": [
+            1050.0,
+            1685.0
+          ]
+        },
+        {
+          "name": "southeast-3f-stairs室內1-0",
+          "point": [
+            1040.0,
+            1685.0
+          ]
+        },
+        {
+          "name": "southeast-3f-stairs內部",
+          "point": [
+            1036,
+            1706
+          ]
+        },
+        {
+          "name": "三樓電梯前",
+          "point": [
+            635,
+            1570
+          ]
+        },
+        {
+          "name": "southeast-3f-men門前0-0",
+          "point": [
+            677.5,
+            1765.0
+          ]
+        },
+        {
+          "name": "southeast-3f-men室內0-0",
+          "point": [
+            677.5,
+            1775.0
+          ]
+        },
+        {
+          "name": "southeast-3f-men內部",
+          "point": [
+            677.5,
+            1787
+          ]
+        },
+        {
+          "name": "southeast-3f-women門前0-0",
+          "point": [
+            732.5,
+            1765.0
+          ]
+        },
+        {
+          "name": "southeast-3f-women室內0-0",
+          "point": [
+            732.5,
+            1775.0
+          ]
+        },
+        {
+          "name": "southeast-3f-women內部",
+          "point": [
+            732.5,
+            1787
+          ]
+        },
+        {
+          "name": "三樓東南棟西廳",
+          "point": [
+            640,
+            1742
+          ]
+        },
+        {
+          "name": "320室前廳",
+          "point": [
+            850,
+            1580
+          ]
+        },
+        {
+          "name": "319室前廳",
+          "point": [
+            850,
+            1535
+          ]
+        },
+        {
+          "name": "三樓梯廳西側通路",
+          "point": [
+            890,
+            1630
+          ]
+        },
+        {
+          "name": "318室前廳",
+          "point": [
+            1090,
+            1670
+          ]
+        },
+        {
+          "name": "三樓梯廳橫廊",
+          "point": [
+            1100,
+            1742
+          ]
+        },
+        {
+          "name": "三樓衛浴前廳",
+          "point": [
+            730,
+            1755
+          ]
+        },
+        {
+          "name": "三樓南側小室西廊",
+          "point": [
+            780,
+            1870
+          ]
+        },
+        {
+          "name": "lower-bridge西端",
+          "point": [
+            452,
+            1742.5
+          ]
+        },
+        {
+          "name": "lower-bridge中間",
+          "point": [
+            540.0,
+            1742.5
+          ]
+        },
+        {
+          "name": "lower-bridge東端",
+          "point": [
+            628,
+            1742.5
+          ]
+        }
+      ]
+    }
+  ],
+  "blocked_probes": [],
+  "inventory": {
+    "rooms": 29,
+    "stairs": 4,
+    "restrooms": 4,
+    "lifts": 1,
+    "closed_roofs": 1,
+    "bridges": 1
+  },
+  "closeups": [
+    {
+      "name": "主棟上段學務空間",
+      "center": [
+        270,
+        650
+      ],
+      "zoom": 1.8,
+      "size": [
+        950,
+        1100
+      ]
+    },
+    {
+      "name": "唯一連橋與主計室棟",
+      "center": [
+        920,
+        1650
+      ],
+      "zoom": 1.3,
+      "size": [
+        1500,
+        1100
+      ]
+    },
+    {
+      "name": "屋頂邊界與三樓梯廳",
+      "center": [
+        1120,
+        1540
+      ],
+      "zoom": 2,
+      "size": [
+        1200,
+        1000
+      ]
+    }
+  ]
+}

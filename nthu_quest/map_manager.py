@@ -1,12 +1,12 @@
 """Rasterize the authored campus layers and apply explicit traversal priorities."""
 from dataclasses import dataclass
-from pathlib import Path as FilePath
 import math
 import re
 import xml.etree.ElementTree as ET
 
 import pygame
 
+from .map_assets import CAMPUS_MAP
 from .art_types import RenderShape
 from .portals import read_checkpoints
 from svgelements import (
@@ -268,7 +268,7 @@ def _segments_intersect(start, end, a, b):
 
 class CampusMap:
     def __init__(self, filename=None):
-        filename = filename or FilePath(__file__).resolve().parents[1] / "nthu_map/map.svg"
+        filename = filename or CAMPUS_MAP
         with open(filename, "rb") as source:
             if source.read(80).startswith(b"version https://git-lfs"):
                 raise ValueError("地圖尚未下載，請先執行 git lfs pull。")

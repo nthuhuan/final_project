@@ -3,14 +3,18 @@ import argparse
 import importlib
 import json
 from pathlib import Path
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from nthu_quest.map_assets import BUILDING_DIRS
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--floor", type=int, choices=(1, 2, 3), action="append")
-    parser.add_argument("--output-dir", type=Path, default=ROOT/"nthu_map")
+    parser.add_argument("--output-dir", type=Path, default=BUILDING_DIRS["fengyun"])
     parser.add_argument("--force", action="store_true", help="Explicitly replace existing generated SVG/cases.")
     args = parser.parse_args()
     floors = sorted(set(args.floor or (1, 2, 3)))
