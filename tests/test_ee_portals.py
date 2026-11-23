@@ -204,7 +204,7 @@ class EEPortalTests(unittest.TestCase):
                 [up(),down()],[repeat()],
                 [pygame.event.Event(pygame.KEYDOWN,key=pygame.K_ESCAPE)],
                 [up(),down()],
-                [pygame.event.Event(pygame.KEYDOWN,key=pygame.K_ESCAPE)]]
+                [pygame.event.Event(pygame.QUIT)]]
         record,frames={"frame":0},[]
 
         def create_manager(*args):
@@ -296,10 +296,10 @@ class EEPortalTests(unittest.TestCase):
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
 
         class Renderer:

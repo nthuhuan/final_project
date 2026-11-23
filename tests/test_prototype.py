@@ -112,7 +112,7 @@ class PrototypeTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
 
         def events():
@@ -296,7 +296,7 @@ class PrototypeTests(unittest.TestCase):
                 return 20
 
         # Space alone stays put; Space+D sprints. Both Shift keys leave D at
-        # normal speed. Focus recovery and Escape still use the real loop.
+        # normal speed. Focus recovery and window close use the real loop.
         # Native Chinese IME behavior cannot be exercised by dummy SDL.
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
@@ -306,7 +306,7 @@ class PrototypeTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RSHIFT)],
             [pygame.event.Event(pygame.WINDOWFOCUSGAINED)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         states = [
             {pygame.K_SPACE: True},

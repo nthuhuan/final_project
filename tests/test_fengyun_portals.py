@@ -419,7 +419,7 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         pressed = [{pygame.K_d: True, pygame.K_SPACE: True} for _ in events]
         pressed[6] = {pygame.K_d: True}
@@ -445,7 +445,7 @@ class FengyunPortalTests(unittest.TestCase):
             with self.subTest(scene=scene):
                 first, atm = FirstQuest(), ATMQuest()
                 events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                          [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                          [pygame.event.Event(pygame.QUIT)]]
                 with patch.object(first, "update", wraps=first.update) as first_update, \
                      patch.object(atm, "update", wraps=atm.update) as atm_update:
                     result = self.run_game(scene, events, position=target, first=first, atm=atm)
@@ -466,7 +466,7 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         pressed = [{pygame.K_d: True} for _ in events]
         pressed[-1] = {}
@@ -501,7 +501,7 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         notebook = NotebookQuest()
         result = self.run_game("fengyun-1f", events, notebook=notebook, quest=3, atm=ATMQuest(completed=True),
@@ -536,7 +536,7 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         result = self.run_game("fengyun-1f", events, first=FirstQuest(completed=True), atm=ATMQuest(completed=True),
                                positions=[pickup, pickup, pickup, inside, outside]+[counter]*7)
@@ -553,7 +553,7 @@ class FengyunPortalTests(unittest.TestCase):
                 with self.subTest(scene=scene, carrying=carrying):
                     notebook = NotebookQuest(has_notebook=carrying)
                     events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                              [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                              [pygame.event.Event(pygame.QUIT)]]
                     self.run_game(scene, events, position=self.point(floor, marker).center,
                                   notebook=notebook, quest=3)
                     self.assertEqual(notebook.has_notebook, carrying)
@@ -566,7 +566,7 @@ class FengyunPortalTests(unittest.TestCase):
                 notebook = NotebookQuest(has_notebook=carrying)
                 position = safe_spawn(floor, self.point(floor, marker), self.radius)
                 events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                          [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                          [pygame.event.Event(pygame.QUIT)]]
                 with patch.object(floor, "can_move", return_value=False):
                     self.run_game("fengyun-1f", events, position=position, notebook=notebook, quest=3)
                 self.assertEqual(notebook.has_notebook, carrying)

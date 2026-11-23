@@ -157,7 +157,7 @@ class CardWorldTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE), pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         class Renderer:
             def __init__(self, floor): self.floor = floor

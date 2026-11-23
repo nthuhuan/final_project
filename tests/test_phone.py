@@ -87,6 +87,24 @@ class PhoneTests(unittest.TestCase):
         ui.key(pygame.K_ESCAPE)
         self.assertFalse(ui.modal)
 
+    def test_phone_back_uses_a_instead_of_escape(self):
+        p = Progress(); ui = HUD(p)
+        ui.key(pygame.K_t)
+        ui.phone.go("browser")
+        ui.phone.go("article", "english")
+        # Escape no longer navigates back or closes the phone.
+        ui.key(pygame.K_ESCAPE)
+        self.assertTrue(ui.phone.opened)
+        self.assertEqual(ui.phone.page, "article")
+        # A returns to the parent menu, and closes the phone from home.
+        ui.key(pygame.K_a)
+        self.assertEqual(ui.phone.page, "browser")
+        ui.key(pygame.K_LEFT)
+        self.assertEqual(ui.phone.page, "home")
+        self.assertTrue(ui.phone.opened)
+        ui.key(pygame.K_a)
+        self.assertFalse(ui.phone.opened)
+
     def test_email_and_application_are_unavailable_until_the_first_class_has_finished(self):
         p = Progress(); phone = Phone(p)
         phone.go("email")

@@ -139,7 +139,7 @@ class HUD:
             self.changed = True
             return True
         if self.phone.opened:
-            if key == pygame.K_ESCAPE:
+            if key in (pygame.K_a, pygame.K_LEFT):
                 self.phone.back()
                 self.changed = True
             elif key in (pygame.K_w, pygame.K_UP):
@@ -186,26 +186,31 @@ class HUD:
         task = p.task(p.tracked)
         if p.ending_available:
             task = TaskView("ending", "回宿舍整理紀錄", Status.ACTIVE, "七項待辦完成！回禮齋 103 室，在左下角 2 床書桌查看校園生活紀錄。")
-        lines = t.wrap(task.objective, 370, 17)
-        tracker = pygame.Rect(18, 18, 418, 91+min(3, len(lines))*24)
+        location_w = min(242, max(168, width//4))
+        location = pygame.Rect(width-location_w-18, 18, location_w, 71)
+        tracker_w = min(418, max(240, location.left-36))
+        objective_w = max(120, tracker_w-48)
+        lines = t.wrap(task.objective, objective_w, 17)
+        tracker = pygame.Rect(18, 18, tracker_w, 91+min(3, len(lines))*24)
         self._panel(screen, tracker)
         t.draw(screen, "NTHU / CAMPUS QUEST", (36, 30), 13, MUTED)
-        t.draw(screen, task.title, (36, 54), 23)
         status = task.status.value
         status_color = GOLD if task.status != Status.COMPLETE else "#9ce1ad"
-        t.draw(screen, status, (tracker.right-94, 60), 16, status_color)
-        t.paragraph(screen, task.objective, pygame.Rect(36, 89, 370, tracker.h-87), 17, MUTED)
+        status_image = t.image(status, 16, status_color)
+        title_w = max(80, tracker.w-48-status_image.get_width())
+        t.draw(screen, t.fit(task.title, title_w, 23), (36, 54), 23)
+        screen.blit(status_image, (tracker.right-18-status_image.get_width(), 60))
+        t.paragraph(screen, task.objective, pygame.Rect(36, 89, objective_w, tracker.h-87), 17, MUTED)
 
-        location = pygame.Rect(width-260, 18, 242, 71)
         self._panel(screen, location)
-        t.draw(screen, t.fit(scene_title, 210, 18), (location.x+16, location.y+11))
-        t.draw(screen, p.time_label, (location.x+16, location.y+39), 15, MUTED)
+        t.draw(screen, t.fit(scene_title, location.w-32, 18), (location.x+16, location.y+11))
+        t.draw(screen, t.fit(p.time_label, location.w-32, 15), (location.x+16, location.y+39), 15, MUTED)
         if target is not None:
             _, position, _ = target
             vector = pygame.Vector2(position)-player_position
             if vector.length_squared() > 1:
                 heading = vector.normalize()
-                center = pygame.Vector2(width-53, 130)
+                center = pygame.Vector2(width-53, location.bottom+41)
                 side = pygame.Vector2(-heading.y, heading.x)
                 pygame.draw.circle(screen, PANEL, center, 25)
                 pygame.draw.polygon(screen, GOLD, [center+heading*18, center-heading*9+side*8,
@@ -213,21 +218,26 @@ class HUD:
 
         if self._toast_time and p.notifications and not self.phone.opened:
             note = p.notifications[-1]
-            rect = pygame.Rect(454, 18, max(180, width-734), 93)
+            toast_w = location.left-tracker.right-36
+            if toast_w >= 200:
+                rect = pygame.Rect(tracker.right+18, 18, toast_w, 93)
+            else:
+                rect = pygame.Rect(18, tracker.bottom+12, tracker.w, 88)
             self._panel(screen, rect, "#e8ecdc")
             t.draw(screen, t.fit(note.title, rect.w-30, 17), (rect.x+15, rect.y+10), 17, INK)
-            t.paragraph(screen, note.body, pygame.Rect(rect.x+15, rect.y+37, rect.w-30, 43), 14, INK)
+            t.paragraph(screen, note.body, pygame.Rect(rect.x+15, rect.y+37, rect.w-30, rect.h-50), 14, INK)
 
         if prompt and not self.modal and not floor_menu:
-            label = t.image(prompt, 18, GOLD)
+            label = t.image(t.fit(prompt, max(160, width-80), 18), 18, GOLD)
             rect = label.get_rect(midbottom=(width//2, height-67)).inflate(30, 20)
             self._panel(screen, rect)
             screen.blit(label, label.get_rect(center=rect.center))
 
         if not self.bag_open:
-            rect = pygame.Rect(18, height-46, width-116, 30)
+            rect = pygame.Rect(18, height-46, max(120, width-116), 30)
             self._panel(screen, rect, PANEL, radius=8)
-            t.draw(screen, "WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   M 地圖   R 重置", (30, height-41), 14, MUTED)
+            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   M 地圖   R 重置", max(80, rect.w-24), 14)
+            t.draw(screen, hint, (30, height-41), 14, MUTED)
         if not self.phone.opened and not self.bag_open:
             badge = pygame.Rect(width-84, height-67, 66, 51)
             self._panel(screen, badge, GOLD)
@@ -246,14 +256,17 @@ class HUD:
 
     def draw_inventory(self, screen):
         p, t = self.progress, self.type
-        rect = pygame.Rect(18, screen.get_height()-204, screen.get_width()-36, 188)
+        width, height = screen.get_size()
+        rect = pygame.Rect(18, height-204, max(280, width-36), 188)
         self._panel(screen, rect, PANEL, "#668574")
         t.draw(screen, f"隨身道具  {p.inventory.index+1 if p.inventory.items else 0}/{len(p.inventory.items)}", (rect.x+20, rect.y+14), 22)
-        t.draw(screen, "A / D 選擇   空白 出示 / 交付   B / Esc 收起", (rect.right-405, rect.y+20), 15, MUTED)
+        hint = t.image(t.fit("A / D 選擇   空白 出示 / 交付   B / Esc 收起", max(100, rect.w-220), 15), 15, MUTED)
+        screen.blit(hint, hint.get_rect(topright=(rect.right-20, rect.y+20)))
         bag = p.inventory
-        slot_width = (rect.w-32)//8
-        offset = max(0, bag.index-7)
-        for index, item in enumerate(bag.items[offset:offset+8], offset):
+        slots = max(4, min(8, (rect.w-32)//90))
+        slot_width = (rect.w-32)//slots
+        offset = max(0, bag.index-(slots-1))
+        for index, item in enumerate(bag.items[offset:offset+slots], offset):
             slot = pygame.Rect(rect.x+16+(index-offset)*slot_width, rect.y+53, slot_width-8, 85)
             selected = index == bag.index
             self._panel(screen, slot, "#3c5c48" if selected else "#2b4a3f", GOLD if selected else None, 7)
@@ -269,17 +282,18 @@ class HUD:
 
     def draw_ending(self, screen):
         p, t = self.progress, self.type
-        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        width, height = screen.get_size()
+        shade = pygame.Surface((width, height), pygame.SRCALPHA)
         shade.fill((9, 24, 19, 210))
         screen.blit(shade, (0, 0))
-        rect = pygame.Rect(0, 0, 760, min(660, screen.get_height()-60))
+        rect = pygame.Rect(0, 0, min(760, max(360, width-40)), min(660, max(320, height-48)))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 20)
-        t.draw(screen, "我的清大校園生活", (rect.x+38, rect.y+30), 30, INK)
-        t.draw(screen, "七項待辦已完成 · 禮齋 103 室 2 床", (rect.x+38, rect.y+79), 18, "#657c69")
-        t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, rect.h-245), 21, INK)
-        t.draw(screen, "把紀錄收進書桌，準備迎接接下來的大學生活。", (rect.x+38, rect.bottom-95), 20, INK)
-        t.draw(screen, "R 重新開始     Esc 離開遊戲", (rect.x+38, rect.bottom-49), 18, "#657c69")
+        t.draw(screen, t.fit("我的清大校園生活", rect.w-76, 30), (rect.x+38, rect.y+30), 30, INK)
+        t.draw(screen, t.fit("七項待辦已完成 · 禮齋 103 室 2 床", rect.w-76, 18), (rect.x+38, rect.y+79), 18, "#657c69")
+        t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 21, INK)
+        t.draw(screen, t.fit("把紀錄收進書桌，準備迎接接下來的大學生活。", rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
+        t.draw(screen, t.fit("R 重新開始     關閉視窗離開", rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
 
     def draw_item_icon(self, screen, item, rect):
         if item in {"student_card", "bank_card", "transit_card", "cash"}:
@@ -298,7 +312,10 @@ class HUD:
     def draw_phone(self, screen):
         phone, t = self.phone, self.type
         view = phone.view()
-        case = pygame.Rect(screen.get_width()-400, screen.get_height()-654, 382, 632)
+        width, height = screen.get_size()
+        case_w = min(382, max(280, width-36))
+        case_h = min(632, max(320, height-36))
+        case = pygame.Rect(width-case_w-18, height-case_h-18, case_w, case_h)
         self._panel(screen, case.move(5, 6), "#102b26", radius=28)
         self._panel(screen, case, "#122c28", "#91ad97", 26)
         inner = case.inflate(-18, -18)
@@ -309,14 +326,17 @@ class HUD:
         t.draw(screen, t.fit(view.title, inner.w-32, 22), (inner.x+16, inner.y+43), 22, INK)
         t.draw(screen, t.fit(view.subtitle, inner.w-32, 13), (inner.x+16, inner.y+77), 13, "#647b6b")
         pygame.draw.line(screen, "#d4dcce", (inner.x+16, inner.y+102), (inner.right-16, inner.y+102))
-        content = pygame.Rect(inner.x+16, inner.y+115, inner.w-32, inner.h-167)
+        content = pygame.Rect(inner.x+16, inner.y+115, inner.w-32, max(120, inner.h-167))
         options = view.options
-        labels = [t.wrap(option.label, content.w-24-(43 if option.icon else 0), 16)[:3] for option in options]
+        labels = [t.wrap(option.label, max(80, content.w-24-(43 if option.icon else 0)), 16)[:3] for option in options]
         option_height = max([47, *[max(47, len(lines)*21+16+(17 if option.detail else 0))
                                   for option, lines in zip(options, labels)]])
-        max_visible = min(5, len(options), max(1, (content.h-30)//option_height))
+        body_lines = len(t.wrap(view.body, max(80, content.w-8), 16)) if view.body else 0
+        min_body = min(body_lines*23, max(0, content.h-option_height-12), 69) if body_lines else 0
+        option_space = max(option_height, content.h-(min_body+12 if min_body else 0)-30)
+        max_visible = min(5, len(options), max(1, option_space//option_height)) if options else 0
         needed = max_visible*option_height
-        body_height = min(len(t.wrap(view.body, content.w-8, 16))*23, max(0, content.h-needed-12)) if view.body else 0
+        body_height = min(body_lines*23, max(0, content.h-needed-(12 if options else 0))) if body_lines else 0
         maximum = 0
         if body_height:
             phone.scroll, maximum = t.paragraph(screen, view.body,
@@ -344,45 +364,55 @@ class HUD:
                 t.draw(screen, t.fit(option.detail, rect.right-x-12, 12), (x, rect.y+9+len(labels[index])*21), 12, "#657c69")
         if len(options) > max_visible:
             t.draw(screen, f"{phone.index+1} / {len(options)}", (inner.right-65, inner.bottom-46), 11, "#657c69")
-        footer = "W/S 選擇 · 空白確認 · Esc 返回"
+        footer = "W/S 選擇 · 空白確認 · A 返回"
         if maximum:
-            footer = "PgUp/PgDn 閱讀 · W/S 選擇 · 空白確認"
-        t.draw(screen, footer, (inner.x+16, inner.bottom-30), 12, "#657c69")
+            footer = "PgUp/PgDn 閱讀 · W/S 選擇 · 空白確認 · A 返回"
+        t.draw(screen, t.fit(footer, inner.w-32, 12), (inner.x+16, inner.bottom-30), 12, "#657c69")
         pygame.draw.rect(screen, "#9aa999", (inner.centerx-44, inner.bottom-9, 88, 3), border_radius=2)
 
     def draw_dialog(self, screen):
         dialog, t = self.dialog, self.type
-        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        width, height = screen.get_size()
+        shade = pygame.Surface((width, height), pygame.SRCALPHA)
         shade.fill((9, 24, 19, 145))
         screen.blit(shade, (0, 0))
-        lines = t.wrap(dialog.body, 508, 19)
-        rect = pygame.Rect(0, 0, 568, 138+len(lines)*26+len(dialog.choices)*49)
-        rect.h = min(rect.h, screen.get_height()-80)
+        dialog_w = min(568, max(320, width-40))
+        lines = t.wrap(dialog.body, dialog_w-60, 19)
+        rect = pygame.Rect(0, 0, dialog_w, 138+len(lines)*26+len(dialog.choices)*49)
+        rect.h = min(rect.h, max(220, height-48))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 16)
         t.draw(screen, t.fit(dialog.title, rect.w-56, 23), (rect.x+28, rect.y+23), 23, INK)
-        body = pygame.Rect(rect.x+28, rect.y+74, rect.w-56, rect.h-129-len(dialog.choices)*49)
+        body_h = max(26, rect.h-129-len(dialog.choices)*49)
+        body = pygame.Rect(rect.x+28, rect.y+74, rect.w-56, body_h)
         t.paragraph(screen, dialog.body, body, 19, INK)
         top = rect.bottom-49-len(dialog.choices)*49
         for index, (label, _) in enumerate(dialog.choices):
             option = pygame.Rect(rect.x+28, top+index*49, rect.w-56, 40)
             selected = index == dialog.index
             self._panel(screen, option, "#cddfc6" if selected else "#e4e8da", "#91ad97" if selected else None, 6)
-            t.draw(screen, label, (option.x+14, option.y+9), 18, INK)
-        t.draw(screen, "W / S 選擇 · 空白確認 · Esc 返回", (rect.x+28, rect.bottom-29), 13, "#657c69")
+            t.draw(screen, t.fit(label, option.w-28, 18), (option.x+14, option.y+9), 18, INK)
+        t.draw(screen, t.fit("W / S 選擇 · 空白確認 · Esc 返回", rect.w-56, 13), (rect.x+28, rect.bottom-29), 13, "#657c69")
 
     def draw_floor_menu(self, screen, scenes):
         t = self.type
-        shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+        width, height = screen.get_size()
+        shade = pygame.Surface((width, height), pygame.SRCALPHA)
         shade.fill((13, 29, 25, 200))
         screen.blit(shade, (0, 0))
-        dialog = pygame.Rect(0, 0, 520, 142+55*len(scenes.floor_choices))
+        count = max(1, len(scenes.floor_choices))
+        dialog_w = min(520, max(300, width-40))
+        max_h = max(220, height-48)
+        step = min(55, max(36, (max_h-120)//count))
+        option_h = min(44, step-8)
+        dialog = pygame.Rect(0, 0, dialog_w, min(max_h, 142+step*count))
         dialog.center = screen.get_rect().center
         self._panel(screen, dialog, PAPER, "#91ad97", 16)
-        t.draw(screen, scenes.floor_menu_title, (dialog.x+28, dialog.y+24), 24, INK)
+        t.draw(screen, t.fit(scenes.floor_menu_title, dialog.w-56, 24), (dialog.x+28, dialog.y+24), 24, INK)
         for index, (scene, label) in enumerate(scenes.floor_choices):
-            option = pygame.Rect(dialog.x+28, dialog.y+79+index*55, dialog.w-56, 44)
+            option = pygame.Rect(dialog.x+28, dialog.y+79+index*step, dialog.w-56, option_h)
             if index == scenes.selected_floor:
                 self._panel(screen, option, "#cddfc6", "#91ad97", 6)
-            t.draw(screen, label+("（目前樓層）" if scene == scenes.scene else ""), (option.x+14, option.y+10), 18, INK)
-        t.draw(screen, "W / S 選擇 · 空白確認 · Esc 返回", (dialog.x+28, dialog.bottom-32), 14, "#657c69")
+            text = t.fit(label+("（目前樓層）" if scene == scenes.scene else ""), option.w-28, 18)
+            t.draw(screen, text, (option.x+14, option.y+max(4, (option.h-24)//2)), 18, INK)
+        t.draw(screen, t.fit("W / S 選擇 · 空白確認 · Esc 返回", dialog.w-56, 14), (dialog.x+28, dialog.bottom-32), 14, "#657c69")

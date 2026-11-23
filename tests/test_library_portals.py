@@ -218,7 +218,7 @@ class LibraryPortalTests(unittest.TestCase):
         events += [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
                    [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
                     pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                   [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                   [pygame.event.Event(pygame.QUIT)]]
 
         def manager(*args):
             record["manager"] = SceneManager(*args)

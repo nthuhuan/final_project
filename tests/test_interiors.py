@@ -579,7 +579,7 @@ class FoodCourtSceneTests(unittest.TestCase):
             with self.subTest(quest=selection):
                 first, atm = FirstQuest(), ATMQuest()
                 events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                          [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                          [pygame.event.Event(pygame.QUIT)]]
                 with patch.object(first, "update", wraps=first.update) as first_update, \
                      patch.object(atm, "update", wraps=atm.update) as atm_update:
                     result = self.run_game(["--scene", "foodcourt", "--quest", str(selection),
@@ -607,7 +607,7 @@ class FoodCourtSceneTests(unittest.TestCase):
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         pressed = [{pygame.K_LSHIFT: True}, {pygame.K_SPACE: True}, {pygame.K_SPACE: True}]+[{}]*8
         result = self.run_game(["--scene", "campus", "--quest", "2", "--at", *map(str, target)], events,
@@ -634,7 +634,7 @@ class FoodCourtSceneTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_2)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
         ]
         # Movement during each transition is suppressed even if D is held.
         pressed = [{}, {pygame.K_d: True}, {}, {}, {pygame.K_d: True}, {}, {}, {}]

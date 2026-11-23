@@ -342,7 +342,7 @@ class General2PortalTests(unittest.TestCase):
                   [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=1)],
                   [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
                    pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-                  [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)]]
+                  [pygame.event.Event(pygame.QUIT)]]
 
         def create_manager(*args):
             record["manager"] = SceneManager(*args)

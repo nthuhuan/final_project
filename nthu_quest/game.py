@@ -3,6 +3,7 @@ import argparse
 import math
 import os
 from pathlib import Path
+import sys
 
 import pygame
 
@@ -161,6 +162,64 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
     screen.set_clip(None)
 
 
+DEFAULT_WINDOW_SIZE = (1200, 820)
+MIN_WINDOW_SIZE = (640, 480)
+
+
+def _windows_work_area():
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        import ctypes.wintypes as wintypes
+        rect = wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):
+            width = rect.right - rect.left
+            height = rect.bottom - rect.top
+            if width > 0 and height > 0:
+                return width, height
+    except Exception:
+        return None
+    return None
+
+
+def initial_window_size(preferred=DEFAULT_WINDOW_SIZE, *, work_area=None, desktop_size=None):
+    """Choose an initial window size that fits inside the usable screen area."""
+    pref_w, pref_h = preferred
+    if work_area is None and desktop_size is None:
+        if pygame.display.get_driver() == "dummy":
+            return pref_w, pref_h
+        work_area = _windows_work_area()
+        if work_area is None:
+            sizes = pygame.display.get_desktop_sizes()
+            if sizes and sizes[0][0] > 0 and sizes[0][1] > 0:
+                desktop_size = sizes[0]
+            else:
+                info = pygame.display.Info()
+                if info.current_w > 0 and info.current_h > 0:
+                    desktop_size = (info.current_w, info.current_h)
+    if work_area is not None:
+        avail_w = max(320, int(work_area[0]) - 40)
+        avail_h = max(240, int(work_area[1]) - 80)
+    elif desktop_size is not None:
+        avail_w = max(320, min(int(desktop_size[0]) - 60, round(desktop_size[0] * 0.92)))
+        avail_h = max(240, min(int(desktop_size[1]) - 120, round(desktop_size[1] * 0.86)))
+    else:
+        return pref_w, pref_h
+    return min(pref_w, avail_w), min(pref_h, avail_h)
+
+
+def _resize_event_size(event):
+    if event.type == pygame.VIDEORESIZE:
+        size = getattr(event, "size", None)
+        if size is not None:
+            return int(size[0]), int(size[1])
+        return int(getattr(event, "w", 0)), int(getattr(event, "h", 0))
+    if event.type in (pygame.WINDOWRESIZED, pygame.WINDOWSIZECHANGED):
+        return int(getattr(event, "x", 0)), int(getattr(event, "y", 0))
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description="清大冒險島：校園探索")
     parser.add_argument("--smoke-test", action="store_true", help="離屏繪製一幀後結束，不開啟視窗")
@@ -187,8 +246,13 @@ def main():
     if args.smoke_test:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         os.environ["SDL_AUDIODRIVER"] = "dummy"
+    elif os.environ.get("SDL_VIDEODRIVER") != "dummy":
+        os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
     pygame.init()
-    screen = pygame.display.set_mode((1200, 820))
+    display_flags = pygame.RESIZABLE
+    window_size = initial_window_size()
+    min_window_size = (min(MIN_WINDOW_SIZE[0], window_size[0]), min(MIN_WINDOW_SIZE[1], window_size[1]))
+    screen = pygame.display.set_mode(window_size, display_flags)
     pygame.key.stop_text_input()
     pygame.display.set_caption("清大冒險島 · 校園生活")
     font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
@@ -276,6 +340,15 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif (resized := _resize_event_size(event)) is not None:
+                if resized[0] > 0 and resized[1] > 0:
+                    target_size = (max(min_window_size[0], resized[0]), max(min_window_size[1], resized[1]))
+                    current = pygame.display.get_surface()
+                    if current is not None and current.get_size() == target_size:
+                        screen = current
+                    else:
+                        screen = pygame.display.set_mode(target_size, display_flags)
+                    viewport = screen.get_rect()
             elif event.type == pygame.WINDOWFOCUSGAINED:
                 pygame.key.stop_text_input()
             elif event.type == pygame.WINDOWFOCUSLOST:
@@ -291,12 +364,13 @@ def main():
                     if key == pygame.K_r:
                         scenes.reset(); progress.reset(); ui.reset(); schedule_loss()
                         restarted = True
-                    elif key == pygame.K_ESCAPE:
-                        running = False
                     continue
-                if getattr(event, "repeat", False) and key not in (pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d,
-                                                                  pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
-                                                                  pygame.K_PAGEUP, pygame.K_PAGEDOWN):
+                if getattr(event, "repeat", False) and (
+                    key not in (pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d,
+                                pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
+                                pygame.K_PAGEUP, pygame.K_PAGEDOWN)
+                    or (ui.phone.opened and key in (pygame.K_a, pygame.K_LEFT))
+                ):
                     continue
                 if key == pygame.K_SPACE:
                     if ui.dialog or ui.phone.opened:
@@ -317,8 +391,6 @@ def main():
                         restarted = True
                 elif ui.key(key):
                     continue
-                elif key == pygame.K_ESCAPE:
-                    running = False
                 elif key == pygame.K_r:
                     scenes.reset(); progress.reset(); ui.reset(); schedule_loss()
                     restarted = True
@@ -340,6 +412,7 @@ def main():
         player_art.update(direction, dt, moving=player.position.distance_squared_to(before) > 1e-8, sprint=sprint)
         progress.check_completion()
         target = world.navigation()
+        viewport = screen.get_rect()
         screen.fill("#172b28")
         camera = scenes.camera
         camera.update(dt)

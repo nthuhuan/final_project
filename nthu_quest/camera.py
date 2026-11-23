@@ -33,7 +33,7 @@ class Camera:
         bounds = pygame.Rect((0, 0), size) if overview_bounds is None else pygame.Rect(overview_bounds)
         if bounds.w <= 0 or bounds.h <= 0:
             raise ValueError("全圖範圍必須有正數寬高。")
-        far_zoom = min((viewport.width-40)/bounds.w, (viewport.height-40)/bounds.h)
+        far_zoom = min(max(1, viewport.width-40)/bounds.w, max(1, viewport.height-40)/bounds.h)
         # Log interpolation gives a steady perceived zoom across a large range.
         zoom = math.exp(math.log(self.follow_zoom)*(1-self.blend) + math.log(far_zoom)*self.blend)
         overview_center = pygame.Vector2(bounds.topleft)+pygame.Vector2(bounds.size)/2

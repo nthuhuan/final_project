@@ -226,6 +226,62 @@ class DormWorldTests(unittest.TestCase):
         self.assertFalse(any(frame[1] for frame in frames))
         self.assertEqual(frames[3][2:], (tuple(self.w.desk), 540))
 
+    def test_escape_never_exits_and_phone_back_ignores_a_repeat_in_real_loop(self):
+        record, frames = {}, []
+        original_hud = game.HUD
+
+        def create_hud(*args):
+            record['ui'] = original_hud(*args)
+            return record['ui']
+
+        events = [
+            # Normal gameplay: Escape must not exit the game.
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            # Open phone, enter tasks, then press A + repeat A: only goes back one page to home.
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, repeat=1)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
+            # Trigger ending, verify Escape on ending screen also does not exit.
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            [pygame.event.Event(pygame.QUIT)],
+        ]
+
+        class Renderer:
+            def __init__(self, floor): self.floor = floor
+            def prepare_overview(self, *args, **kwargs): pass
+            def apply_construction(self, *args): pass
+            def draw(self, screen, camera, position, viewport, player_image=None):
+                ui = record['ui']
+                frames.append((ui.phone.opened, ui.phone.page, ui.progress.finished))
+                return camera.transform(self.floor.size, position, viewport)
+
+        with patch.object(sys, 'argv', ['main.py', '--no-card-loss', '--preview', 'ending']), \
+             patch.object(game, 'INDOOR_SCENES', tuple(self.maps)), \
+             patch.object(game, 'CampusMap', return_value=self.campus), \
+             patch.object(game, 'InteriorMap', side_effect=lambda filename=None: self.foodcourt if filename is None else self.maps[Path(filename).stem]), \
+             patch.object(game, 'HUD', side_effect=create_hud), \
+             patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
+             patch.object(pygame.event, 'get', side_effect=events), \
+             patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
+             patch.object(pygame.key, 'get_focused', return_value=True):
+            game.main()
+
+        self.assertEqual(len(frames), len(events))
+        self.assertEqual(frames[0], (False, "home", False))
+        self.assertEqual(frames[2], (True, "tasks", False))
+        self.assertEqual(frames[3], (True, "tasks", False))  # Esc ignored inside phone
+        self.assertEqual(frames[4], (True, "home", False))   # A returned once, repeat ignored
+        self.assertEqual(frames[5], (False, "home", False))  # Fresh A closed phone from home
+        self.assertEqual(frames[8], (False, "home", True))   # Esc ignored on ending screen
+        self.assertEqual(frames[9], (False, "home", True))   # QUIT exited on final frame
+
 
 if __name__ == '__main__':
     unittest.main()
