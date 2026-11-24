@@ -3,7 +3,7 @@ import math
 
 from indoor_art import EDGE, SVG, arc
 from library_art import LibraryArt
-from library_media import room as polygon_room
+from library_media import SEALED_ROOM_COLOR, room as polygon_room, sealed_room
 
 
 class Plan:
@@ -55,14 +55,21 @@ class Plan:
                 previous=end
             self.wall(*previous,*last)
 
-    def room(self, vertices, identifier, title, doors, center=None, color='#e8e1d3', size=8):
-        polygon_room(self,vertices,identifier,doors,color=color)
+    def room(self, vertices, identifier, title, doors, center=None, color=SEALED_ROOM_COLOR,
+             size=8, sealed=True):
+        if sealed:
+            sealed_room(self,vertices,identifier,doors,color=color)
+        else:
+            polygon_room(self,vertices,identifier,doors,color=color)
         if center is None:
             center=((min(x for x,y in vertices)+max(x for x,y in vertices))/2,
                     (min(y for x,y in vertices)+max(y for x,y in vertices))/2)
         if title:
             self.label(title,*center,size)
-        self.walk(identifier+'內部',*center)
+        if sealed:
+            self.blocked(identifier+'內部',*center)
+        else:
+            self.walk(identifier+'內部',*center)
         return identifier
 
     def rectangle(self,x,y,w,h,identifier,title,side,at,gap=24,**attrs):
@@ -79,7 +86,7 @@ class Plan:
     def stairs(self,x,y,w,h,identifier,side='right',at=None,curved=False):
         at=(y+h/2 if side in ('left','right') else x+w/2) if at is None else at
         self.rectangle(x,y,w,h,identifier,'',side,at,gap=26,
-                       color='#dfe5db',center=(x+w-9,y+h-9))
+                       color='#dfe5db',center=(x+w-9,y+h-9),sealed=False)
         if curved:
             cx,cy=x+w*.30,y+h/2
             self.polygon('裝飾',arc(cx,cy,w*.24,h*.39,90,270),'#cdd5c9',identifier+'-turn',
@@ -101,17 +108,8 @@ class Plan:
 
     def toilet(self,x,y,w,h,identifier,title,side='bottom',at=None):
         at=x+w/2 if at is None else at
-        cubicle_y=y+h-22 if side=='top' else y+7
-        basin_y=y+28 if side=='top' else y+h-33
         self.rectangle(x,y,w,h,identifier,title,side,at,gap=20,
-                       color='#dce7df',center=(x+w/2,y+17 if side=='top' else y+h-17),size=6)
-        # Simplified sink and two cubicles, away from the entrance landing.
-        for n in range(2):
-            self.rect('牆面',x+7+n*(w-14)/2,cubicle_y,(w-22)/2,15,'#c3d0c2',
-                      identifier+f'-cubicle-{n}','衛浴隔間',stroke=EDGE,width=.6)
-            self.blocked(identifier+f'隔間{n}',x+12+n*(w-14)/2,cubicle_y+5)
-        self.rect('牆面',x+7,basin_y,16,5,'#a3b7ad',identifier+'-basin','洗手台')
-        self.blocked(identifier+'洗手台',x+14,basin_y+2)
+                       color=SEALED_ROOM_COLOR,center=(x+w/2,y+h/2),size=6)
         self.a.inventory['restrooms']+=1
 
     def payment_machine(self,x,y,width,identifier,location,dual=False):
@@ -214,7 +212,9 @@ def main_1f():
     t.a.probes=[{'name':'104旁機器不能穿越','start':[244,1424],
                   'direction':[-1,0],'seconds':1,'max_displacement':19},
                  {'name':'紅線修正外牆禁止穿越','start':[199,1480],
-                  'direction':[-1,0],'seconds':1,'max_displacement':7}]
+                  'direction':[-1,0],'seconds':1,'max_displacement':7},
+                 {'name':'一般辦公室109不可直接進入','start':[252,580],
+                  'direction':[1,0],'seconds':1,'max_displacement':28}]
     t.a.closeups=[{'name':'109繳費機與展區','center':[342,817],'zoom':3.2,'size':[1050,1000]},
                  {'name':'104繳費機及修正外牆','center':[244,1460],'zoom':4,'size':[1000,1000]}]
     return t.finish((247,810))
@@ -234,10 +234,9 @@ def auditorium_1f():
     t.toilet(930,300,85,90,'auditorium-men','男洗手間')
     t.toilet(1015,300,85,90,'auditorium-women','女洗手間')
     t.stairs(930,440,170,120,'auditorium-curved-stairs','right',515,curved=True)
-    t.room([(1180,60),(1450,60),(1450,490),(1180,490)],
-           'room-114','114\n合勤演藝廳',{2:[(1225,490,60),(1415,490,26)]},center=(1290,285),size=11)
+    t.room([(1180,60),(1390,60),(1390,490),(1180,490)],
+           'room-114','114\n合勤演藝廳',{2:[(1225,490,60)]},center=(1285,285),size=11)
     # The source shows an east stair aisle, but no auditorium furniture plan.
-    t.wall(1390,60,1390,320,'auditorium-stair-partition')
     t.a.stairs(*t.p(1395,70),49,100,'auditorium-east-stair',True)
     t.label('樓梯',1419,185,6)
     t.walk('演藝廳東側樓梯',1418,195)
@@ -251,7 +250,7 @@ def auditorium_1f():
     t.blocked('演藝廳櫃檯',1320,511)
     t.label('櫃檯',1350,523,6)
     t.a.inventory['counters']+=1
-    for name,x,y in [('西側入口內',640,430),('人事室東側梯廳',945,414),
+    for name,x,y in [('人事室東側梯廳',945,414),
                      ('梯廁前廳',1120,420),('北入口內',1140,355),
                      ('南入口內',1140,543),('演藝廳前廳',1250,535),
                      ('東側入口內',1435,520)]:
@@ -383,7 +382,7 @@ def second_floor_northeast(t):
            'room-233-234','233／234\n教學發展中心',
            {2:[],4:[(1220,440,44)],1:[(1390,360,26)]},center=(1285,240),size=10)
     t.rectangle(1280,490,170,160,'room-235','235\n性別平等教育\n委員會','top',1350,gap=30,size=7)
-    t.rectangle(650,420,300,140,'northeast-2f-public-room','','top',700,gap=36,center=(735,480))
+    t.rectangle(650,420,300,140,'northeast-2f-public-room','','top',700,gap=36,center=(735,480),sealed=False)
     t.a.stairs(800,508,140,38,'northeast-2f-west-flight',False)
     t.rect('牆面',810,525,120,3,EDGE,'northeast-2f-west-flight-divider')
     t.blocked('二樓東北側直梯中隔',850,526)
@@ -431,10 +430,9 @@ def second_floor_southeast(t):
     t.a.stairs(1395,1560,49,100,'southeast-2f-east-lower-flight',True)
     t.a.inventory['stairs']+=1
     for name,x,y in [('二樓東南棟西廳',640,1742),('事務組前廳',860,1585),
-                     ('二樓東南棟中廳',855,1680),('220室門前廳',1110,1690),
+                     ('二樓東南棟中廳',855,1680),('220室門前廳',1010,1680),
                      ('二樓東南棟橫廊',1100,1742),('218室門前廊',1215,1735),
-                     ('215室西側通路',780,1880),('217室東側通路',1420,1870),
-                     ('東南棟東側梯平台',1420,1535)]:
+                     ('215室西側通路',780,1880)]:
         t.walk(name,x,y)
 
 

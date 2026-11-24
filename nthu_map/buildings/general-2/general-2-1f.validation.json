@@ -5,11 +5,6 @@
   ],
   "radius": 1,
   "no_checkpoints": false,
-  "required_checkpoint_names": [
-    "第二綜合大樓1", "第二綜合大樓2", "第二綜合大樓3",
-    "第二綜合大樓2樓1", "第二綜合大樓2樓2", "第二綜合大樓2樓3",
-    "選擇樓層1", "選擇樓層2", "選擇樓層3"
-  ],
   "walkable_points": [
     {
       "name": "藝術中心入口前",
@@ -100,328 +95,6 @@
       "point": [
         1030,
         305
-      ]
-    },
-    {
-      "name": "detail-unnumbered-northwest門前2-0",
-      "point": [
-        1483.8,
-        207.25
-      ]
-    },
-    {
-      "name": "detail-unnumbered-northwest室內2-0",
-      "point": [
-        1483.8,
-        200.75
-      ]
-    },
-    {
-      "name": "detail-unnumbered-northwest室內",
-      "point": [
-        1480.55,
-        158.5
-      ]
-    },
-    {
-      "name": "detail-101門前4-0",
-      "point": [
-        1557.25,
-        207.25
-      ]
-    },
-    {
-      "name": "detail-101室內4-0",
-      "point": [
-        1557.25,
-        200.75
-      ]
-    },
-    {
-      "name": "detail-101室內",
-      "point": [
-        1557.25,
-        158.5
-      ]
-    },
-    {
-      "name": "detail-102門前2-0",
-      "point": [
-        1727.55,
-        285.25
-      ]
-    },
-    {
-      "name": "detail-102室內2-0",
-      "point": [
-        1727.55,
-        278.75
-      ]
-    },
-    {
-      "name": "detail-102室內",
-      "point": [
-        1682.05,
-        197.5
-      ]
-    },
-    {
-      "name": "detail-103門前2-0",
-      "point": [
-        1905.0,
-        285.25
-      ]
-    },
-    {
-      "name": "detail-103室內2-0",
-      "point": [
-        1905.0,
-        278.75
-      ]
-    },
-    {
-      "name": "detail-103門前2-1",
-      "point": [
-        1765.25,
-        285.25
-      ]
-    },
-    {
-      "name": "detail-103室內2-1",
-      "point": [
-        1765.25,
-        278.75
-      ]
-    },
-    {
-      "name": "detail-103室內",
-      "point": [
-        1833.5,
-        194.25
-      ]
-    },
-    {
-      "name": "detail-104門前4-0",
-      "point": [
-        1937.5,
-        285.25
-      ]
-    },
-    {
-      "name": "detail-104室內4-0",
-      "point": [
-        1937.5,
-        278.75
-      ]
-    },
-    {
-      "name": "detail-104室內",
-      "point": [
-        2022.0,
-        181.25
-      ]
-    },
-    {
-      "name": "detail-105門前3-0",
-      "point": [
-        1957.0,
-        525.75
-      ]
-    },
-    {
-      "name": "detail-105室內3-0",
-      "point": [
-        1963.5,
-        525.75
-      ]
-    },
-    {
-      "name": "detail-105門前3-1",
-      "point": [
-        1957.0,
-        298.25
-      ]
-    },
-    {
-      "name": "detail-105室內3-1",
-      "point": [
-        1963.5,
-        298.25
-      ]
-    },
-    {
-      "name": "detail-105室內",
-      "point": [
-        2035.0,
-        399.0
-      ]
-    },
-    {
-      "name": "detail-106門前3-0",
-      "point": [
-        1957.0,
-        590.75
-      ]
-    },
-    {
-      "name": "detail-106室內3-0",
-      "point": [
-        1963.5,
-        590.75
-      ]
-    },
-    {
-      "name": "detail-106室內",
-      "point": [
-        2033.375,
-        572.875
-      ]
-    },
-    {
-      "name": "detail-107門前1-0",
-      "point": [
-        1923.2,
-        642.75
-      ]
-    },
-    {
-      "name": "detail-107室內1-0",
-      "point": [
-        1916.7,
-        642.75
-      ]
-    },
-    {
-      "name": "detail-107室內",
-      "point": [
-        1852.35,
-        641.125
-      ]
-    },
-    {
-      "name": "detail-108門前0-0",
-      "point": [
-        1567.0,
-        587.5
-      ]
-    },
-    {
-      "name": "detail-108室內0-0",
-      "point": [
-        1567.0,
-        594.0
-      ]
-    },
-    {
-      "name": "detail-108門前2-0",
-      "point": [
-        1770.45,
-        603.75
-      ]
-    },
-    {
-      "name": "detail-108室內2-0",
-      "point": [
-        1770.45,
-        610.25
-      ]
-    },
-    {
-      "name": "detail-108室內",
-      "point": [
-        1664.5,
-        688.25
-      ]
-    },
-    {
-      "name": "detail-109門前0-0",
-      "point": [
-        1479.25,
-        535.5
-      ]
-    },
-    {
-      "name": "detail-109室內0-0",
-      "point": [
-        1479.25,
-        542.0
-      ]
-    },
-    {
-      "name": "detail-109門前1-0",
-      "point": [
-        1554.0,
-        555.0
-      ]
-    },
-    {
-      "name": "detail-109室內1-0",
-      "point": [
-        1547.5,
-        555.0
-      ]
-    },
-    {
-      "name": "detail-109室內",
-      "point": [
-        1505.25,
-        668.75
-      ]
-    },
-    {
-      "name": "detail-unnumbered-west門前2-0",
-      "point": [
-        1479.25,
-        542.0
-      ]
-    },
-    {
-      "name": "detail-unnumbered-west室內2-0",
-      "point": [
-        1479.25,
-        535.5
-      ]
-    },
-    {
-      "name": "detail-unnumbered-west室內",
-      "point": [
-        1506.875,
-        488.375
-      ]
-    },
-    {
-      "name": "detail-110門前3-0",
-      "point": [
-        1596.25,
-        525.75
-      ]
-    },
-    {
-      "name": "detail-110室內3-0",
-      "point": [
-        1602.75,
-        525.75
-      ]
-    },
-    {
-      "name": "detail-110門前3-1",
-      "point": [
-        1596.25,
-        347.0
-      ]
-    },
-    {
-      "name": "detail-110室內3-1",
-      "point": [
-        1602.75,
-        347.0
-      ]
-    },
-    {
-      "name": "detail-110室內",
-      "point": [
-        1693.75,
-        438.0
       ]
     },
     {
@@ -516,62 +189,6 @@
       ]
     },
     {
-      "name": "detail-tea門前1-0",
-      "point": [
-        1923.2,
-        477.0
-      ]
-    },
-    {
-      "name": "detail-tea室內1-0",
-      "point": [
-        1916.7,
-        477.0
-      ]
-    },
-    {
-      "name": "detail-tea門前3-0",
-      "point": [
-        1830.25,
-        464.0
-      ]
-    },
-    {
-      "name": "detail-tea室內3-0",
-      "point": [
-        1836.75,
-        464.0
-      ]
-    },
-    {
-      "name": "detail-tea室內",
-      "point": [
-        1878.35,
-        465.95
-      ]
-    },
-    {
-      "name": "detail-side-steps門前1-0",
-      "point": [
-        1836.75,
-        464.0
-      ]
-    },
-    {
-      "name": "detail-side-steps室內1-0",
-      "point": [
-        1830.25,
-        464.0
-      ]
-    },
-    {
-      "name": "detail-side-steps室內",
-      "point": [
-        1809.45,
-        465.95
-      ]
-    },
-    {
       "name": "交誼區",
       "point": [
         1859.5,
@@ -590,41 +207,6 @@
       "point": [
         1859.5,
         555.0
-      ]
-    },
-    {
-      "name": "detail-south-store門前1-0",
-      "point": [
-        1888.75,
-        691.5
-      ]
-    },
-    {
-      "name": "detail-south-store室內1-0",
-      "point": [
-        1882.25,
-        691.5
-      ]
-    },
-    {
-      "name": "detail-south-store室內",
-      "point": [
-        1835.125,
-        692.475
-      ]
-    },
-    {
-      "name": "detail-south-stairs門前1-0",
-      "point": [
-        1882.25,
-        691.5
-      ]
-    },
-    {
-      "name": "detail-south-stairs室內1-0",
-      "point": [
-        1888.75,
-        691.5
       ]
     },
     {
@@ -667,258 +249,6 @@
       "point": [
         1950.5,
         743.5
-      ]
-    },
-    {
-      "name": "detail-men門前3-0",
-      "point": [
-        1983.0,
-        620.0
-      ]
-    },
-    {
-      "name": "detail-men室內3-0",
-      "point": [
-        1989.5,
-        620.0
-      ]
-    },
-    {
-      "name": "detail-men室內",
-      "point": [
-        2031.75,
-        623.25
-      ]
-    },
-    {
-      "name": "detail-accessible門前0-0",
-      "point": [
-        2015.5,
-        637.55
-      ]
-    },
-    {
-      "name": "detail-accessible室內0-0",
-      "point": [
-        2015.5,
-        644.05
-      ]
-    },
-    {
-      "name": "detail-accessible室內",
-      "point": [
-        2015.5,
-        647.3
-      ]
-    },
-    {
-      "name": "detail-men-stall-0門前0-0",
-      "point": [
-        2055.039,
-        637.55
-      ]
-    },
-    {
-      "name": "detail-men-stall-0室內0-0",
-      "point": [
-        2055.039,
-        644.05
-      ]
-    },
-    {
-      "name": "detail-men-stall-0室內",
-      "point": [
-        2055.039,
-        647.3
-      ]
-    },
-    {
-      "name": "detail-men-stall-1門前0-0",
-      "point": [
-        2075.625,
-        637.55
-      ]
-    },
-    {
-      "name": "detail-men-stall-1室內0-0",
-      "point": [
-        2075.625,
-        644.05
-      ]
-    },
-    {
-      "name": "detail-men-stall-1室內",
-      "point": [
-        2075.625,
-        647.3
-      ]
-    },
-    {
-      "name": "detail-men-stall-2門前0-0",
-      "point": [
-        2096.211,
-        637.55
-      ]
-    },
-    {
-      "name": "detail-men-stall-2室內0-0",
-      "point": [
-        2096.211,
-        644.05
-      ]
-    },
-    {
-      "name": "detail-men-stall-2室內",
-      "point": [
-        2096.211,
-        647.3
-      ]
-    },
-    {
-      "name": "detail-women門前3-0",
-      "point": [
-        1983.0,
-        717.5
-      ]
-    },
-    {
-      "name": "detail-women室內3-0",
-      "point": [
-        1989.5,
-        717.5
-      ]
-    },
-    {
-      "name": "detail-women室內",
-      "point": [
-        2010.3,
-        737.0
-      ]
-    },
-    {
-      "name": "detail-women-north-0門前2-0",
-      "point": [
-        2055.039,
-        707.75
-      ]
-    },
-    {
-      "name": "detail-women-north-0室內2-0",
-      "point": [
-        2055.039,
-        701.25
-      ]
-    },
-    {
-      "name": "detail-women-north-0室內",
-      "point": [
-        2055.039,
-        698.0
-      ]
-    },
-    {
-      "name": "detail-women-south-0門前0-0",
-      "point": [
-        2055.039,
-        730.5
-      ]
-    },
-    {
-      "name": "detail-women-south-0室內0-0",
-      "point": [
-        2055.039,
-        737.0
-      ]
-    },
-    {
-      "name": "detail-women-south-0室內",
-      "point": [
-        2055.039,
-        740.25
-      ]
-    },
-    {
-      "name": "detail-women-north-1門前2-0",
-      "point": [
-        2075.625,
-        707.75
-      ]
-    },
-    {
-      "name": "detail-women-north-1室內2-0",
-      "point": [
-        2075.625,
-        701.25
-      ]
-    },
-    {
-      "name": "detail-women-north-1室內",
-      "point": [
-        2075.625,
-        698.0
-      ]
-    },
-    {
-      "name": "detail-women-south-1門前0-0",
-      "point": [
-        2075.625,
-        730.5
-      ]
-    },
-    {
-      "name": "detail-women-south-1室內0-0",
-      "point": [
-        2075.625,
-        737.0
-      ]
-    },
-    {
-      "name": "detail-women-south-1室內",
-      "point": [
-        2075.625,
-        740.25
-      ]
-    },
-    {
-      "name": "detail-women-north-2門前2-0",
-      "point": [
-        2096.211,
-        707.75
-      ]
-    },
-    {
-      "name": "detail-women-north-2室內2-0",
-      "point": [
-        2096.211,
-        701.25
-      ]
-    },
-    {
-      "name": "detail-women-north-2室內",
-      "point": [
-        2096.211,
-        698.0
-      ]
-    },
-    {
-      "name": "detail-women-south-2門前0-0",
-      "point": [
-        2096.211,
-        730.5
-      ]
-    },
-    {
-      "name": "detail-women-south-2室內0-0",
-      "point": [
-        2096.211,
-        737.0
-      ]
-    },
-    {
-      "name": "detail-women-south-2室內",
-      "point": [
-        2096.211,
-        740.25
       ]
     },
     {
@@ -1064,6 +394,90 @@
       ]
     },
     {
+      "name": "detail-unnumbered-northwest內部",
+      "point": [
+        1480.55,
+        158.5
+      ]
+    },
+    {
+      "name": "detail-101內部",
+      "point": [
+        1557.25,
+        158.5
+      ]
+    },
+    {
+      "name": "detail-102內部",
+      "point": [
+        1682.05,
+        197.5
+      ]
+    },
+    {
+      "name": "detail-103內部",
+      "point": [
+        1833.5,
+        194.25
+      ]
+    },
+    {
+      "name": "detail-104內部",
+      "point": [
+        2022.0,
+        181.25
+      ]
+    },
+    {
+      "name": "detail-105內部",
+      "point": [
+        2035.0,
+        399.0
+      ]
+    },
+    {
+      "name": "detail-106內部",
+      "point": [
+        2033.375,
+        572.875
+      ]
+    },
+    {
+      "name": "detail-107內部",
+      "point": [
+        1852.35,
+        641.125
+      ]
+    },
+    {
+      "name": "detail-108內部",
+      "point": [
+        1664.5,
+        688.25
+      ]
+    },
+    {
+      "name": "detail-109內部",
+      "point": [
+        1505.25,
+        668.75
+      ]
+    },
+    {
+      "name": "detail-unnumbered-west內部",
+      "point": [
+        1506.55,
+        488.05
+      ]
+    },
+    {
+      "name": "detail-110內部",
+      "point": [
+        1693.75,
+        438.0
+      ]
+    },
+    {
       "name": "101 門外矮台",
       "point": [
         1531.25,
@@ -1099,6 +513,27 @@
       ]
     },
     {
+      "name": "detail-tea內部",
+      "point": [
+        1878.35,
+        465.95
+      ]
+    },
+    {
+      "name": "detail-side-steps內部",
+      "point": [
+        1809.45,
+        465.95
+      ]
+    },
+    {
+      "name": "detail-south-store內部",
+      "point": [
+        1835.125,
+        692.475
+      ]
+    },
+    {
       "name": "南側樓梯中隔",
       "point": [
         1840.0,
@@ -1106,80 +541,17 @@
       ]
     },
     {
-      "name": "detail-accessible馬桶",
+      "name": "detail-men內部",
       "point": [
-        2000.55,
-        669.4
+        2046.05,
+        642.1
       ]
     },
     {
-      "name": "detail-men-stall-0馬桶",
+      "name": "detail-women內部",
       "point": [
-        2055.039,
-        669.4
-      ]
-    },
-    {
-      "name": "detail-men-stall-1馬桶",
-      "point": [
-        2075.625,
-        669.4
-      ]
-    },
-    {
-      "name": "detail-men-stall-2馬桶",
-      "point": [
-        2096.211,
-        669.4
-      ]
-    },
-    {
-      "name": "detail-women-north-0馬桶",
-      "point": [
-        2055.039,
-        685.0
-      ]
-    },
-    {
-      "name": "detail-women-south-0馬桶",
-      "point": [
-        2055.039,
-        755.2
-      ]
-    },
-    {
-      "name": "detail-women-north-1馬桶",
-      "point": [
-        2075.625,
-        685.0
-      ]
-    },
-    {
-      "name": "detail-women-south-1馬桶",
-      "point": [
-        2075.625,
-        755.2
-      ]
-    },
-    {
-      "name": "detail-women-north-2馬桶",
-      "point": [
-        2096.211,
-        685.0
-      ]
-    },
-    {
-      "name": "detail-women-south-2馬桶",
-      "point": [
-        2096.211,
-        755.2
-      ]
-    },
-    {
-      "name": "女洗手間洗手台",
-      "point": [
-        2010.95,
-        689.55
+        2046.05,
+        720.1
       ]
     }
   ],
@@ -1283,328 +655,6 @@
           ]
         },
         {
-          "name": "detail-unnumbered-northwest門前2-0",
-          "point": [
-            1483.8,
-            207.25
-          ]
-        },
-        {
-          "name": "detail-unnumbered-northwest室內2-0",
-          "point": [
-            1483.8,
-            200.75
-          ]
-        },
-        {
-          "name": "detail-unnumbered-northwest室內",
-          "point": [
-            1480.55,
-            158.5
-          ]
-        },
-        {
-          "name": "detail-101門前4-0",
-          "point": [
-            1557.25,
-            207.25
-          ]
-        },
-        {
-          "name": "detail-101室內4-0",
-          "point": [
-            1557.25,
-            200.75
-          ]
-        },
-        {
-          "name": "detail-101室內",
-          "point": [
-            1557.25,
-            158.5
-          ]
-        },
-        {
-          "name": "detail-102門前2-0",
-          "point": [
-            1727.55,
-            285.25
-          ]
-        },
-        {
-          "name": "detail-102室內2-0",
-          "point": [
-            1727.55,
-            278.75
-          ]
-        },
-        {
-          "name": "detail-102室內",
-          "point": [
-            1682.05,
-            197.5
-          ]
-        },
-        {
-          "name": "detail-103門前2-0",
-          "point": [
-            1905.0,
-            285.25
-          ]
-        },
-        {
-          "name": "detail-103室內2-0",
-          "point": [
-            1905.0,
-            278.75
-          ]
-        },
-        {
-          "name": "detail-103門前2-1",
-          "point": [
-            1765.25,
-            285.25
-          ]
-        },
-        {
-          "name": "detail-103室內2-1",
-          "point": [
-            1765.25,
-            278.75
-          ]
-        },
-        {
-          "name": "detail-103室內",
-          "point": [
-            1833.5,
-            194.25
-          ]
-        },
-        {
-          "name": "detail-104門前4-0",
-          "point": [
-            1937.5,
-            285.25
-          ]
-        },
-        {
-          "name": "detail-104室內4-0",
-          "point": [
-            1937.5,
-            278.75
-          ]
-        },
-        {
-          "name": "detail-104室內",
-          "point": [
-            2022.0,
-            181.25
-          ]
-        },
-        {
-          "name": "detail-105門前3-0",
-          "point": [
-            1957.0,
-            525.75
-          ]
-        },
-        {
-          "name": "detail-105室內3-0",
-          "point": [
-            1963.5,
-            525.75
-          ]
-        },
-        {
-          "name": "detail-105門前3-1",
-          "point": [
-            1957.0,
-            298.25
-          ]
-        },
-        {
-          "name": "detail-105室內3-1",
-          "point": [
-            1963.5,
-            298.25
-          ]
-        },
-        {
-          "name": "detail-105室內",
-          "point": [
-            2035.0,
-            399.0
-          ]
-        },
-        {
-          "name": "detail-106門前3-0",
-          "point": [
-            1957.0,
-            590.75
-          ]
-        },
-        {
-          "name": "detail-106室內3-0",
-          "point": [
-            1963.5,
-            590.75
-          ]
-        },
-        {
-          "name": "detail-106室內",
-          "point": [
-            2033.375,
-            572.875
-          ]
-        },
-        {
-          "name": "detail-107門前1-0",
-          "point": [
-            1923.2,
-            642.75
-          ]
-        },
-        {
-          "name": "detail-107室內1-0",
-          "point": [
-            1916.7,
-            642.75
-          ]
-        },
-        {
-          "name": "detail-107室內",
-          "point": [
-            1852.35,
-            641.125
-          ]
-        },
-        {
-          "name": "detail-108門前0-0",
-          "point": [
-            1567.0,
-            587.5
-          ]
-        },
-        {
-          "name": "detail-108室內0-0",
-          "point": [
-            1567.0,
-            594.0
-          ]
-        },
-        {
-          "name": "detail-108門前2-0",
-          "point": [
-            1770.45,
-            603.75
-          ]
-        },
-        {
-          "name": "detail-108室內2-0",
-          "point": [
-            1770.45,
-            610.25
-          ]
-        },
-        {
-          "name": "detail-108室內",
-          "point": [
-            1664.5,
-            688.25
-          ]
-        },
-        {
-          "name": "detail-109門前0-0",
-          "point": [
-            1479.25,
-            535.5
-          ]
-        },
-        {
-          "name": "detail-109室內0-0",
-          "point": [
-            1479.25,
-            542.0
-          ]
-        },
-        {
-          "name": "detail-109門前1-0",
-          "point": [
-            1554.0,
-            555.0
-          ]
-        },
-        {
-          "name": "detail-109室內1-0",
-          "point": [
-            1547.5,
-            555.0
-          ]
-        },
-        {
-          "name": "detail-109室內",
-          "point": [
-            1505.25,
-            668.75
-          ]
-        },
-        {
-          "name": "detail-unnumbered-west門前2-0",
-          "point": [
-            1479.25,
-            542.0
-          ]
-        },
-        {
-          "name": "detail-unnumbered-west室內2-0",
-          "point": [
-            1479.25,
-            535.5
-          ]
-        },
-        {
-          "name": "detail-unnumbered-west室內",
-          "point": [
-            1506.875,
-            488.375
-          ]
-        },
-        {
-          "name": "detail-110門前3-0",
-          "point": [
-            1596.25,
-            525.75
-          ]
-        },
-        {
-          "name": "detail-110室內3-0",
-          "point": [
-            1602.75,
-            525.75
-          ]
-        },
-        {
-          "name": "detail-110門前3-1",
-          "point": [
-            1596.25,
-            347.0
-          ]
-        },
-        {
-          "name": "detail-110室內3-1",
-          "point": [
-            1602.75,
-            347.0
-          ]
-        },
-        {
-          "name": "detail-110室內",
-          "point": [
-            1693.75,
-            438.0
-          ]
-        },
-        {
           "name": "入口內側",
           "point": [
             1524.75,
@@ -1696,62 +746,6 @@
           ]
         },
         {
-          "name": "detail-tea門前1-0",
-          "point": [
-            1923.2,
-            477.0
-          ]
-        },
-        {
-          "name": "detail-tea室內1-0",
-          "point": [
-            1916.7,
-            477.0
-          ]
-        },
-        {
-          "name": "detail-tea門前3-0",
-          "point": [
-            1830.25,
-            464.0
-          ]
-        },
-        {
-          "name": "detail-tea室內3-0",
-          "point": [
-            1836.75,
-            464.0
-          ]
-        },
-        {
-          "name": "detail-tea室內",
-          "point": [
-            1878.35,
-            465.95
-          ]
-        },
-        {
-          "name": "detail-side-steps門前1-0",
-          "point": [
-            1836.75,
-            464.0
-          ]
-        },
-        {
-          "name": "detail-side-steps室內1-0",
-          "point": [
-            1830.25,
-            464.0
-          ]
-        },
-        {
-          "name": "detail-side-steps室內",
-          "point": [
-            1809.45,
-            465.95
-          ]
-        },
-        {
           "name": "交誼區",
           "point": [
             1859.5,
@@ -1770,41 +764,6 @@
           "point": [
             1859.5,
             555.0
-          ]
-        },
-        {
-          "name": "detail-south-store門前1-0",
-          "point": [
-            1888.75,
-            691.5
-          ]
-        },
-        {
-          "name": "detail-south-store室內1-0",
-          "point": [
-            1882.25,
-            691.5
-          ]
-        },
-        {
-          "name": "detail-south-store室內",
-          "point": [
-            1835.125,
-            692.475
-          ]
-        },
-        {
-          "name": "detail-south-stairs門前1-0",
-          "point": [
-            1882.25,
-            691.5
-          ]
-        },
-        {
-          "name": "detail-south-stairs室內1-0",
-          "point": [
-            1888.75,
-            691.5
           ]
         },
         {
@@ -1847,258 +806,6 @@
           "point": [
             1950.5,
             743.5
-          ]
-        },
-        {
-          "name": "detail-men門前3-0",
-          "point": [
-            1983.0,
-            620.0
-          ]
-        },
-        {
-          "name": "detail-men室內3-0",
-          "point": [
-            1989.5,
-            620.0
-          ]
-        },
-        {
-          "name": "detail-men室內",
-          "point": [
-            2031.75,
-            623.25
-          ]
-        },
-        {
-          "name": "detail-accessible門前0-0",
-          "point": [
-            2015.5,
-            637.55
-          ]
-        },
-        {
-          "name": "detail-accessible室內0-0",
-          "point": [
-            2015.5,
-            644.05
-          ]
-        },
-        {
-          "name": "detail-accessible室內",
-          "point": [
-            2015.5,
-            647.3
-          ]
-        },
-        {
-          "name": "detail-men-stall-0門前0-0",
-          "point": [
-            2055.039,
-            637.55
-          ]
-        },
-        {
-          "name": "detail-men-stall-0室內0-0",
-          "point": [
-            2055.039,
-            644.05
-          ]
-        },
-        {
-          "name": "detail-men-stall-0室內",
-          "point": [
-            2055.039,
-            647.3
-          ]
-        },
-        {
-          "name": "detail-men-stall-1門前0-0",
-          "point": [
-            2075.625,
-            637.55
-          ]
-        },
-        {
-          "name": "detail-men-stall-1室內0-0",
-          "point": [
-            2075.625,
-            644.05
-          ]
-        },
-        {
-          "name": "detail-men-stall-1室內",
-          "point": [
-            2075.625,
-            647.3
-          ]
-        },
-        {
-          "name": "detail-men-stall-2門前0-0",
-          "point": [
-            2096.211,
-            637.55
-          ]
-        },
-        {
-          "name": "detail-men-stall-2室內0-0",
-          "point": [
-            2096.211,
-            644.05
-          ]
-        },
-        {
-          "name": "detail-men-stall-2室內",
-          "point": [
-            2096.211,
-            647.3
-          ]
-        },
-        {
-          "name": "detail-women門前3-0",
-          "point": [
-            1983.0,
-            717.5
-          ]
-        },
-        {
-          "name": "detail-women室內3-0",
-          "point": [
-            1989.5,
-            717.5
-          ]
-        },
-        {
-          "name": "detail-women室內",
-          "point": [
-            2010.3,
-            737.0
-          ]
-        },
-        {
-          "name": "detail-women-north-0門前2-0",
-          "point": [
-            2055.039,
-            707.75
-          ]
-        },
-        {
-          "name": "detail-women-north-0室內2-0",
-          "point": [
-            2055.039,
-            701.25
-          ]
-        },
-        {
-          "name": "detail-women-north-0室內",
-          "point": [
-            2055.039,
-            698.0
-          ]
-        },
-        {
-          "name": "detail-women-south-0門前0-0",
-          "point": [
-            2055.039,
-            730.5
-          ]
-        },
-        {
-          "name": "detail-women-south-0室內0-0",
-          "point": [
-            2055.039,
-            737.0
-          ]
-        },
-        {
-          "name": "detail-women-south-0室內",
-          "point": [
-            2055.039,
-            740.25
-          ]
-        },
-        {
-          "name": "detail-women-north-1門前2-0",
-          "point": [
-            2075.625,
-            707.75
-          ]
-        },
-        {
-          "name": "detail-women-north-1室內2-0",
-          "point": [
-            2075.625,
-            701.25
-          ]
-        },
-        {
-          "name": "detail-women-north-1室內",
-          "point": [
-            2075.625,
-            698.0
-          ]
-        },
-        {
-          "name": "detail-women-south-1門前0-0",
-          "point": [
-            2075.625,
-            730.5
-          ]
-        },
-        {
-          "name": "detail-women-south-1室內0-0",
-          "point": [
-            2075.625,
-            737.0
-          ]
-        },
-        {
-          "name": "detail-women-south-1室內",
-          "point": [
-            2075.625,
-            740.25
-          ]
-        },
-        {
-          "name": "detail-women-north-2門前2-0",
-          "point": [
-            2096.211,
-            707.75
-          ]
-        },
-        {
-          "name": "detail-women-north-2室內2-0",
-          "point": [
-            2096.211,
-            701.25
-          ]
-        },
-        {
-          "name": "detail-women-north-2室內",
-          "point": [
-            2096.211,
-            698.0
-          ]
-        },
-        {
-          "name": "detail-women-south-2門前0-0",
-          "point": [
-            2096.211,
-            730.5
-          ]
-        },
-        {
-          "name": "detail-women-south-2室內0-0",
-          "point": [
-            2096.211,
-            737.0
-          ]
-        },
-        {
-          "name": "detail-women-south-2室內",
-          "point": [
-            2096.211,
-            740.25
           ]
         },
         {
@@ -2159,6 +866,19 @@
       ],
       "seconds": 2,
       "max_displacement": 34
+    },
+    {
+      "name": "一般教室103不可直接進入",
+      "start": [
+        1833.5,
+        308.0
+      ],
+      "direction": [
+        0,
+        -1
+      ],
+      "seconds": 1,
+      "max_displacement": 30
     }
   ],
   "disconnected_pairs": [],
@@ -2214,12 +934,22 @@
   ],
   "inventory": {
     "colored_areas": 1,
-    "rooms": 30,
-    "stairs": 5,
+    "rooms": 20,
+    "stairs": 4,
     "shafts": 3,
     "curved_fixtures": 1,
     "open_lounges": 1,
-    "toilet_cubicles": 10,
-    "washbasins": 1
-  }
+    "restrooms": 2
+  },
+  "required_checkpoint_names": [
+    "第二綜合大樓1",
+    "第二綜合大樓2",
+    "第二綜合大樓3",
+    "第二綜合大樓2樓1",
+    "第二綜合大樓2樓2",
+    "第二綜合大樓2樓3",
+    "選擇樓層1",
+    "選擇樓層2",
+    "選擇樓層3"
+  ]
 }

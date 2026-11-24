@@ -5,7 +5,7 @@ import pygame
 
 from .scenes import SERVICE_POINTS
 from .navigation import Navigator
-from .course import CLASS_SCENE, LECTURE, AFTER_CLASS_STORY
+from .course import CLASS_SCENE, LECTURE, AFTER_CLASS_STORY, classroom_seat
 from .payment_kiosk import PaymentKiosk
 from .dorm import ROOM_SCENE, desk_position
 
@@ -19,62 +19,72 @@ class Interaction:
 
 
 class WorldActions:
-    def __init__(self, scenes, progress, present):
+    def __init__(self, scenes, progress, present, on_alarm=None, on_sit=None):
         self.scenes = scenes
         self.progress = progress
         self.present = present
+        self.on_alarm = on_alarm
+        self.on_sit = on_sit
         self.navigator = Navigator(scenes)
         self.kiosk = PaymentKiosk(self)
         self.desk = desk_position(scenes)
+        self.seat, self.seat_chair = classroom_seat(scenes)
+        self.seated_in_class = False
 
-    def navigation(self):
+    def _navigation_target(self):
         p, s, e = self.progress, self.scenes, self.progress.english
         if p.finished:
             return None
-        if p.ending_available and self.desk is not None:
-            return self.navigator.toward(ROOM_SCENE, self.desk, "禮齋 103 · 左下角 2 床書桌")
+        if (p.ending_available or p.ready_to_return_home) and self.desk is not None:
+            return ROOM_SCENE, self.desk, "禮齋 103 · 左下角 2 床書桌"
         if p.tracked == "campus" and not p.first.completed:
             if s.scene == CLASS_SCENE:
-                return None
+                return (CLASS_SCENE, self.seat, "空座位 · 坐下聽課") if self.seat is not None else None
             points = s.maps.get(CLASS_SCENE)
             if points is None:
                 return None
             door = next(point for point in points.checkpoints.values() if point.name == "劉炯朗館125")
-            return self.navigator.toward(CLASS_SCENE, s.portal_spawns[CLASS_SCENE, door.id], "劉炯朗館 125 · 中文課")
+            return CLASS_SCENE, s.portal_spawns[CLASS_SCENE, door.id], "劉炯朗館 125 · 中文課"
         if p.tracked == "atm" and not p.atm.completed:
-            return self.navigator.toward("campus", s.campus.atms["郵局"].entrance, "郵局 ATM")
+            return "campus", s.campus.atms["郵局"].entrance, "郵局 ATM"
         if p.tracked == "card" and not p.card.completed:
             if p.card.reported and not p.card.paid:
                 if p.cash < 200:
-                    return self.navigator.toward("campus", s.campus.atms["郵局"].entrance, "郵局 ATM · 補卡需要現金")
+                    return "campus", s.campus.atms["郵局"].entrance, "郵局 ATM · 補卡需要現金"
                 scene, name = "administration-1f-main", "繳費機1"
             elif p.card.ready:
                 scene, name = "campus-security-1f", "發卡中心"
             else:
                 return None
         elif p.tracked == "notebook" and not p.notebook.completed:
-            scene, name = "fengyun-1f", p.notebook.target_name
-        elif p.tracked == "english" and not e.accepted and "english" in e.known:
+            scene, name = p.notebook.scene_id, p.notebook.target_name
+        elif p.tracked == "english" and not e.accepted:
             if e.printed:
                 scene, name = "general-2-2f", "第二綜合大樓206"
-            elif e.family == "arrived" and "parcel" in e.known:
+            elif e.family == "arrived":
                 scene, name = "li-dorm-1f", "二區服務中心"
-            elif e.family == "collected" and e.form_filed and "printing" in e.known:
+            elif e.family == "collected" and e.form_filed:
                 scene, name = "library-1f", "影印機"
             else:
                 return None
         else:
             return None
         position = s.action_positions.get((scene, name))
-        return self.navigator.toward(scene, position, name) if position is not None else None
+        return (scene, position, name) if position is not None else None
+
+    def navigation(self):
+        target = self._navigation_target()
+        if target is None:
+            return None
+        scene, position, label = target
+        return self.navigator.toward(scene, position, label)
 
     def candidates(self):
         s, p = self.scenes, self.progress
         if s.scene == ROOM_SCENE and self.desk is not None:
             yield Interaction("desk", "我的書桌（左下角・2 床）", self.desk)
-        if s.scene == CLASS_SCENE and not p.first.completed:
-            # The lecture is audible throughout the classroom; no new SVG point is invented.
-            yield Interaction("class", "中文課", s.player.position.copy())
+        if s.scene == CLASS_SCENE and not p.first.completed and self.seat is not None:
+            yield Interaction("class", "空座位", self.seat)
         names = {
             "li-dorm-1f": {"二區服務中心": "parcel"},
             "library-1f": {"影印機": "printer"},
@@ -82,10 +92,9 @@ class WorldActions:
             "administration-1f-main": {"繳費機1": "card_payment:1", "繳費機2": "card_payment:2"},
             "campus-security-1f": {"發卡中心": "card_center"},
         }.get(s.scene, {}).copy()
-        if s.scene == "fengyun-1f" and "notebook" in p.started and not p.notebook.completed:
+        if s.scene == p.notebook.scene_id and "notebook" in p.started and not p.notebook.completed:
             names["櫃檯"] = "checkout"
-            if not p.notebook.has_notebook:
-                names["筆記本"] = "notebook_pickup"
+            names["筆記本"] = "notebook_return" if p.notebook.has_notebook else "notebook_pickup"
         for name, code in names.items():
             point = s.action_points.get(s.scene, {}).get(name)
             if point is not None:
@@ -99,8 +108,9 @@ class WorldActions:
             return None
         matches = []
         for action in self.candidates():
+            reach = 14 if action.id == "class" else 8
             touching = (action.point.touches(s.player.position, s.player.radius) if action.point is not None else
-                        s.player.position.distance_to(action.position) <= 8)
+                        s.player.position.distance_to(action.position) <= reach)
             if touching and s.active_map.can_move(s.player.position, action.position, s.player.radius):
                 matches.append(action)
         return min(matches, key=lambda action: s.player.position.distance_squared_to(action.position), default=None)
@@ -113,31 +123,62 @@ class WorldActions:
         destination = s.portal_links.get((s.scene, point.id))
         return destination if destination and destination[0] == "library-1f" else None
 
+    def bookshop_exit_gate(self):
+        s, p = self.scenes, self.progress
+        point = s.nearby_checkpoint()
+        bookshop = p.notebook.scene_id
+        if point is None or s.scene != bookshop or not p.has_unpaid_notebook:
+            return None
+        destination = s.portal_links.get((s.scene, point.id))
+        return destination if destination and destination[0] != bookshop else None
+
+    def travel_gate(self):
+        return self.library_gate() or self.bookshop_exit_gate()
+
     def before_travel(self, scene, checkpoint):
         if self.library_gate():
             if not self.progress.require_student_card("進入圖書館"):
-                self.present("圖書館入口", "學生證已遺失，請先完成掛失與補發，再回來入館。已準備的文件會保留。")
+                self.present("圖書館感應閘門", "「嗶——」閘門沒有反應。\n摸了摸口袋才發現學生證不見了……得先辦好掛失與補發才能入館。")
             else:
-                self.present("圖書館入口", "請按 B 開啟道具欄，選擇學生證並按空白鍵出示，再進入圖書館。")
+                self.present("圖書館感應閘門", "「嗶——」閘門亮起紅燈，入館需要感應學生證。\n（可按 B 開啟道具欄出示學生證）")
+            return False
+        if self.bookshop_exit_gate():
+            if self.on_alarm is not None:
+                self.on_alarm()
+            self.present(
+                "水木書苑 · 防盜門警報",
+                "「嗶——嗶——！」\n門口的防盜感應門突然響了起來！\n\n店員從櫃檯探頭說：「同學不好意思，你手上的筆記本還沒結帳喔！如果暫時不買，可以先放回原本的書架。」",
+            )
             return False
         return True
 
     @property
     def prompt(self):
-        if self.library_gate():
-            return "學生證遺失 · 空白鍵查看補發提示" if not self.progress.has_student_card else "B 道具欄 → 出示學生證入館"
+        if self.library_gate() or self.bookshop_exit_gate():
+            return None
         action = self.nearby()
         if action is None:
             return None
         if action.id == "notebook_pickup":
             return "空白鍵：拿取筆記本"
+        if action.id == "notebook_return":
+            return "空白鍵：放回筆記本"
         if action.id == "class":
-            return f"空白鍵：繼續聽中文課（{self.progress.first.lesson_index+1}/{len(LECTURE)}）"
+            if self.progress.first.lesson_index == 0:
+                return "空白鍵：坐下聽中文課"
+            return f"空白鍵：坐下繼續聽中文課（{self.progress.first.lesson_index+1}/{len(LECTURE)}）"
         if action.id == "desk":
-            return "空白鍵：整理校園生活紀錄" if self.progress.ending_available else "空白鍵：查看自己的書桌（2 床）"
+            return "空白鍵：整理校園生活紀錄" if self.progress.ending_available else "空白鍵：查看書桌（2 床）"
         if action.id.startswith("card_payment"):
             return "空白鍵：操作自動繳費機"
-        return f"空白鍵：查看{action.name} · B 出示物品"
+        return f"空白鍵：互動（{action.name}）"
+
+    def say(self, title, body, speaker, portrait, choices=(), *, cancel_label=None, progress_badge=""):
+        self.present(
+            title, body, choices,
+            cancel_label=cancel_label, kind="speech",
+            speaker=speaker, portrait=portrait, progress_badge=progress_badge,
+        )
 
     def interact(self):
         action = self.nearby()
@@ -149,76 +190,114 @@ class WorldActions:
                 self._confirm("desk", "我的校園生活紀錄", p.life_record(), "收好紀錄，結束這段校園生活",
                               lambda: "校園生活紀錄已收好。" if p.finish() else "還有待辦尚未完成。")
             else:
-                lamp = "日光燈等待維修。" if p.repair.completed else "日光燈沒有亮，可用手機報修。" if p.repair.broken else "日光燈目前正常。"
-                self.present("我的書桌 · 左下角 2 床", lamp+"\n\n七項待辦完成後，回到這張書桌整理校園生活紀錄。")
+                lamp = ("日光燈已經報修了，等派工來修就好。" if p.repair.completed else
+                        "日光燈怎麼沒有亮……先用手機的宿舍修繕系統報修吧。" if p.repair.broken else
+                        "這是我在禮齋 103 室的 2 床書桌，日光燈目前正常。")
+                done = sum(t.status.value == "已完成" for t in p.tasks())
+                total = len(p.tasks())
+                self.say("我的書桌 · 左下角 2 床",
+                         f"{lamp}\n目前待辦進度 {done} / {total} 項，等開學的事情都忙完，再回來把校園生活紀錄整理好。",
+                         "我（內心）", "protagonist")
         elif action.id.startswith("card_payment"):
             self.kiosk.open(action.id)
         elif action.id == "card_center":
-            self.present("駐警隊發卡中心", "請從道具欄出示補卡繳費收據核對並領取新卡。" if p.card.ready else p.card.objective() if p.card.lost else "學生證補發服務：完成掛失、繳費並等待製卡後，攜繳費收據領卡。")
+            self.say("駐警隊發卡中心",
+                     "新學生證已經做好囉！請出示補卡繳費收據讓我核對一下。" if p.card.ready else
+                     p.card.objective() if p.card.lost else
+                     "這裡是學生證發卡中心，完成掛失、繳費並等製卡完成後，可以憑收據來領取新卡。",
+                     "發卡中心人員", "security_staff")
         elif action.id == "class":
             self.show_class()
         elif action.id == "notebook_pickup":
             self.present("水木書苑", p.pickup_notebook())
+        elif action.id == "notebook_return":
+            self.present("水木書苑", p.return_notebook())
         elif action.id == "checkout":
-            self.present("水木書苑櫃檯", "筆記本售價 60 元。請按 B，選擇筆記本並按空白鍵交給櫃檯，再確認付款。")
+            self.say("水木書苑櫃檯", "這本筆記本 60 元，拿給我結帳就可以了。\n（按 B 開啟道具欄出示筆記本）",
+                     "水木書苑店員", "clerk")
         elif action.id == "atm":
-            self.present("郵局 ATM", "請從道具欄出示金融卡，再確認提領 500 元。" if not p.atm.completed else
-                         "已完成提款；現金與金融卡都在道具欄，不會重複提款。")
+            self.present("郵局 ATM", "ATM 螢幕顯示：「請插入金融卡」。\n（按 B 開啟道具欄出示金融卡）" if not p.atm.completed else
+                         "剛剛已經提領過 500 元現金了。")
         elif action.id == "parcel":
             if e.family == "arrived" and not p.require_student_card("領取成績單包裹"):
-                self.present("二區服務中心", "請先補發學生證，再核對身分領包裹。包裹會保留。")
+                self.say("二區服務中心", "領包裹需要核對學生證喔，等你補發完再過來領，包裹會幫你保留。",
+                         "二區服務中心人員", "dorm_staff")
                 return True
-            body = SERVICE_POINTS[self.scenes.scene][action.name]+"\n"
-            body += ("成績單包裹已到，請從道具欄出示學生證核對身分。" if e.family == "arrived" else
-                     "包裹已領取，成績單正本在道具欄。" if e.family == "collected" else
-                     "目前沒有可領取的包裹。可在手機通訊查看寄件進度，收到通知後出示學生證領取。")
-            self.present("宿舍包裹服務", body)
+            spoken = ("有你的掛號包裹到了！請出示學生證讓我核對一下身分。" if e.family == "arrived" else
+                      "你的包裹剛剛已經領走囉。" if e.family == "collected" else
+                      "目前沒有你的待領包裹喔，到貨時手機會收到通知。")
+            self.say("宿舍包裹服務", spoken, "二區服務中心人員", "dorm_staff")
         elif action.id == "printer":
-            self.present("圖書館影列印", "請先在手機查詢服務並填妥免修申請表。出示成績單正本後，再出示電子票證確認支付 2 元。" if not e.printed else
-                         "文件已影列印完成，正本、影本與申請單都已交還，不需要再次付費。")
+            self.present("圖書館影列印", "自助影列印機待機中。可放入成績單正本準備影列印，再以電子票證感應付費（共 2 元）。" if not e.printed else
+                         "所需文件都已經影列印完成了。")
         elif action.id == "english_office":
             if not e.accepted and not p.require_student_card("英文免修交件"):
-                self.present("綜二 R206", "學生證遺失，需先補辦後才能繼續正式交件。已備妥文件與檢核進度會保留。")
+                self.say("綜二 R206", "交件時需要核對學生證喔，等你補發好再過來，已準備的文件不用重做。",
+                         "綜二 R206 承辦人", "office_staff")
                 return True
-            self.present("綜二 R206 · 英文免修", e.objective()+"\n"+
-                         ("正式受理後，正本與學生證會歸還，影本與申請單會收下。請從道具欄逐一出示。" if not e.accepted else
-                          "申請審查中，受理回條可在道具欄查看。"))
+            self.say("綜二 R206 · 英文免修",
+                     "辦理英文免修請逐一出示學生證、成績單正本與影本，以及申請單喔。" if not e.accepted else
+                     "你的免修申請已經正式受理，目前正在審查中囉。",
+                     "綜二 R206 承辦人", "office_staff")
         return True
 
     def on_scene_entered(self):
-        if self.scenes.scene == CLASS_SCENE and not self.progress.first.completed:
-            self.show_class()
+        return
 
     def on_scene_changed(self, origin):
+        self.seated_in_class = False
         self.progress.repair.transition(self.progress, origin, self.scenes.scene)
 
     def show_class(self):
         s, p = self.scenes, self.progress
         if s.scene != CLASS_SCENE or p.first.completed or not s.active_map.can_stand(s.player.position, s.player.radius):
             return False
+        if self.seat is not None and s.player.position.distance_to(self.seat) > 14:
+            return False
+        self.seated_in_class = True
+        if self.on_sit is not None:
+            self.on_sit()
         index = p.first.lesson_index
         title, body = LECTURE[index]
+        spoken = body.removeprefix("老師：")
 
         def acknowledge():
             if (not s.active_map.can_stand(s.player.position, s.player.radius) or
+                    (self.seat is not None and s.player.position.distance_to(self.seat) > 14) or
                     not p.acknowledge_class(s.scene, index)):
-                self.present("中文課", "請回到劉炯朗館 125 教室繼續聽課，已聽完的部分會保留。")
+                self.seated_in_class = False
+                self.say("中文課", "先回劉炯朗館 125 教室的空座位坐下繼續聽課吧，剛剛聽完的部分都有記下來。",
+                         "我（內心）", "protagonist")
             elif p.first.completed:
-                self.present("下課後的打算", AFTER_CLASS_STORY)
+                self.seated_in_class = False
+                self.say("下課後的打算", AFTER_CLASS_STORY, "我（內心）", "protagonist")
             else:
                 self.show_class()
 
         label = "聽完說明，準備下課" if index == len(LECTURE)-1 else "聽完這段，繼續上課"
-        self.present(f"中文課 {index+1}/{len(LECTURE)} · {title}", body, [(label, acknowledge)], cancel_label="暫停聽課")
+        self.say(
+            f"中文課 {index+1}/{len(LECTURE)} · {title}",
+            spoken,
+            "中文課老師",
+            "teacher",
+            [(label, acknowledge)],
+            cancel_label="暫停聽課",
+            progress_badge=f"{index+1}/{len(LECTURE)} · {title}",
+        )
         return True
 
-    def _confirm(self, action_id, title, body, label, operation):
+    def _confirm(self, action_id, title, body, label, operation, *, result_speech=None):
         def commit():
             nearby = self.nearby()
             if nearby is None or nearby.id != action_id:
                 self.present(title, "已離開辦理位置，這次操作尚未完成。請回到互動點再試。")
             else:
-                self.present(title, operation())
+                msg = operation()
+                if result_speech is not None:
+                    speaker, portrait = result_speech
+                    self.say(title, msg, speaker, portrait)
+                else:
+                    self.present(title, msg)
         self.present(title, body, [(label, commit)])
 
     def use_item(self, item):
@@ -240,30 +319,35 @@ class WorldActions:
             else:
                 self.present("圖書館入口", "請出示學生證。這項物品已保留，沒有交出。")
             return True
+        if self.bookshop_exit_gate() and item == "notebook":
+            self.present("水木書苑出入口", "請回到「筆記本」書架把筆記本放回原位，或到「櫃檯」結帳後再離開書苑。")
+            return True
         action = self.nearby()
         if action is None:
             self.present(p.item_label(item), "附近沒有可接受這項物品的人員或設備。物品已保留。")
             return True
-        if action.id == "card_center" and item == "card_payment_receipt":
-            self.present("駐警隊發卡中心", p.card.collect(p))
+        if action.id == "notebook_return" and item == "notebook":
+            self.present("水木書苑", p.return_notebook())
+        elif action.id == "card_center" and item == "card_payment_receipt":
+            self.say("駐警隊發卡中心", p.card.collect(p), "發卡中心人員", "security_staff")
         elif action.id == "parcel" and not p.has_student_card:
             p.require_student_card("領取成績單包裹")
-            self.present("二區服務中心", "請先補發學生證，包裹與其他物品會保留。")
+            self.say("二區服務中心", "領包裹需要核對學生證喔，等你補發好再來，包裹會幫你保留。", "二區服務中心人員", "dorm_staff")
         elif action.id == "atm" and item == "bank_card":
             self._confirm("atm", "郵局 ATM", f"提款金額：500 元\n銀行餘額：{p.bank} 元\n現金：{p.cash} 元\n確認後才會扣除帳戶金額。",
                           "確認提領 500 元", p.withdraw)
         elif action.id == "checkout" and item == "notebook":
             self._confirm("checkout", "購買筆記本", f"筆記本：60 元\n目前現金：{p.cash} 元\n確認付款後，筆記本會保留在道具欄。",
-                          "確認支付 60 元", p.buy_notebook)
+                          "確認支付 60 元", p.buy_notebook, result_speech=("水木書苑店員", "clerk"))
         elif action.id == "parcel" and item == "student_card":
-            self.present("二區服務中心", p.english.collect(p))
+            self.say("二區服務中心", p.english.collect(p), "二區服務中心人員", "dorm_staff")
         elif action.id == "printer" and item == "ielts_original":
             self.present("影列印內容", p.english.load_printer(p))
         elif action.id == "printer" and item == "transit_card":
             self._confirm("printer", "影列印付款", f"成績單影本及免修申請單共 2 元\n電子票證餘額：{p.transit} 元",
                           "確認支付 2 元並列印", lambda: p.english.print_documents(p))
         elif action.id == "english_office":
-            self.present("綜二 R206 · 文件檢核", p.english.submit(p, item))
+            self.say("綜二 R206 · 文件檢核", p.english.submit(p, item), "綜二 R206 承辦人", "office_staff")
         else:
             self.present(action.name, "這裡不接受這項物品。物品已保留，請選擇正確的物品再試。")
         return True

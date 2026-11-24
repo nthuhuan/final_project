@@ -5,6 +5,37 @@ from indoor_art import EDGE, arc
 from library_art import rotate
 
 
+SEALED_ROOM_COLOR = '#e8e1d3'
+INTERACTIVE_ROOM_COLOR = '#c1c8b2'
+
+
+def sealed_room(t, vertices, identifier, doors=None, color=SEALED_ROOM_COLOR,
+                title=None, label_at=None, facade_id=None, label_name=None,
+                data_kind='sealed-room'):
+    """Draw a non-enterable room envelope on 牆面 while retaining door swings."""
+    t.polygon('地板', vertices, color, identifier + '-floor')
+    facade = t.polygon('牆面', vertices, color, facade_id or (identifier + '-facade'),
+                       label_name, EDGE, 1.6)
+    if data_kind:
+        facade.set('data-kind', data_kind)
+    for index, (start, end) in enumerate(zip(vertices, vertices[1:] + vertices[:1])):
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        length = math.hypot(dx, dy)
+        ux, uy = dx / length, dy / length
+        openings = sorted((doors or {}).get(index, ()),
+                          key=lambda p: (p[0]-start[0])*ux+(p[1]-start[1])*uy)
+        for x, y, gap in openings:
+            along = (x-start[0])*ux+(y-start[1])*uy
+            across = (x-start[0])*uy-(y-start[1])*ux
+            if abs(across) > .01 or not gap/2 <= along <= length-gap/2:
+                raise ValueError(f'{identifier}: doorway must lie within edge {index}')
+            t.a.door(*t.p(x, y), gap, vertical=not dx,
+                     flip=(dx > 0 if dx else dy > 0))
+    if title:
+        t.label(title, *label_at, 9)
+    t.a.inventory['rooms'] += 1
+
+
 def room(t, vertices, identifier, doors, color='#e5dcd0', title=None, label_at=None):
     """Trace a room's visible outline and any number of axis-aligned doorways."""
     t.polygon('地板', vertices, color, identifier + '-floor')

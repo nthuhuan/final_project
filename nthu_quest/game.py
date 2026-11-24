@@ -21,8 +21,9 @@ from .marker_labels import place_marker_label
 from .progress import Progress
 from .interactions import WorldActions
 from .hud import HUD
-from .course import CLASS_SCENE, LECTURE, COURSE_ID, GOOD_MAIL, MailDraft
+from .course import CLASS_SCENE, LECTURE, COURSE_ID, GOOD_MAIL, MailDraft, classroom_npcs
 from .dorm import ROOM_SCENE, desk_position, RepairDraft, RESIDENCE, DESCRIPTION, CAPTCHA
+from .savegame import SAVE_PATH, load_game, save_game
 
 
 def preview_progress(progress, stage):
@@ -95,7 +96,7 @@ def preview_progress(progress, stage):
             e.submit(progress, item)
 
 
-def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, font, desk=None):
+def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, font, desk=None, seat=None):
     def project(point):
         return pygame.Vector2(point)*zoom+origin
 
@@ -105,6 +106,9 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
     if (scenes.scene == ROOM_SCENE and desk is not None and
             (target is None or target[0] != ROOM_SCENE or desk.distance_to(target[1]) > 12)):
         markers.append(("我的書桌 · 左下角 2 床", desk, "#ffe59a"))
+    if (scenes.scene == CLASS_SCENE and seat is not None and
+            (target is None or target[0] != CLASS_SCENE or seat.distance_to(target[1]) > 12)):
+        markers.append(("空座位 · 坐下聽課", seat, "#ffe59a"))
     if target is not None and target[0] == scenes.scene:
         markers.append((target[2], target[1], "#ffe59a"))
     for name, point in scenes.action_points.get(scenes.scene, {}).items():
@@ -158,7 +162,6 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
                     box = label.get_rect(midbottom=project(center)+(0, -18)).inflate(12, 6)
                     pygame.draw.rect(screen, "#243c36", box, border_radius=5)
                     screen.blit(label, label.get_rect(center=box.center))
-        renderer.apply_construction(screen, zoom, origin, viewport)
     screen.set_clip(None)
 
 
@@ -235,11 +238,13 @@ def main():
                                              "repair-fault", "repair-filed", "ending"),
                         help="開發用進度預覽；省略時從新遊戲開始")
     overlays = parser.add_mutually_exclusive_group()
-    overlays.add_argument("--phone", choices=("home", "tasks", "chat", "browser", "form", "notifications", "email", "enrollment", "compose", "mail_inbox", "card_system", "card_report", "wait", "repair_home", "repair_form", "repair_track", "repair_record"))
+    overlays.add_argument("--phone", choices=("home", "tasks", "chat", "browser", "form", "notifications", "email", "enrollment", "compose", "mail_inbox", "card_system", "card_report", "wait", "repair_home", "repair_form", "repair_track", "repair_record", "guide"))
     overlays.add_argument("--inventory", action="store_true")
     loss_options = parser.add_mutually_exclusive_group()
     loss_options.add_argument("--card-loss-in", type=int, metavar="MINUTES", help="開發用：指定幾分鐘遊戲時間後遺失")
     loss_options.add_argument("--no-card-loss", action="store_true", help="開發用：停用隨機遺失")
+    parser.add_argument("--save-file", type=Path, default=None, help="指定存檔檔案路徑")
+    parser.add_argument("--new-game", action="store_true", help="忽略既有紀錄，從新遊戲開始")
     args = parser.parse_args()
     if args.card_loss_in is not None and args.card_loss_in < 0:
         parser.error("遺失時間必須為非負整數。")
@@ -301,42 +306,74 @@ def main():
         scenes.camera.update(2)
 
     progress = Progress(FirstQuest(), ATMQuest(), NotebookQuest())
-    if args.preview:
-        preview_progress(progress, args.preview)
-    # Explicit scene/quest/overlay previews remain deterministic unless loss is requested.
-    preview_mode = bool(args.preview or args.at or args.scene is not None or args.quest != 1 or args.phone or args.inventory)
-    def schedule_loss():
-        if not args.no_card_loss and (args.card_loss_in is not None or not preview_mode):
-            progress.schedule_card_loss(args.card_loss_in)
-            progress.card.tick(progress)
-    schedule_loss()
-    task_id = ("campus", "atm", "notebook", "english", "enrollment", "card", "repair")[args.quest-1]
-    if task_id == "card" and not progress.card.lost:
-        progress.card.lose(progress)
-    if task_id == "repair" and not progress.repair.broken:
-        progress.repair.transition(progress, ROOM_SCENE, "li-dorm-1f")
-        progress.repair.transition(progress, "li-dorm-1f", ROOM_SCENE)
-    progress.activate(task_id)
-    progress.track(task_id)
     ui = HUD(progress)
+    player_art = PlayerArt()
+    dev_flags = bool(args.smoke_test or args.preview or args.at or args.scene is not None
+                     or args.quest != 1 or args.phone or args.inventory
+                     or args.card_loss_in is not None or args.no_card_loss)
+    save_path = args.save_file if args.save_file is not None else SAVE_PATH
+    save_enabled = args.save_file is not None or not dev_flags
+    loaded_save = False
+    offline_remainder = 0.0
+    if save_enabled and not args.new_game:
+        loaded_save, offline_remainder, pre_offline_notes = load_game(
+            save_path, scenes, progress, ui.phone, player_art)
+        if loaded_save:
+            ui._notification_count = pre_offline_notes
+    if not loaded_save:
+        if args.preview:
+            preview_progress(progress, args.preview)
+        # Explicit scene/quest/overlay previews remain deterministic unless loss is requested.
+        preview_mode = bool(args.preview or args.at or args.scene is not None or args.quest != 1 or args.phone or args.inventory)
+        def schedule_loss():
+            if not args.no_card_loss and (args.card_loss_in is not None or not preview_mode):
+                progress.schedule_card_loss(args.card_loss_in)
+                progress.card.tick(progress)
+        schedule_loss()
+        task_id = ("campus", "atm", "notebook", "english", "enrollment", "card", "repair")[args.quest-1]
+        if task_id == "card" and not progress.card.lost:
+            progress.card.lose(progress)
+        if task_id == "repair" and not progress.repair.broken:
+            progress.repair.transition(progress, ROOM_SCENE, "li-dorm-1f")
+            progress.repair.transition(progress, "li-dorm-1f", ROOM_SCENE)
+        progress.activate(task_id)
+        progress.track(task_id)
     if args.phone:
         ui.phone.opened = True
         if args.phone != "home":
             ui.phone.go(args.phone)
     ui.bag_open = args.inventory
-    world = WorldActions(scenes, progress, ui.present)
-    if not ui.modal:
+    if not loaded_save and not dev_flags and not progress.guide_seen and not progress.finished and not ui.modal:
+        ui.open_guide()
+    world = WorldActions(
+        scenes, progress, ui.present,
+        on_alarm=ui.trigger_alarm,
+        on_sit=lambda: setattr(player_art, "facing", "right"),
+    )
+    class_npcs = classroom_npcs(scenes) if CLASS_SCENE in indoor_renderers else []
+    if not ui.modal and not progress.finished:
         world.on_scene_entered()
-    player_art = PlayerArt()
     viewport = screen.get_rect()
     running = True
     clock = pygame.time.Clock()
+    autosave_timer = 0.0
+    last_saved_minutes = progress.minutes
+
+    def persist_progress():
+        if not save_enabled:
+            return
+        try:
+            save_game(save_path, scenes, progress, ui.phone, player_art,
+                      remainder_seconds=offline_remainder)
+        except OSError:
+            pass
+
     while running:
         dt = clock.tick(60)/1000
+        autosave_timer += dt
         scenes.begin_frame()
         ui.begin_frame(dt)
         old_scene = scenes.scene
-        restarted = False
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -355,15 +392,12 @@ def main():
                 scenes.focus_lost()
                 ui.focus_lost()
             elif event.type == pygame.MOUSEWHEEL and ui.phone.opened:
-                ui.phone.scroll -= event.y*3
+                ui.phone_wheel(event.y)
             elif event.type == pygame.KEYUP and event.key == pygame.K_SPACE:
                 scenes.release_space()
             elif event.type == pygame.KEYDOWN:
                 key = event.key
                 if progress.finished:
-                    if key == pygame.K_r:
-                        scenes.reset(); progress.reset(); ui.reset(); schedule_loss()
-                        restarted = True
                     continue
                 if getattr(event, "repeat", False) and (
                     key not in (pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d,
@@ -373,7 +407,7 @@ def main():
                 ):
                     continue
                 if key == pygame.K_SPACE:
-                    if ui.dialog or ui.phone.opened:
+                    if ui.dialog or ui.guide_open or ui.phone.opened:
                         scenes.press_space(item_action=ui.activate)
                     elif ui.bag_open:
                         scenes.press_space(item_action=lambda: world.use_item(progress.inventory.selected))
@@ -386,17 +420,11 @@ def main():
                         scenes.move_floor_selection(1)
                     elif key == pygame.K_ESCAPE:
                         scenes.cancel_floor_selection()
-                    elif key == pygame.K_r:
-                        scenes.reset(); progress.reset(); ui.reset(); schedule_loss()
-                        restarted = True
                 elif ui.key(key):
                     continue
-                elif key == pygame.K_r:
-                    scenes.reset(); progress.reset(); ui.reset(); schedule_loss()
-                    restarted = True
                 elif key == pygame.K_m:
                     scenes.camera.toggle()
-        if scenes.scene != old_scene and not restarted:
+        if scenes.scene != old_scene:
             world.on_scene_changed(old_scene)
             progress.advance(15)
             if not ui.modal:
@@ -411,21 +439,34 @@ def main():
             player.move(direction, dt, scenes.active_map, sprint)
         player_art.update(direction, dt, moving=player.position.distance_squared_to(before) > 1e-8, sprint=sprint)
         progress.check_completion()
+        if save_enabled and (scenes.scene != old_scene or ui.changed
+                             or progress.minutes != last_saved_minutes or autosave_timer >= 5.0):
+            persist_progress()
+            last_saved_minutes = progress.minutes
+            autosave_timer = 0.0
+        if CLASS_SCENE in indoor_renderers:
+            indoor_renderers[CLASS_SCENE].npcs = [] if progress.first.completed else class_npcs
+        if not ui.dialog or scenes.scene != CLASS_SCENE or progress.first.completed:
+            world.seated_in_class = False
         target = world.navigation()
         viewport = screen.get_rect()
         screen.fill("#172b28")
         camera = scenes.camera
         camera.update(dt)
         active_renderer = indoor_renderers[scenes.scene] if scenes.indoors else renderer
-        zoom, origin = active_renderer.draw(screen, camera, player.position, viewport, player_art.render())
-        draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk)
-        prompt = world.prompt if world.library_gate() else scenes.prompt or world.prompt
+        render_pos = world.seat_chair if (world.seated_in_class and world.seat_chair is not None) else player.position
+        render_sprite = player_art.render(seated=world.seated_in_class)
+        zoom, origin = active_renderer.draw(screen, camera, render_pos, viewport, render_sprite)
+        active_seat = world.seat if (scenes.scene == CLASS_SCENE and not progress.first.completed) else None
+        draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk, active_seat)
+        prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
         ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)
         if scenes.floor_menu_open:
             ui.draw_floor_menu(screen, scenes)
         pygame.display.flip()
         if args.smoke_test:
             running = False
+    persist_progress()
     if args.screenshot:
         args.screenshot.parent.mkdir(parents=True, exist_ok=True)
         pygame.image.save(screen, str(args.screenshot))

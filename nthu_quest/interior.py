@@ -144,6 +144,7 @@ class IndoorRenderer:
         self.fonts = {}
         self.text_images = {}
         self.hidden_labels = set()
+        self.npcs = []
         self.label_groups = []
         for label in interior.labels:
             x, y = label["point"]
@@ -239,11 +240,15 @@ class IndoorRenderer:
             target = origin+pygame.Vector2(source.topleft)*factor
             screen.blit(image, (round(target.x), round(target.y)))
         self._draw_labels(screen, zoom, origin, viewport)
+        actors = list(self.npcs)
         if player_image is not None:
-            factor = max(zoom/ART_SCALE, 12/player_image.get_height())
-            actor = pygame.transform.scale(player_image, (max(1, round(player_image.get_width()*factor)),
-                                                          max(1, round(player_image.get_height()*factor))))
-            feet = pygame.Vector2(position)*zoom+origin
+            actors.append((position, player_image))
+        actors.sort(key=lambda item: item[0][1])
+        for actor_pos, actor_image in actors:
+            factor = max(zoom/ART_SCALE, 12/actor_image.get_height())
+            actor = pygame.transform.scale(actor_image, (max(1, round(actor_image.get_width()*factor)),
+                                                         max(1, round(actor_image.get_height()*factor))))
+            feet = pygame.Vector2(actor_pos)*zoom+origin
             screen.blit(actor, actor.get_rect(midbottom=(round(feet.x), round(feet.y))))
         screen.set_clip(previous)
         return zoom, origin

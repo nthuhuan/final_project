@@ -12,6 +12,8 @@ from .art_types import ART_SCALE as S, Prop
 from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
                              fence_props)
 from .building_art import building_props
+from .construction_art import (construction_fence_props, construction_ground_tile,
+                               construction_mist_props, veil_building_prop)
 from .special_art import special_ground, special_props
 from .path_materials import GroundMaterials
 from .deck_art import deck_image
@@ -57,18 +59,11 @@ class CampusRenderer:
         self.ground_materials = GroundMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
         self.built_mask = pygame.Mask(campus.size)
-        self.white_patches = []
-        self.terrain_white_patches = []
         for shape in self.shapes:
             if shape.kind == "山壁":
                 self.forest_mask.draw(shape.mask, shape.bounds.topleft)
             if shape.kind in {"buildings", "water"}:
                 self.built_mask.draw(shape.mask, shape.bounds.topleft)
-            if shape.kind == "打造未來的清華":
-                self.white_patches.append((shape.bounds, _mask_image(shape.mask)))
-                local_terrain = _part(campus.terrain_mask, (0, 0), shape.bounds)
-                self.terrain_white_patches.append((shape.bounds,
-                    _mask_image(shape.mask.overlap_mask(local_terrain, (0, 0)))))
             if shape.kind in {"terrain", "草皮", "山壁", "road", "water", "小徑", "階梯", "停車位", "特別渲染"}:
                 for cell in self._cells(shape.bounds, CHUNK):
                     self.ground_cells[cell].append(shape)
@@ -76,7 +71,14 @@ class CampusRenderer:
             if shape.kind == "小徑" and any(word in shape.name for word in ("棧", "橋")):
                 self.decks[shape.id] = deck_image(shape)
             if shape.kind == "buildings":
-                self.props.extend(building_props(shape))
+                b_props = building_props(shape)
+                local_cons = _part(campus.construction_mask, (0, 0), shape.bounds)
+                if shape.mask.count() and shape.mask.overlap_area(local_cons, (0, 0)) > shape.mask.count() * 0.25:
+                    b_props = [veil_building_prop(prop) for prop in b_props]
+                self.props.extend(b_props)
+            elif shape.kind == "打造未來的清華":
+                self.props.extend(construction_fence_props(shape))
+                self.props.extend(construction_mist_props(shape))
             elif shape.kind == "ATM":
                 self.props.extend(atm_props(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
@@ -239,6 +241,15 @@ class CampusRenderer:
                 markings.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
                 image.blit(markings, (0, 0))
         self.ground_materials.finish(image, rect)
+        cons_local = _part(self.campus.construction_mask, (0, 0), rect)
+        if cons_local.count():
+            terrain_local = _part(self.campus.terrain_mask, (0, 0), rect)
+            cons_mask = cons_local.overlap_mask(terrain_local, (0, 0)).scale((CHUNK*S, CHUNK*S))
+            if cons_mask.count():
+                wash = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+                _tile(wash, construction_ground_tile(), origin)
+                wash.blit(_mask_image(cons_mask), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+                image.blit(wash, (0, 0))
         self.chunks[cell] = image
         if len(self.chunks) > 48:
             self.chunks.popitem(last=False)
@@ -344,27 +355,5 @@ class CampusRenderer:
             screen.blit(pygame.transform.scale(overview,
                         (max(1, round(self.campus.size[0]*zoom)), max(1, round(self.campus.size[1]*zoom)))),
                         (round(origin.x), round(origin.y)))
-        self.apply_construction(screen, zoom, origin, viewport)
         screen.set_clip(previous)
         return zoom, origin
-
-    def apply_construction(self, screen, zoom, origin, viewport):
-        """Last world-space pass, also after world labels: absolutely white."""
-        previous = screen.get_clip()
-        screen.set_clip(viewport)
-        patches = self.terrain_white_patches if self.terrain_only else self.white_patches
-        for bounds, image in patches:
-            top = pygame.Vector2(bounds.topleft)*zoom+origin
-            projected = pygame.Rect(round(top.x), round(top.y), math.ceil(bounds.w*zoom), math.ceil(bounds.h*zoom))
-            if not projected.colliderect(viewport):
-                continue
-            # Crop before scaling; do not allocate a whole enlarged construction site.
-            visible = pygame.Rect(math.floor((viewport.left-origin.x)/zoom)-bounds.x-1,
-                                  math.floor((viewport.top-origin.y)/zoom)-bounds.y-1,
-                                  math.ceil(viewport.w/zoom)+3, math.ceil(viewport.h/zoom)+3).clip(image.get_rect())
-            if visible.w and visible.h:
-                scaled = pygame.transform.scale(image.subsurface(visible),
-                         (max(1, round(visible.w*zoom)), max(1, round(visible.h*zoom))))
-                screen.blit(scaled, (round((bounds.x+visible.x)*zoom+origin.x),
-                                     round((bounds.y+visible.y)*zoom+origin.y)))
-        screen.set_clip(previous)

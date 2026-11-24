@@ -8,7 +8,7 @@ def build():
                 notches=((455,640),(445,640),(445,493),(455,493),(455,360)),
                 round_west=False,round_lower_west=False,
                 round_east=False,round_lower_east=False)
-    t.room(210,70,45,290,'','right',215,gap=26,color='#dde3d3',key='upper-west-bay')
+    t.room(210,70,45,290,'','right',215,gap=26,color='#dde3d3',key='upper-west-bay',sealed=False)
     t.room(255,70,101,120,'325','bottom',275,gap=22)
     t.room(356,70,224,120,'326\n個人電腦室','bottom',552,gap=28)
     t.a.rect('地板',580,70,91,120,'#e0e6d8',name='開放休息室')
@@ -42,4 +42,6 @@ def build():
     t.room(630,800,280,140,'303','bottom',655,gap=24)
     t.row([85,135,185,235,285,520,710,910],990,130,
           ['308C','308B','308A','307','306\n實驗室','305\n實驗室','304'],'top')
-    return t.finish(west_probe=(460,610,20))
+    # 328 extends across the east end of the upper corridor.
+    t.a.walk_points[:] = [item for item in t.a.walk_points if item['name'] != '上翼東端空間']
+    return t.finish()

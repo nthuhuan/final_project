@@ -7,6 +7,7 @@ from .portals import pair_checkpoints, safe_spawn
 SCENE_TITLES = {
     "campus": "校園", "foodcourt-1f": "小吃部 1F",
     "fengyun-1f": "風雲樓 1F", "fengyun-2f": "風雲樓 2F", "fengyun-3f": "風雲樓 3F",
+    "fengyun-bookshop": "水木書苑",
     "learning-center-1f": "學習資源中心 1F",
     **{f"library-{number}f": f"圖書館 {number}F" for number in range(1, 7)},
     "li-dorm-1f": "禮齋 1F",
@@ -16,13 +17,15 @@ SCENE_TITLES = {
     "general-2-1f": "第二綜合大樓 1F", "general-2-2f": "第二綜合大樓 2F",
     "ee-1f": "劉炯朗館 1F", "ee-125": "劉炯朗館 125室",
 }
+FENGYUN_FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
 FENGYUN_POINTS = {
-    "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層"},
+    "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層", "水木書苑"},
     "fengyun-2f": {"風雲樓1樓", "風雲樓3樓", "選擇樓層"},
     "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
+    "fengyun-bookshop": {"水木書苑"},
 }
 SERVICE_POINTS = {"li-dorm-1f": {"二區服務中心": "二區服務中心 · 禮齋一樓服務櫃檯"}}
-ACTION_POINTS = {"fengyun-1f": {"筆記本", "櫃檯"},
+ACTION_POINTS = {"fengyun-bookshop": {"筆記本", "櫃檯"},
                  "library-1f": {"影印機"},
                  "general-2-2f": {"第二綜合大樓206"},
                  "administration-1f-main": {"繳費機1", "繳費機2"},
@@ -33,6 +36,7 @@ RESERVED_POINTS = {"ee-1f": {f"選擇樓層{n}" for n in range(1, 4)}}
 FENGYUN_LINKS = (
     (("campus", "風雲樓1"), ("fengyun-1f", "風雲樓1")),
     (("campus", "風雲樓2"), ("fengyun-3f", "風雲樓2")),
+    (("fengyun-1f", "水木書苑"), ("fengyun-bookshop", "水木書苑")),
     (("fengyun-1f", "風雲樓2樓"), ("fengyun-2f", "風雲樓1樓")),
     (("fengyun-2f", "風雲樓3樓"), ("fengyun-3f", "風雲樓2樓")),
 )
@@ -77,7 +81,7 @@ GENERAL_2_LINKS = (
     *((("general-2-1f", f"第二綜合大樓2樓{n}"), ("general-2-2f", f"第二綜合大樓1樓{n}"))
       for n in range(1, 4)),
 )
-ELEVATOR_GROUPS = {"風雲樓": tuple(FENGYUN_POINTS), "圖書館": LIBRARY_FLOORS,
+ELEVATOR_GROUPS = {"風雲樓": FENGYUN_FLOORS, "圖書館": LIBRARY_FLOORS,
                    "第二綜合大樓": tuple(GENERAL_2_POINTS)}
 ELEVATOR_MARKERS = {"選擇樓層", *(f"選擇樓層{n}" for n in range(1, 4))}
 EE_POINTS = {"ee-1f": {"劉炯朗館1", "劉炯朗館2", "劉炯朗館3", "劉炯朗館125"},

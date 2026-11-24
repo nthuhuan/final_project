@@ -5,7 +5,7 @@ from ee_art import Plan
 def build():
     t = Plan(8)
     t.footprint()
-    t.room(330,70,60,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform')
+    t.room(330,70,60,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform',sealed=False)
     t.row([390,438,485,533,580,628,675,723,773,820],70,120,
           ['833\n研究室','834','835\n研究室','836','837\n研究室','838',
            '839\n研究室','840','841\n研究室'],'bottom')

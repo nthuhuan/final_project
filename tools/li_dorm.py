@@ -3,10 +3,12 @@ from collections import defaultdict
 
 from indoor_art import EDGE, FLOOR, SVG
 from library_trace import Trace
-from library_media import room as polygon_room
+from library_media import (
+    INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR, room as polygon_room, sealed_room,
+)
 
 
-ROOM_COLOR = '#e8e1d3'
+ROOM_COLOR = SEALED_ROOM_COLOR
 
 
 def label(t, title, x, y, size=9):
@@ -15,20 +17,31 @@ def label(t, title, x, y, size=9):
         t.label(line,x,y+(i-(len(lines)-1)/2)*(size+4),size)
 
 
-def compartment(t, vertices, identifier, title, doors, center, color=ROOM_COLOR, size=9):
-    polygon_room(t,vertices,identifier,doors,color=color)
-    if title:
-        label(t,title,*center,size)
-    t.walk(identifier+'內部',*center)
+def compartment(t, vertices, identifier, title, doors, center, color=ROOM_COLOR, size=9,
+                sealed=True, facade_id=None, label_name=None, data_kind='sealed-room'):
+    if sealed:
+        sealed_room(t,vertices,identifier,doors,color=color,facade_id=facade_id,
+                    label_name=label_name,data_kind=data_kind)
+        if title:
+            label(t,title,*center,size)
+        t.blocked(identifier+'內部',*center)
+    else:
+        polygon_room(t,vertices,identifier,doors,color=color)
+        if title:
+            label(t,title,*center,size)
+        t.walk(identifier+'內部',*center)
 
 
 def rectangle(t, x, y, w, h, identifier, title, side, at, gap=24,
-              color=ROOM_COLOR, center=None, size=9):
+              color=ROOM_COLOR, center=None, size=9, sealed=True,
+              facade_id=None, label_name=None, data_kind='sealed-room'):
     index = {'top':0,'right':1,'bottom':2,'left':3}[side]
     door = (at,y if side=='top' else y+h,gap) if side in ('top','bottom') else (
         x if side=='left' else x+w,at,gap)
     compartment(t,[(x,y),(x+w,y),(x+w,y+h),(x,y+h)],identifier,title,
-                {index:[door]},center or (x+w/2,y+h/2),color,size)
+                {index:[door]},center or (x+w/2,y+h/2),color,size,
+                sealed=sealed,facade_id=facade_id,label_name=label_name,
+                data_kind=data_kind)
 
 
 def floor_union(t, rectangles):
@@ -76,7 +89,7 @@ def threshold(t, x, y, vertical=False, span=50, gap=30):
 
 def stairs(t, x, y, w, h, identifier, doors):
     compartment(t,[(x,y),(x+w,y),(x+w,y+h),(x,y+h)],identifier,'',doors,
-                (x+15,y+h/2),color='#e0e4da')
+                (x+15,y+h/2),color='#e0e4da',sealed=False)
     fy = y+20
     flight_w = w-60
     t.a.stairs(x+30,fy,flight_w,25,identifier+'-north-flight',False,False)
@@ -120,9 +133,14 @@ def bedrooms(t, number):
             (240,470,76,lower_north,'bottom'),(240,620,76,lower_south,'top')]
     for x,y,w,names,side in rows:
         for i,name in enumerate(names):
+            extra = ({'color':INTERACTIVE_ROOM_COLOR,'facade_id':'li-dorm-1f-103-facade',
+                      'label_name':'103寢室（由門口進入詳細圖）','data_kind':'bedroom-facade'}
+                     if name=='103' else {})
             rectangle(t,x+i*w,y,w,100,'bedroom-'+name,name+'\n寢室',side,
-                      x+(i+1)*w-18,gap=24)
+                      x+(i+1)*w-18,gap=24,**extra)
             t.a.inventory['bedrooms'] += 1
+            if name=='103':
+                t.a.inventory['separate_bedrooms'] += 1
 
 
 def washrooms(t):
@@ -132,7 +150,7 @@ def washrooms(t):
         (90,500,100,70,'lower-men','男洗手間','bottom',172),
         (90,620,100,70,'lower-shower','浴室','top',172),
     ):
-        rectangle(t,x,y,w,h,key,title,side,at,gap=26,color='#dce7df',size=8)
+        rectangle(t,x,y,w,h,key,title,side,at,gap=26,color=ROOM_COLOR,size=8)
         t.a.inventory['showers' if title=='浴室' else 'restrooms'] += 1
     threshold(t,1240,335,vertical=True)
     threshold(t,90,595,vertical=True)
@@ -160,8 +178,7 @@ def build(number):
     bedrooms(t,number)
     washrooms(t)
     if number==1:
-        stairs(t,430,190,190,120,'upper-west-stairs',
-               {0:[(595,190,28)],1:[(620,260,30)]})
+        stairs(t,430,190,190,120,'upper-west-stairs',{1:[(620,260,30)]})
         rectangle(t,430,70,190,120,'unnumbered-north-room','',
                   'bottom',595,gap=28)
         threshold(t,650,150,span=60,gap=40)
@@ -187,11 +204,11 @@ def build(number):
         a.inventory['service_counters'] += 1
     else:
         rectangle(t,680,730,200,130,'common-lounge','交誼廳','left',790,
-                  gap=32,color='#e0e6d8',size=13)
+                  gap=32,color=ROOM_COLOR,size=13)
         a.inventory['common_lounges'] += 1
     if number==2:
         rectangle(t,430,90,250,120,'drying-area','曬衣區','bottom',650,
-                  gap=34,color='#dce6ce',size=15)
+                  gap=34,color=ROOM_COLOR,size=15)
         a.inventory['drying_areas'] += 1
 
     for name,x,y in [('上段樓梯前',650,260),('上翼走廊交會處',650,335),
@@ -208,11 +225,14 @@ def build(number):
     if number==3:
         t.blocked('三樓沒有二樓曬衣區',535,140)
     a.probes.extend([
-        {'name':'寢室分隔牆','start':[735,250],'direction':[1,0],
-         'seconds':2,'max_displacement':27},
+        {'name':'一般寢室不可直接進入','start':[742,320],'direction':[0,-1],
+         'seconds':1,'max_displacement':10},
         {'name':'中央走廊外牆','start':[650,475],'direction':[1,0],
          'seconds':2,'max_displacement':32},
     ])
+    if number==1:
+        a.probes.append({'name':'103門口須以互動進房','start':[982,355],
+                         'direction':[0,1],'seconds':1,'max_displacement':4})
     a.closeups = [
         {'name':'上翼寢室與浴廁','center':[940,335],'zoom':2,'size':[1500,800]},
         {'name':'下翼寢室與浴廁','center':[370,595],'zoom':2,'size':[1500,800]},

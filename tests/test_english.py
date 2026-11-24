@@ -35,20 +35,22 @@ class EnglishTests(unittest.TestCase):
         p.advance(500)
         self.assertEqual(len([n for n in p.notifications if n.title == "宿舍包裹到貨"]), 1)
 
-    def test_queries_forms_and_actual_payment_cannot_be_skipped(self):
+    def test_forms_shipping_and_actual_payment_cannot_be_skipped_even_without_reading(self):
         p = Progress(); e = p.english
-        e.file_form(); e.collect(p); e.print_documents(p)
-        self.assertFalse(e.form_filed or e.printed)
+        # Cannot collect before arrival or print before form/original, even though reading is optional.
+        e.collect(p); e.load_printer(p); e.print_documents(p)
+        self.assertFalse(e.form_filed or e.printed or e.printer_loaded)
         self.assertEqual(p.transit, 10)
-        e.read("english"); e.file_form(correct=False)
+        e.file_form(correct=False)
         self.assertFalse(e.form_filed)
-        e.file_form(); e.request_original(); e.send_address(p); p.advance(80)
+        e.file_form()
+        self.assertTrue(e.form_filed)
+        self.assertNotIn("english", e.known)
+        e.request_original(); e.send_address(p); p.advance(80)
         e.collect(p)
-        self.assertNotIn("ielts_original", p.inventory)
-        e.read("parcel"); e.collect(p)
+        self.assertIn("ielts_original", p.inventory)
         e.load_printer(p)
-        self.assertFalse(e.printer_loaded)
-        e.read("printing"); e.load_printer(p)
+        self.assertTrue(e.printer_loaded)
         p.transit = 1
         e.print_documents(p)
         self.assertFalse(e.printed)

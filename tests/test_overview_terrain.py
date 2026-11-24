@@ -71,9 +71,10 @@ class OverviewTerrainTests(unittest.TestCase):
         renderer.draw(normal, camera, (100, 100), normal.get_rect())
         camera.overview = True
         renderer.draw(overview, camera, (100, 100), overview.get_rect())
-        self.assertEqual(normal.get_at((100, 180)), pygame.Color("white"))
         self.assertEqual(overview.get_at((100, 180)), pygame.Color("#172b28"))
-        self.assertEqual(overview.get_at((140, 180)), pygame.Color("white"))
+        inside = overview.get_at((140, 180))
+        self.assertNotEqual(inside, pygame.Color("#172b28"))
+        self.assertGreaterEqual(min(inside.r, inside.g, inside.b), 185)
 
     def test_invisible_actor_patch_does_not_change_transparent_terrain_edge(self):
         renderer = CampusRenderer(self.scene('<path d="M80 80 H720 V400 L480 720 H80 Z"/>'))

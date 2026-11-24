@@ -312,9 +312,9 @@ class LiDormPortalTests(unittest.TestCase):
         self.assertTrue(any(notice in text for text in captured[2]))
         self.assertEqual(states[:3], [(True, True, True, False)]*3)
         self.assertNotIn(notice, captured[3])
-        self.assertEqual(record["manager"].scene, "li-dorm-103")
-        self.assertEqual(record["manager"].player.position, record["manager"].home_position)
-        self.assertFalse(first.completed or atm.completed or notebook.has_notebook or notebook.completed)
+        self.assertEqual(record["manager"].scene, SCENE)
+        self.assertEqual(record["manager"].player.position, start)
+        self.assertTrue(first.completed and atm.completed and notebook.has_notebook and not notebook.completed)
 
     def test_travel_and_service_lookup_leave_all_authored_files_untouched(self):
         manager = self.manager()

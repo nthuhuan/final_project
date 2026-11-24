@@ -7,7 +7,7 @@ def build():
     t.footprint(west=210,west_bottom=455,
                 notches=((455,620),(442,620),(442,485),(455,485),
                          (455,370),(442,370),(442,360)))
-    t.room(210,70,75,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform')
+    t.room(210,70,75,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform',sealed=False)
     t.row([285,335,385,445,505,578,615,655,696,737,778,820],70,120,
           ['635','636','637','638','639','6401','6402','641','642','643','644'],'bottom')
     t.room(285,240,95,120,'634','top',300)
@@ -32,4 +32,4 @@ def build():
     # The source repeats 617, 641 and 642; do not silently renumber the plan.
     t.row([85,135,185,235,285,335,385,435,485,535,585,680,790,910],990,130,
           ['618','617','617','615','614','613','612','611','610','609','608','607','606'],'top')
-    return t.finish(west_probe=(455,560,16))
+    return t.finish()

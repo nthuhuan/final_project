@@ -12,10 +12,19 @@ class EnglishMission:
         self.printed = False
         self.checked = set()
         self.accepted = False
-        self.messages = [("家人", "成績單正本放在家裡，需要的話跟我們說。")]
+        self.greeted = False
+        self.messages = [("家人", "剛到清大還習慣嗎？宿舍都整理好了嗎？家裡有什麼東西忘記帶需要寄過去再跟我們說喔。")]
 
     def say(self, speaker, message):
         self.messages.append((speaker, message))
+
+    def greet_family(self):
+        if self.greeted:
+            return "剛剛已經跟家人報過平安了。"
+        self.greeted = True
+        self.say("我", "我已經搬進禮齋 103 室了，室友人都滿好的，別擔心！")
+        self.say("家人", "那就好，開學忙歸忙也要記得按時吃飯。有缺什麼東西再跟我們說。")
+        return "已傳送訊息給家人。"
 
     def request_photo(self):
         self.say("我", "可以先拍一張英檢成績單給我嗎？")
@@ -51,26 +60,22 @@ class EnglishMission:
             progress.notify("家人傳來訊息", "IELTS 成績單正本已寄出。")
         if self.family == "shipped" and progress.minutes >= self.arrival_at:
             self.family = "arrived"
-            progress.notify("宿舍包裹到貨", "成績單包裹已到，請先查詢包裹領取資訊。")
+            progress.notify("宿舍包裹到貨", "成績單包裹已送到禮齋一樓二區服務中心，可以去領取了。")
 
     def read(self, topic):
         self.known.add(topic)
 
     def file_form(self, correct=True):
-        if "english" not in self.known:
-            return "請先閱讀英文免修申請說明，再進入申請表。"
         if self.form_filed:
             return "線上資料已送出，可到圖書館列印，不需要重送。"
         if not correct:
-            return "檢定類型不符。請將檢定改為 IELTS 6.5，再確認送出。"
+            return "檢定類型不符，請選擇符合資格的檢定類型再送出（不確定資格可查看瀏覽器的「英文免修申請」說明）。"
         self.form_filed = True
         return "申請資料已送出。接著取得成績單正本，並到圖書館影印及列印。"
 
     def collect(self, progress):
         if self.family == "collected":
             return "包裹已領取，成績單正本就在道具欄。"
-        if "parcel" not in self.known:
-            return "請先用手機查詢宿舍包裹領取方式。"
         if self.family != "arrived":
             return "目前沒有可領取的包裹。寄出及到貨時，手機會通知你。"
         if not progress.require_student_card("領取成績單包裹"):
@@ -84,12 +89,10 @@ class EnglishMission:
     def load_printer(self, progress):
         if self.printed:
             return "所需文件已影列印完成，不需要再次付費。"
-        if "printing" not in self.known:
-            return "請先用手機查詢圖書館影列印服務。"
         if not self.form_filed:
-            return "請先在手機瀏覽器填妥並送出英文免修申請表。"
+            return "查無線上申請資料，請先在手機填妥英文免修申請表（不確定流程可查看瀏覽器「英文免修申請」說明）。"
         if "ielts_original" not in progress.inventory:
-            return "需要先取得成績單正本。"
+            return "需要先取得英檢成績單正本才能影印（不確定流程可查看瀏覽器「圖書館影列印」說明）。"
         self.printer_loaded = True
         return "已放妥成績單並找到申請表。請出示電子票證，確認支付影列印費 2 元。"
 
@@ -111,16 +114,15 @@ class EnglishMission:
     def submit(self, progress, item):
         if self.accepted:
             return "英文免修已正式受理，正在審查中。受理回條可在道具欄查看。"
-        if "english" not in self.known:
-            return "請先透過手機查詢英文免修的辦理方式與所需文件。"
         if not progress.require_student_card("英文免修正式交件"):
             return "需要先補發學生證；已備妥的正本、影本與申請單都會保留。"
         required = ("student_card", "ielts_original", "ielts_copy", "english_form")
         missing = [progress.item_label(name) for name in required if name not in progress.inventory]
         if missing:
-            return "文件尚未備齊，還需要："+"、".join(missing)+"。已準備的文件會保留。"
+            return ("文件尚未備齊，還需要："+"、".join(missing)+
+                    "。已準備的文件會保留（不確定規定可查看手機瀏覽器的「英文免修申請」說明）。")
         if item not in required:
-            return "這項物品不是免修申請文件，請出示學生證、成績單正本與影本，以及申請單。"
+            return "這項物品不是免修申請文件，請出示學生證、成績單正本與影本，以及申請單（不確定可查瀏覽器「英文免修申請」說明）。"
         if item not in progress.inventory:
             return "這項物品不在道具欄。"
         self.checked.add(item)
@@ -143,10 +145,8 @@ class EnglishMission:
     def objective(self):
         if self.accepted:
             return "英文免修申請已正式受理，審查中。"
-        if "english" not in self.known:
-            return "先確認英文免修需要哪些文件，以及辦理地點。"
         if self.family == "new":
-            return "開啟通訊，請家人寄送 IELTS 成績單正本。"
+            return "聯絡家人寄送英檢成績單正本，並填寫英文免修線上申請表（不清楚流程可查瀏覽器）。"
         if self.family == "address":
             return "回覆家人完整的收件資料。"
         if self.family in {"packing", "shipped"}:
@@ -154,11 +154,9 @@ class EnglishMission:
                 return "等待寄件／到貨，同時可以填寫線上申請表。"
             return "等待包裹到貨；可以處理其他任務或推進遊戲時間。"
         if self.family == "arrived":
-            return ("到禮齋二區服務中心，出示學生證領包裹。" if "parcel" in self.known else
-                    "包裹已到，先查詢宿舍包裹領取資訊。")
+            return "到禮齋二區服務中心領取成績單包裹。"
         if not self.form_filed:
             return "在手機瀏覽器填寫並送出英文免修申請表。"
         if not self.printed:
-            return ("到圖書館 1F，出示正本並用電子票證支付 2 元影列印。" if "printing" in self.known else
-                    "查詢圖書館影列印服務，準備申請文件。")
-        return "到綜二 R206，逐一出示學生證、正本、影本及申請單。"
+            return "到圖書館 1F 影印成績單並列印免修申請單。"
+        return "到綜二 R206 正式繳交英文免修文件。"

@@ -107,10 +107,20 @@ class DisplayResizeTests(unittest.TestCase):
                 ui.bag_open = True
                 ui.draw(surface, "禮齋 103", None, pygame.Vector2(100, 100), None)
                 ui.bag_open = False
-                # Dialog
+                # Controls guide
+                ui.open_guide()
+                ui.draw(surface, "禮齋 103", None, pygame.Vector2(100, 100), None)
+                ui.close_guide()
+                # Event dialog
                 ui.present("確認操作", "這是一段對話框說明文字，測試在不同視窗大小下不會裁切或報錯。",
                            [("選項一", lambda: None), ("選項二", lambda: None)])
                 ui.draw(surface, "禮齋 103", None, pygame.Vector2(100, 100), None)
+                ui.dismiss()
+                # RPG speech dialog
+                ui.present("中文課 1/4", "歡迎來到第一堂中文課，今天先說明上課規則與加簽方式。",
+                           [("繼續", lambda: None)], cancel_label="暫停聽課",
+                           kind="speech", speaker="中文課老師", portrait="teacher", progress_badge="1/4")
+                ui.draw(surface, "劉炯朗館 125室", None, pygame.Vector2(100, 100), None)
                 ui.dismiss()
                 # Floor menu (6 floors)
                 ui.draw_floor_menu(surface, scenes_stub)

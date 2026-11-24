@@ -644,10 +644,9 @@ class FoodCourtSceneTests(unittest.TestCase):
         self.assertEqual(result["frames"][1]["position"],
                          safe_spawn(self.indoor, self.indoor.checkpoints[inside_id], self.radius))
         self.assertEqual(result["frames"][4]["position"], outside_position)
-        self.assertTrue(all(frame["completed"] == (True, True) for frame in result["frames"][:6]))
-        self.assertEqual(result["frames"][6]["completed"], (False, False))
-        self.assertEqual(result["managers"][0].scene, "li-dorm-103")
-        self.assertEqual(result["managers"][0].player.position, result["managers"][0].home_position)
+        self.assertTrue(all(frame["completed"] == (True, True) for frame in result["frames"]))
+        self.assertEqual(result["managers"][0].scene, "campus")
+        self.assertEqual(result["managers"][0].player.position, outside_position)
         self.assertEqual(result["stop_text_count"], 2)
 
 

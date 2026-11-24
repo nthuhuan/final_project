@@ -6,7 +6,7 @@ def build():
     t = Plan(5)
     t.footprint(west=190,east=875,west_bottom=450,
                 notches=((450,615),(440,615),(440,492),(450,492),(450,360)))
-    t.room(190,70,80,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform')
+    t.room(190,70,80,290,'平台','right',215,gap=28,color='#dde3d3',key='upper-platform',sealed=False)
     t.row([270,323,375,438,501,575],70,120,
           ['537\n研究室','538','539\n研究室','540','541\n研究室'],'bottom')
     # The lounge opens directly into the corridor; no invented door or front wall.
@@ -42,4 +42,6 @@ def build():
           ['517','516\n研究室','515','514\n研究室','513','512\n研究室','511',
            '510\n研究室','509','508\n研究室','507','506\n實驗室'],'top')
     t.room(770,990,140,130,'505\n實驗室','top',788,gap=24)
-    return t.finish(west_probe=(455,565,20))
+    # 504 spans across the east end of the lower hall, isolating the semicircular landing behind it.
+    t.a.walk_points[:] = [item for item in t.a.walk_points if item['name'] != '下翼東端平台']
+    return t.finish()

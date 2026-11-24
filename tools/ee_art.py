@@ -2,7 +2,9 @@
 from collections import Counter
 
 from indoor_art import Art, SVG, EDGE, arc
-from library_media import room as polygon_room
+from library_media import (
+    INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR, room as polygon_room, sealed_room,
+)
 
 
 class EEArt(Art):
@@ -61,18 +63,30 @@ class Plan:
             elements.append(self.a.layers['文字'][-1])
         self.text_blocks.append((elements,x,y,size))
 
-    def polyroom(self, vertices, title, doors, label_at=None, color='#e8e1d3', key='room'):
+    def polyroom(self, vertices, title, doors, label_at=None, color=SEALED_ROOM_COLOR,
+                 key='room', sealed=True, facade_id=None, label_name=None,
+                 data_kind='sealed-room'):
         identifier = self.identifier(key)
-        polygon_room(self, vertices, identifier, doors, color=color)
+        if sealed:
+            sealed_room(self, vertices, identifier, doors, color=color,
+                        facade_id=facade_id, label_name=label_name,
+                        data_kind=data_kind)
+        else:
+            polygon_room(self, vertices, identifier, doors, color=color)
         if label_at is None:
             label_at = ((min(x for x, y in vertices)+max(x for x, y in vertices))/2,
                         (min(y for x, y in vertices)+max(y for x, y in vertices))/2)
         if title:
             self.text(title, *label_at)
-        self.walk(identifier+'內部', *label_at)
+        if sealed:
+            self.a.blocked(identifier+'內部', *label_at)
+        else:
+            self.walk(identifier+'內部', *label_at)
         return identifier
 
-    def room(self, x, y, w, h, title, side='bottom', at=None, gap=18, color='#e8e1d3', key='room'):
+    def room(self, x, y, w, h, title, side='bottom', at=None, gap=18,
+             color=SEALED_ROOM_COLOR, key='room', sealed=True, facade_id=None,
+             label_name=None, data_kind='sealed-room'):
         if side in ('top', 'bottom'):
             at = x+w/2 if at is None else at
             doors = {0 if side == 'top' else 2: [(at, y if side == 'top' else y+h, gap)]}
@@ -80,7 +94,8 @@ class Plan:
             at = y+h/2 if at is None else at
             doors = {3 if side == 'left' else 1: [(x if side == 'left' else x+w, at, gap)]}
         return self.polyroom([(x,y),(x+w,y),(x+w,y+h),(x,y+h)], title, doors,
-                             color=color, key=key)
+                             color=color, key=key, sealed=sealed, facade_id=facade_id,
+                             label_name=label_name, data_kind=data_kind)
 
     def row(self, edges, y, h, names, side, inset=12):
         if len(edges) != len(names)+1:
@@ -92,7 +107,7 @@ class Plan:
             self.room(x,y,right-x,h,name,side,at)
 
     def stairs(self, x, y, w, h, side='bottom', at=None, key='stairs'):
-        identifier = self.room(x,y,w,h,'',side,at,gap=24,color='#e0e4da',key=key)
+        identifier = self.room(x,y,w,h,'',side,at,gap=24,color='#e0e4da',key=key,sealed=False)
         horizontal = w > h*1.4
         if horizontal:
             self.a.stairs(x+22,y+5,w-29,(h-15)/2,identifier+'-a',False,False)
@@ -123,20 +138,20 @@ class Plan:
     def core(self, first='男洗手間', mechanical='802', upper_y=360):
         """The central 3–8F stair/lift core, independently positioned from the wings."""
         second = '女洗手間' if first == '男洗手間' else '男洗手間'
-        self.room(630,upper_y,55,418-upper_y,'機械室','bottom',gap=20,color='#dce3d9',key='north-machinery')
+        self.room(630,upper_y,55,418-upper_y,'機械室','bottom',gap=20,color=SEALED_ROOM_COLOR,key='north-machinery')
         # A short horizontal vestibule gives each WC its own approach.
-        self.room(685,418,45,26,first,'left',431,gap=14,color='#dce7df',key='north-wc-a')
-        self.room(685,444,45,26,second,'left',457,gap=14,color='#dce7df',key='north-wc-b')
+        self.room(685,418,45,26,first,'left',431,gap=14,color=SEALED_ROOM_COLOR,key='north-wc-a')
+        self.room(685,444,45,26,second,'left',457,gap=14,color=SEALED_ROOM_COLOR,key='north-wc-b')
         self.stairs(630,470,100,60,'left',512,key='central-stairs')
         self.walk('主梯廳',680,562)
         self.lift(630,600,28,42)
         self.lift(658,600,28,42)
         self.lift(686,600,44,50,'設備井')
         self.walk('電梯前',670,583)
-        self.room(680,650,50,30,first,'left',665,gap=16,color='#dce7df',key='south-wc-a')
-        self.room(680,680,50,30,second,'left',695,gap=16,color='#dce7df',key='south-wc-b')
+        self.room(680,650,50,30,first,'left',665,gap=16,color=SEALED_ROOM_COLOR,key='south-wc-a')
+        self.room(680,680,50,30,second,'left',695,gap=16,color=SEALED_ROOM_COLOR,key='south-wc-b')
         self.room(630,710,50,90,mechanical+'\n機械室','left',780,gap=20,
-                  color='#dce3d9',key='south-machinery')
+                  color=SEALED_ROOM_COLOR,key='south-machinery')
         self.walk('北側洗手間前室',655,460)
         self.walk('南側洗手間前室',655,660)
 
@@ -169,14 +184,14 @@ class Plan:
         self.walk('下翼西端平台',lower_left+(-12 if round_lower_west else 12),lower_hall+25)
         self.walk('下翼東端平台',lower_right+(12 if round_lower_east else -12),lower_hall+25)
 
-    def finish(self, start=(605,560), west_probe=(480,565,25)):
+    def finish(self, start=(605,560), west_probe=(605,565,26)):
         self.walk('中央連通走廊上端',605,265)
         self.walk('中央連通走廊中段',605,700)
         self.walk('中央連通走廊下端',605,910)
         self.walk('上翼橫走廊',520,215)
         self.walk('下翼橫走廊',400,965)
         px, py, distance = west_probe
-        self.a.probes.append({'name':'西側中庭外牆','start':[px,py],
+        self.a.probes.append({'name':'西側房間不可直接進入','start':[px,py],
                               'direction':[-1,0],'seconds':2,'max_displacement':distance})
         cases = {'expected_size':[self.a.width,self.a.height], 'radius':1,
                  'no_checkpoints':True, 'walkable_points':self.a.walk_points,

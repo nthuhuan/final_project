@@ -31,13 +31,24 @@ class CardPhoneTests(unittest.TestCase):
 
     def test_full_online_report_requires_navigation_and_confirmation(self):
         p = Progress(); p.card.lose(p); phone = Phone(p)
-        phone.go('article', 'card')
+        # Refund defaults to "none" and campus system is directly accessible without reading first.
+        self.assertEqual(phone.card_refund, 'none')
+        phone.go('browser')
         self.assertFalse(p.card.known)
-        self.choose(phone, '記下辦理資訊'); phone.back()
-        self.choose(phone, '進入校務資訊系統')
+        self.choose(phone, '校務資訊系統')
         for label in ('校內其他系統', '校園電子票證掛失／補發／密碼變更系統', '個人資料', '掛失退費'):
             self.choose(phone, label)
-        for label in ('填寫遺失原因：學生證遺失', '核對主角基本資料', '不退費', '立即送出', '預覽掛失資料'):
+        option_labels = [o.label for o in phone.view().options]
+        self.assertEqual(option_labels, ['填寫遺失原因：學生證遺失', '核對主角基本資料', '立即送出', '預覽掛失資料'])
+        # Missing "立即送出" fails and offers guide link.
+        for label in ('填寫遺失原因：學生證遺失', '核對主角基本資料', '預覽掛失資料'):
+            self.choose(phone, label)
+        self.assertIn('不退費', phone.view().body)
+        self.choose(phone, '確認掛失並停用原卡')
+        self.assertFalse(p.card.reported)
+        self.assertIn('查看相關辦理說明', [o.label for o in phone.view().options])
+        phone.back(); phone.back()
+        for label in ('立即送出', '預覽掛失資料'):
             self.choose(phone, label)
         self.assertFalse(p.card.reported)
         self.choose(phone, '確認掛失並停用原卡')
@@ -177,7 +188,7 @@ class CardWorldTests(unittest.TestCase):
              patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
-        self.assertEqual(frames, [(True, False, 10)]*2+[(False, True, 10)]*2)
+        self.assertEqual(frames, [(True, False, 10)]*4)
         self.assertEqual(record['p'].card.loss_at, 541)
 
 

@@ -1,11 +1,85 @@
 """Chinese-class story and the separate Email / formal enrollment workflow."""
 from dataclasses import dataclass
 
+import pygame
+
+from .player_art import npc_sprite
+
 
 COURSE_ID = "chinese"
 COURSE_NAME = "中文"
 TEACHER = "中文課授課教師"
 CLASS_SCENE = "ee-125"
+SEAT_ID = "ee-125-r06-g02-chair-1"
+CLASSMATE_CHAIRS = (
+    ("ee-125-r08-g01-chair-2", 0),
+    ("ee-125-r07-g01-chair-1", 1),
+    ("ee-125-r06-g01-chair-2", 2),
+    ("ee-125-r05-g01-chair-1", 3),
+    ("ee-125-r04-g01-chair-2", 4),
+    ("ee-125-r02-g01-chair-1", 5),
+    ("ee-125-r08-g02-chair-1", 2),
+    ("ee-125-r07-g02-chair-1", 4),
+    ("ee-125-r07-g02-chair-2", 0),
+    ("ee-125-r06-g02-chair-2", 1),
+    ("ee-125-r05-g02-chair-1", 5),
+    ("ee-125-r04-g02-chair-2", 3),
+    ("ee-125-r03-g02-chair-1", 0),
+    ("ee-125-r07-g03-chair-1", 3),
+    ("ee-125-r06-g03-chair-1", 5),
+    ("ee-125-r05-g03-chair-2", 2),
+    ("ee-125-r03-g03-chair-2", 1),
+)
+
+
+def classroom_seat(scenes):
+    """Return (standable_approach, chair_visual_pos) for the protagonist's empty seat."""
+    room = scenes.maps.get(CLASS_SCENE)
+    if room is None:
+        return None, None
+    bounds = next((b for identifier, b in room.geometry_bounds if identifier == SEAT_ID), None)
+    if bounds is None:
+        raise ValueError("劉炯朗館 125 室找不到上課空座位。")
+    x0, y0, x1, y1 = bounds
+    chair_pos = pygame.Vector2((x0 + x1) / 2 + 1, y1 + 1)
+    radius = scenes.player.radius
+    candidates = [
+        pygame.Vector2(x0 - radius - 4, (y0 + y1) / 2),
+        pygame.Vector2((x0 + x1) / 2, y0 - radius - 4),
+    ]
+    for offset in range(18):
+        candidates.append(pygame.Vector2(x0 - radius - 4 - offset, (y0 + y1) / 2))
+        candidates.append(pygame.Vector2((x0 + x1) / 2, y0 - radius - 4 - offset))
+    for point in candidates:
+        if room.can_stand(point, radius):
+            return point, chair_pos
+    raise ValueError("劉炯朗館 125 室空座位旁沒有安全站立位置。")
+
+
+def classroom_npcs(scenes):
+    """Return seated classmates and the teacher for R125 while class is in session."""
+    room = scenes.maps.get(CLASS_SCENE)
+    if room is None:
+        return []
+    bounds_by_id = dict(room.geometry_bounds)
+    npcs = []
+    for chair_id, variant in CLASSMATE_CHAIRS:
+        bounds = bounds_by_id.get(chair_id)
+        if bounds is None:
+            continue
+        x0, y0, x1, y1 = bounds
+        pos = pygame.Vector2((x0 + x1) / 2 + 1, y1 + 1)
+        npcs.append((pos, npc_sprite("right", variant, seated=True, role="student")))
+    board = next((el for el in room.root.iter() if el.get("data-kind") == "chalkboard"), None)
+    screen = next((el for el in room.root.iter() if el.get("data-kind") == "projection-screen"), None)
+    if board is not None:
+        bx = float(board.get("x"))
+        by = float(board.get("y"))
+        bh = float(board.get("height"))
+        sy_end = float(screen.get("y")) + float(screen.get("height")) if screen is not None else by + bh
+        teacher_pos = pygame.Vector2(bx - 28, (by + sy_end) / 2)
+        npcs.append((teacher_pos, npc_sprite("left", 0, seated=False, role="teacher")))
+    return npcs
 LECTURE = (
     ("第一堂課說明", "老師：歡迎來到第一堂中文課。今天先說明上課規則、作業評量與加簽方式。還沒選上、想要加簽的同學，也可以先旁聽今天的說明，再依程序提出申請。"),
     ("上課規則", "老師：請準時到課，先準備好指定的閱讀材料。討論時輪流發言，尊重不同觀點；有疑問可以在課堂提出。作業要依公告的期限與格式繳交，也請隨時留意課程通知。"),
@@ -84,10 +158,8 @@ class EnrollmentMission:
     def send_mail(self, progress, draft):
         if not progress.first.completed or "enrollment" not in progress.started:
             return "先到劉炯朗館 125 教室聽完中文課說明，再向授課教師提出加簽。"
-        if not self.course_known:
-            return "請先在瀏覽器查詢並記下中文課資訊，確認授課教師的聯絡方式。"
         if draft.recipient != "teacher":
-            return "收件人不符，尚未寄出。請選擇中文課授課教師。"
+            return "收件人不符，尚未寄出。請選擇中文課授課教師（不確定聯絡資訊可查瀏覽器的「中文課與加簽資訊」）。"
         if self.consent:
             return "老師已同意加簽，請閱讀回信並前往加簽系統正式申請。"
         if self.pending_mail is not None:
@@ -170,8 +242,6 @@ class EnrollmentMission:
                     "老師已回覆，請打開 Email 閱讀同意加簽的回信。")
         if self.pending_mail is not None:
             return "等待中文課老師回覆 Email；可先買筆記本或休息。"
-        if not self.course_known:
-            return "用瀏覽器查詢中文課資訊，確認授課教師聯絡方式。"
         if self.replies:
             return "依老師回信補齊資料，再寄出加簽 Email。"
-        return "在 Email 自我介紹，說明中文課資料、修課動機與加簽請求。"
+        return "寄 Email 向中文課老師申請加簽（不確定細節可查瀏覽器）。"

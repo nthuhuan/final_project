@@ -2,8 +2,8 @@
 from indoor_art import SVG
 from library_trace import Trace
 from general_2 import (
-    DETAIL_ORIGIN, DETAIL_SCALE, adopt_scaled, central_core, glazing,
-    rectangle, room, south_core, text,
+    DETAIL_ORIGIN, DETAIL_SCALE, INTERACTIVE_ROOM_COLOR, adopt_scaled, central_core,
+    glazing, rectangle, room, south_core, text,
 )
 
 
@@ -24,7 +24,10 @@ def detailed_wing():
 
     # Handwritten perimeter: 206/204/203 north, 207/208/209 west,
     # 202/201 east, and 210/211/212 south. No extra room names were supplied.
-    rectangle(t,175,40,255,180,'2f-room-206','206','bottom',315,gap=36,size=15)
+    rectangle(t,175,40,255,180,'2f-room-206','206','bottom',315,gap=36,size=15,
+              color=INTERACTIVE_ROOM_COLOR,facade_id='general-2-2f-206-facade',
+              label_name='206 室（由門口互動辦理英文免修）',
+              data_kind='interactive-room-facade')
     rectangle(t,430,40,270,180,'2f-room-204','204','bottom',665,gap=36,size=15)
     rectangle(t,700,40,330,180,'2f-room-203','203','bottom',770,gap=36,size=15)
     rectangle(t,40,40,135,260,'2f-room-207','207','right',270,gap=34,size=15)
@@ -93,6 +96,10 @@ def build():
             t.blocked(f'中央中空區{x}-{y}',x,y)
     a.probes.append({'name':'左側梯廳東側外牆','start':[1060,300],
                      'direction':[1,0],'seconds':2,'max_displacement':24})
+    a.probes.append({'name':'206門口不可直接進入室中','start':[1641,239],
+                     'direction':[0,-1],'seconds':1,'max_displacement':10})
+    a.probes.append({'name':'一般教室204不可直接進入','start':east_point(665,245),
+                     'direction':[0,-1],'seconds':1,'max_displacement':17})
     left_start = [1030,305]
     right_start = east_point(210,330)
     a.disconnected.append({'name':'左右兩側無通路','first':left_start,'second':right_start})

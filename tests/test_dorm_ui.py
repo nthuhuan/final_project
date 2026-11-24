@@ -37,13 +37,12 @@ class RepairPhoneTests(unittest.TestCase):
         phone.go("repair_field", field)
         self.choose(phone, value)
 
-    def test_phone_requires_explicit_reading_fields_consent_verification_and_submission(self):
+    def test_phone_requires_fields_consent_verification_and_offers_help_on_error(self):
         p = Progress(); phone = Phone(p)
         game.preview_progress(p, "repair-fault")
-        phone.go("browser"); self.choose(phone, "宿舍燈具報修")
+        # Can enter dorm repair system directly from browser without reading article first.
+        phone.go("browser"); self.choose(phone, "宿舍修繕系統")
         self.assertFalse(p.repair.known)
-        self.choose(phone, "記下辦理資訊"); phone.back()
-        self.choose(phone, "進入宿舍修繕系統")
         self.choose(phone, "提出修繕申請")
         self.choose(phone, "需修繕之地點"); self.choose(phone, "同住宿地點")
         self.assertIn("未完整", phone.view().title)
@@ -61,6 +60,7 @@ class RepairPhoneTests(unittest.TestCase):
         self.assertFalse(p.repair.completed)
         self.choose(phone, "確認送出修繕申請")
         self.assertFalse(p.repair.completed)
+        self.assertIn("查看相關辦理說明", [o.label for o in phone.view().options])
         for field, value in (("equipment", "日光燈"), ("description", DESCRIPTION)):
             self.field(phone, field, value)
         phone.go("repair_terms"); self.choose(phone, "確認資訊正確並同意上述條款")
@@ -183,9 +183,9 @@ class DormWorldTests(unittest.TestCase):
         self.assertEqual(frames[0], (ROOM_SCENE, tuple(self.w.desk), False, False))
         self.assertEqual(frames[1][2:], (True, False))
         self.assertEqual(frames[2][2:], (True, True))
-        self.assertEqual(frames[4], frames[0])
-        self.assertEqual(record['p'].minutes, 540)
-        self.assertEqual(record['p'].started, {'campus', 'english'})
+        self.assertEqual(frames[4], frames[3])
+        self.assertEqual(record['p'].minutes, 585)
+        self.assertEqual(record['p'].started, {'campus', 'english', 'repair'})
 
     def test_real_game_confirms_record_freezes_at_ending_and_restarts_from_desk(self):
         record, frames = {}, []
@@ -221,10 +221,10 @@ class DormWorldTests(unittest.TestCase):
              patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool, {pygame.K_d: True})), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
-        self.assertEqual([frame[0] for frame in frames], [False, True, True, False, False])
+        self.assertEqual([frame[0] for frame in frames], [False, True, True, True, True])
         self.assertEqual(frames[1], frames[2])
+        self.assertEqual(frames[1], frames[3])
         self.assertFalse(any(frame[1] for frame in frames))
-        self.assertEqual(frames[3][2:], (tuple(self.w.desk), 540))
 
     def test_escape_never_exits_and_phone_back_ignores_a_repeat_in_real_loop(self):
         record, frames = {}, []

@@ -158,24 +158,44 @@ class PixelRendererTests(unittest.TestCase):
             self.assertEqual(in_front.get_at((60, 60)), pygame.Color("blue"))
         self.assertEqual(roof.get_at((40, 40)), pygame.Color("red"))
 
-    def test_construction_erases_foreground_actor_and_later_world_labels(self):
-        campus = self.scene([("打造未來的清華", '<rect x="200" y="200" width="200" height="200"/>')])
+    def test_construction_renders_white_fence_mist_and_never_clips_south_buildings(self):
+        campus = self.scene([
+            ("buildings",
+             '<rect id="inside-bld" inkscape:label="禮齋" x="240" y="256" width="80" height="80"/>'
+             '<rect id="south-bld" inkscape:label="劉炯朗館" x="240" y="404" width="100" height="80"/>'),
+            ("打造未來的清華", '<rect id="site" x="200" y="200" width="200" height="200"/>'),
+        ])
         renderer = CampusRenderer(campus)
-        screen = pygame.Surface((240, 240)); screen.fill("magenta")
-        roof = pygame.Surface((200, 200), pygame.SRCALPHA); roof.fill("green")
-        prop = Prop(roof, pygame.Rect(30, 30, 200, 200), 190, "roof")
-        actor = pygame.Surface((16, 24), pygame.SRCALPHA); actor.fill("blue")
-        class FixedCamera:
-            def transform(self, size, position, viewport):
-                return 2.0, pygame.Vector2(0, 0)
-        viewport = screen.get_rect()
-        with patch.object(renderer, "visible_props", return_value=[prop]):
-            renderer.draw(screen, FixedCamera(), (75, 75), viewport, actor)
-        self.assertEqual(screen.get_at((150, 150)), pygame.Color("white"))
-        pygame.draw.rect(screen, "yellow", (80, 80, 140, 140))
-        renderer.apply_construction(screen, 2.0, pygame.Vector2(0, 0), viewport)
-        self.assertEqual(screen.get_at((150, 150)), pygame.Color("white"))
-        self.assertEqual(screen.get_at((90, 90)), pygame.Color("yellow"))
+        kinds = {p.kind for p in renderer.props}
+        self.assertIn("construction-fence", kinds)
+        self.assertIn("construction-mist", kinds)
+
+        # Render the region containing both the construction site and the south building.
+        image = renderer._region(pygame.Rect(40, 40, 80, 90))
+        # South building (劉炯朗館, 6 floors -> raised ~47 art px upward) extrudes
+        # into y < 100 (screen-local y < 120) and must NOT be clipped to white.
+        south_roof_px = image.get_at(((72 - 40) * ART_SCALE, (96 - 40) * ART_SCALE))
+        self.assertNotEqual(south_roof_px[:3], (255, 255, 255))
+        # Blue roof of 劉炯朗館 stays saturated blue rather than pale fog.
+        self.assertGreater(south_roof_px.b, south_roof_px.r + 10)
+
+        # Perimeter of the construction site has bright white hoarding panels.
+        north_edge_colors = {
+            image.get_at((x, y))[:3]
+            for y in range((50 - 40) * ART_SCALE - 18, (50 - 40) * ART_SCALE + 2)
+            for x in range((52 - 40) * ART_SCALE, (98 - 40) * ART_SCALE)
+        }
+        self.assertIn(pygame.Color("#f2f6f4")[:3], north_edge_colors)
+
+        # Interior of the construction site (north of the south building's raised roof)
+        # is hazy/pale rather than pure solid white.
+        interior_colors = {
+            image.get_at((x, y))[:3]
+            for y in range((54 - 40) * ART_SCALE, (74 - 40) * ART_SCALE, 2)
+            for x in range((56 - 40) * ART_SCALE, (94 - 40) * ART_SCALE, 2)
+        }
+        self.assertGreater(len(interior_colors), 3)
+        self.assertTrue(all(min(rgb) >= 150 for rgb in interior_colors))
 
     def test_stroke_only_stadium_gets_full_art_without_changing_raw_svg_paint(self):
         campus = self.scene([("特別渲染", '<rect id="stadium" inkscape:label="操場" '

@@ -22,8 +22,8 @@ class Quest:
 @dataclass
 class FirstQuest(Quest):
     title = "旁聽第一堂中文課"
-    objective = "還沒選上中文課，先到劉炯朗館 125 旁聽第一堂課的規則與加簽說明。"
-    hint = "進入教室後逐段聽課；暫停或離開會保留進度。"
+    objective = "還沒選上中文課，先到劉炯朗館 125 找空座位坐下旁聽第一堂課的規則與加簽說明。"
+    hint = "進入教室後走到空座位坐下聽課；暫停或離開會保留進度。"
     completion_message = "已聽完中文課說明"
     lesson_index: int = 0
 
@@ -66,7 +66,7 @@ class ATMQuest(Quest):
 @dataclass
 class NotebookQuest(Quest):
     title: ClassVar[str] = "買筆記本"
-    scene_id: ClassVar[str] = "fengyun-1f"
+    scene_id: ClassVar[str] = "fengyun-bookshop"
     completion_message: ClassVar[str] = "已買到筆記本並完成結帳"
     has_notebook: bool = False
 

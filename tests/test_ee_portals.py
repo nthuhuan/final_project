@@ -240,14 +240,34 @@ class EEPortalTests(unittest.TestCase):
         self.assertEqual(frames,["ee-1f","ee-1f","campus","ee-1f","ee-125","ee-125","ee-125","ee-1f","ee-1f"])
         self.landed(record["manager"],"ee-1f","劉炯朗館125")
 
-    def test_lecture_can_resume_in_class_and_unlocks_post_class_tasks_only_after_all_sections(self):
+    def test_lecture_requires_sitting_at_empty_seat_and_classmates_leave_after_class(self):
+        from nthu_quest.course import classroom_npcs
         manager = self.manager()
         p = Progress(); p.track("english")
         ui = HUD(p)
-        world = WorldActions(manager, p, ui.present)
+        seated_facing = []
+        world = WorldActions(manager, p, ui.present, on_sit=lambda: seated_facing.append("right"))
+        npcs = classroom_npcs(manager)
+        self.assertGreaterEqual(len(npcs), 10)
+        self.assertIsNotNone(world.seat)
+        self.assertTrue(self.interiors[CLASS_SCENE].can_stand(world.seat, self.radius))
+
+        # Entering the classroom does not auto-start the lecture; player must walk to the seat.
         manager.enter_scene(CLASS_SCENE)
         world.on_scene_entered()
+        self.assertIsNone(ui.dialog)
+        self.assertFalse(world.seated_in_class)
+        self.assertFalse(world.show_class())
+
+        # Walk to the empty seat and press Space to sit down and start listening.
+        manager.player.position.update(world.seat)
+        self.assertIn("坐下", world.prompt)
+        self.assertTrue(world.interact())
+        self.assertTrue(world.seated_in_class)
+        self.assertEqual(seated_facing, ["right"])
         self.assertIn("中文課 1/4", ui.dialog.title)
+        self.assertEqual(ui.dialog.kind, "speech")
+        self.assertEqual(ui.dialog.portrait, "teacher")
         self.assertFalse(p.first.completed)
         self.press(manager, item_action=ui.activate)
         self.assertEqual(p.first.lesson_index, 1)
@@ -256,24 +276,33 @@ class EEPortalTests(unittest.TestCase):
         self.assertEqual(p.first.lesson_index, 1)
         ui.dismiss()
         manager.enter_scene("ee-1f")
-        world.on_scene_entered()
+        world.on_scene_changed(CLASS_SCENE)
+        self.assertFalse(world.seated_in_class)
         self.assertIsNone(ui.dialog)
         self.assertNotIn("notebook", p.started)
+
+        # Returning and sitting back down resumes from section 2.
         manager.enter_scene(CLASS_SCENE)
-        world.on_scene_entered()
+        manager.player.position.update(world.seat)
+        self.assertTrue(world.interact())
         self.assertIn("中文課 2/4", ui.dialog.title)
         for _ in range(1, len(LECTURE)):
             self.press(manager, item_action=ui.activate)
         self.assertTrue(p.first.completed)
+        self.assertFalse(world.seated_in_class)
+        self.assertEqual(ui.dialog.kind, "speech")
+        self.assertEqual(ui.dialog.portrait, "protagonist")
         self.assertIn("抄筆記", ui.dialog.body)
         self.assertTrue({"notebook", "enrollment"} <= p.started)
         self.assertNotIn("notebook", p.inventory)
         self.assertEqual(p.tracked, "english")
+        # After class finishes, the seat interaction is no longer active.
+        self.assertIsNone(world.nearby())
         before = len(p.notifications)
-        world.on_scene_entered()
+        self.assertFalse(world.interact())
         self.assertEqual(len(p.notifications), before)
 
-    def test_initial_class_navigation_uses_the_liu_hall_portals(self):
+    def test_initial_class_navigation_uses_the_liu_hall_portals_then_guides_to_seat(self):
         manager = self.manager()
         world = WorldActions(manager, Progress(), Mock())
         target = world.navigation()
@@ -282,7 +311,10 @@ class EEPortalTests(unittest.TestCase):
         self.assertIn(target[2].split(" → ")[0], {f"劉炯朗館{n}" for n in (1, 2, 3)})
         self.assertIn("125", target[2])
         manager.enter_scene(CLASS_SCENE)
-        self.assertIsNone(world.navigation(), "Inside the classroom navigation must not point back out of the door")
+        seat_target = world.navigation()
+        self.assertIsNotNone(seat_target)
+        self.assertEqual(seat_target[0], CLASS_SCENE)
+        self.assertIn("空座位", seat_target[2])
 
     def test_sdl_enrollment_confirmation_and_reset_use_the_phone_controls(self):
         from nthu_quest import game
@@ -324,9 +356,9 @@ class EEPortalTests(unittest.TestCase):
              patch.object(pygame.key, "get_focused", return_value=True), \
              patch.object(pygame.key, "get_pressed", return_value=defaultdict(bool)):
             game.main()
-        self.assertEqual(frames, [(True, True, 1)]*4+[(False, False, 0)]*2)
-        self.assertFalse(record["progress"].enrollment.sent)
-        self.assertEqual(record["progress"].started, {"campus", "english"})
+        self.assertEqual(frames, [(True, True, 1)]*6)
+        self.assertTrue(record["progress"].enrollment.sent)
+        self.assertIn("enrollment", record["progress"].started)
 
     def test_campus_legend_and_travel_preserve_all_authored_assets(self):
         manager = self.manager()

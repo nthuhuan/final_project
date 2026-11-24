@@ -28,6 +28,7 @@ from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
+FENGYUN_SCENES = (*FLOORS, "fengyun-bookshop")
 
 
 def digest(path):
@@ -43,11 +44,11 @@ class FengyunPortalTests(unittest.TestCase):
     def setUpClass(cls):
         pygame.init()
         cls.svg_files = [CAMPUS_MAP, indoor_map_path("foodcourt-1f"),
-                         *(indoor_map_path(scene) for scene in FLOORS)]
+                         *(indoor_map_path(scene) for scene in FENGYUN_SCENES)]
         cls.svg_hashes = {path: digest(path) for path in cls.svg_files}
         cls.campus = CampusMap()
         cls.foodcourt = InteriorMap()
-        cls.floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in FLOORS}
+        cls.floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in FENGYUN_SCENES}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.floors}
         cls.game_maps = {**cls.maps, **{scene: InteriorMap(indoor_map_path(scene))
                                       for scene in INDOOR_SCENES if scene not in cls.maps}}
@@ -107,9 +108,10 @@ class FengyunPortalTests(unittest.TestCase):
     def test_every_authored_fengyun_marker_has_a_safe_landing_and_qualified_identity(self):
         manager = self.manager()
         expected = {
-            "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層"},
+            "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層", "水木書苑"},
             "fengyun-2f": {"風雲樓1樓", "風雲樓3樓", "選擇樓層"},
             "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
+            "fengyun-bookshop": {"水木書苑"},
         }
         for scene, floor in self.floors.items():
             actions = manager.action_points.get(scene, {})
@@ -125,10 +127,26 @@ class FengyunPortalTests(unittest.TestCase):
                     else:
                         self.assertIn((scene, point.id), manager.portal_spawns)
         # The author reused these SVG IDs across floors; they are distinct portals.
-        shared = set.intersection(*(set(floor.checkpoints) for floor in self.floors.values()))
+        shared = set.intersection(*(set(self.floors[scene].checkpoints) for scene in FLOORS))
         self.assertTrue(shared)
         for identifier in shared:
             self.assertEqual(sum((scene, identifier) in manager.portal_spawns for scene in FLOORS), 3)
+
+    def test_bookshop_is_a_separate_scene_entered_from_fengyun_1f(self):
+        manager = self.manager()
+        # The bookshop area on 1F is sealed; you enter via the 水木書苑 portal.
+        self.assertFalse(self.floors["fengyun-1f"].can_stand((490, 412), 0))
+        self.place(manager, "風雲樓1")
+        self.assertTrue(self.fresh_space(manager))
+        self.assert_landed(manager, "fengyun-1f", "風雲樓1")
+        self.place(manager, "水木書苑")
+        self.assertEqual(manager.prompt, "空白鍵：前往水木書苑")
+        self.assertTrue(self.fresh_space(manager))
+        self.assert_landed(manager, "fengyun-bookshop", "水木書苑")
+        self.assertEqual(manager.scene_title, "水木書苑")
+        self.assertEqual(manager.prompt, "空白鍵：前往風雲樓 1F")
+        self.assertTrue(self.fresh_space(manager))
+        self.assert_landed(manager, "fengyun-1f", "水木書苑")
 
     def test_both_campus_entrances_reach_their_assigned_floor_and_return(self):
         for exterior_name, scene in (("風雲樓1", "fengyun-1f"), ("風雲樓2", "fengyun-3f")):
@@ -427,17 +445,16 @@ class FengyunPortalTests(unittest.TestCase):
         result = self.run_game("fengyun-1f", events, pressed, start, first, atm)
         frames = result["frames"]
         self.assertEqual([frame["map"] for frame in frames],
-                         [self.floors["fengyun-1f"]]*7+[self.floors["fengyun-2f"]]*2+[self.game_maps["li-dorm-103"]]*2)
+                         [self.floors["fengyun-1f"]]*7+[self.floors["fengyun-2f"]]*4)
         self.assertEqual([frame["menu"] for frame in frames],
-                         [True, True, True, False, True, True, True, False, True, False, False])
+                         [True, True, True, False, True, True, True, False, True, True, True])
         self.assertEqual([frames[index]["selected"] for index in (1, 2, 5, 6)], [1, 1, 1, 1])
         self.assertTrue(all(frame["position"] == start for frame in frames[:7]))
         destination = safe_spawn(self.floors["fengyun-2f"], self.point(self.floors["fengyun-2f"], "選擇樓層"), self.radius)
         self.assertEqual(frames[7]["position"], destination)
         self.assertEqual(frames[8]["position"], destination)
-        self.assertTrue(all(frame["completed"] == (True, True) for frame in frames[:9]))
-        self.assertEqual(frames[9]["completed"], (False, False))
-        self.assertEqual(frames[9]["position"], result["managers"][0].home_position)
+        self.assertTrue(all(frame["completed"] == (True, True) for frame in frames))
+        self.assertEqual(frames[9]["position"], destination)
 
     def test_game_fengyun_floors_never_complete_campus_tasks_from_indoor_coordinates(self):
         target = self.campus.landmarks["第四綜合大樓"].entrance
@@ -480,7 +497,7 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertTrue(all(frame["map"] is self.floors["fengyun-1f"] for frame in frames))
 
     def test_notebook_requires_pickup_then_checkout_and_a_fresh_press_for_each(self):
-        floor = self.floors["fengyun-1f"]
+        floor = self.floors["fengyun-bookshop"]
         pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
         counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
         events = [
@@ -504,7 +521,7 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.QUIT)],
         ]
         notebook = NotebookQuest()
-        result = self.run_game("fengyun-1f", events, notebook=notebook, quest=3, atm=ATMQuest(completed=True),
+        result = self.run_game("fengyun-bookshop", events, notebook=notebook, quest=3, atm=ATMQuest(completed=True),
                                positions=[counter, counter, pickup, pickup, pickup]+[counter]*11)
         self.assertEqual([frame["notebook"] for frame in result["frames"]],
                          [(False, False)]*4+[(True, False)]*7+[(True, True)]*5)
@@ -513,20 +530,22 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertEqual(result["progress"].cash, 440)
 
     def test_untracked_notebook_progress_survives_ignored_number_keys_and_travel_until_reset(self):
-        floor = self.floors["fengyun-1f"]
+        floor = self.floors["fengyun-bookshop"]
+        hall = self.floors["fengyun-1f"]
         pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
-        inside = safe_spawn(floor, self.point(floor, "風雲樓1"), self.radius)
-        outside = safe_spawn(self.campus, self.point(self.campus, "風雲樓1"), self.radius)
+        inside = safe_spawn(floor, self.point(floor, "水木書苑"), self.radius)
+        outside = safe_spawn(hall, self.point(hall, "水木書苑"), self.radius)
         counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_KP3)],
+            # Unpaid notebook blocks leaving via the bookshop exit portal.
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
-             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
+            # Pay at counter, then leave and re-enter bookshop freely.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)]+
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d) for _ in range(4)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
@@ -535,20 +554,124 @@ class FengyunPortalTests(unittest.TestCase):
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
             [pygame.event.Event(pygame.QUIT)],
         ]
-        result = self.run_game("fengyun-1f", events, first=FirstQuest(completed=True), atm=ATMQuest(completed=True),
-                               positions=[pickup, pickup, pickup, inside, outside]+[counter]*7)
+        result = self.run_game(
+            "fengyun-bookshop", events, first=FirstQuest(completed=True), atm=ATMQuest(completed=True),
+            positions=[pickup, pickup, pickup, inside, inside, counter, counter, counter, counter, counter,
+                       inside, outside, inside, inside],
+        )
         self.assertEqual([frame["notebook"] for frame in result["frames"]],
-                         [(True, False)]*7+[(True, True)]*3+[(False, False)]*2)
-        self.assertIs(result["frames"][3]["map"], self.campus)
-        self.assertIs(result["frames"][4]["map"], floor)
-        self.assertEqual(result["frames"][10]["position"], result["managers"][0].home_position)
+                         [(True, False)]*7+[(True, True)]*7)
+        self.assertIs(result["frames"][3]["map"], floor)
+        self.assertIs(result["frames"][10]["map"], hall)
+        self.assertIs(result["frames"][11]["map"], floor)
+        self.assertEqual(result["frames"][12]["position"], inside)
+
+    def test_unpaid_notebook_blocks_bookshop_exit_until_returned_to_shelf(self):
+        from nthu_quest.interactions import WorldActions
+        from nthu_quest.progress import Progress
+
+        manager = self.manager()
+        progress = Progress()
+        progress.activate("notebook")
+        progress.track("notebook")
+        dialogs = []
+        alarms = []
+        world = WorldActions(manager, progress, lambda title, body, *a, **k: dialogs.append((title, body)),
+                             on_alarm=lambda: alarms.append(True))
+
+        bookshop = self.floors["fengyun-bookshop"]
+        shelf = safe_spawn(bookshop, self.point(bookshop, "筆記本"), self.radius)
+        counter = safe_spawn(bookshop, self.point(bookshop, "櫃檯"), self.radius)
+        exit_pos = safe_spawn(bookshop, self.point(bookshop, "水木書苑"), self.radius)
+
+        manager.enter_scene("fengyun-bookshop")
+        # Before picking up the notebook, leaving works normally.
+        manager.player.position.update(exit_pos)
+        self.assertIsNone(world.bookshop_exit_gate())
+        self.assertTrue(world.before_travel("fengyun-1f", "unused"))
+
+        # Pick up notebook with 0 cash and fail checkout -> switches to ATM.
+        manager.player.position.update(shelf)
+        self.assertEqual(world.prompt, "空白鍵：拿取筆記本")
+        self.assertTrue(world.interact())
+        self.assertTrue(progress.has_unpaid_notebook)
+        self.assertIn("notebook", progress.inventory)
+
+        manager.player.position.update(counter)
+        progress.buy_notebook()
+        self.assertEqual(progress.tracked, "atm")
+        self.assertEqual(progress.resume_after_atm, "notebook")
+
+        # Navigation points naturally toward ATM without preemptively spoiling the exit rule.
+        nav = world.navigation()
+        self.assertIsNotNone(nav)
+        self.assertNotIn("放回原位", nav[2])
+
+        # Approaching the exit does not over-hint; attempting to leave triggers the anti-theft alarm!
+        manager.player.position.update(exit_pos)
+        self.assertIsNotNone(world.bookshop_exit_gate())
+        self.assertIsNotNone(world.travel_gate())
+        self.assertIsNone(world.prompt)
+        manager.release_space()
+        manager.begin_frame()
+        self.assertTrue(manager.press_space(world.interact, before_travel=world.before_travel))
+        self.assertEqual(manager.scene, "fengyun-bookshop")
+        self.assertEqual(len(alarms), 1)
+        self.assertIn("警報", dialogs[-1][0])
+        self.assertIn("放回", dialogs[-1][1])
+
+        # Return notebook via direct Space at the 筆記本 shelf.
+        manager.player.position.update(shelf)
+        self.assertEqual(world.prompt, "空白鍵：放回筆記本")
+        self.assertTrue(world.interact())
+        self.assertFalse(progress.has_unpaid_notebook)
+        self.assertNotIn("notebook", progress.inventory)
+
+        # Returning via inventory use_item("notebook") also works.
+        self.assertTrue(world.interact())
+        self.assertTrue(progress.has_unpaid_notebook)
+        self.assertTrue(world.use_item("notebook"))
+        self.assertFalse(progress.has_unpaid_notebook)
+        self.assertNotIn("notebook", progress.inventory)
+
+        # Navigation now points out of the bookshop toward ATM, and exit is unblocked.
+        nav_after = world.navigation()
+        self.assertIsNotNone(nav_after)
+        self.assertIn("郵局 ATM", nav_after[2])
+        manager.player.position.update(exit_pos)
+        self.assertIsNone(world.bookshop_exit_gate())
+        manager.release_space()
+        manager.begin_frame()
+        self.assertTrue(manager.press_space(world.interact, before_travel=world.before_travel))
+        self.assert_landed(manager, "fengyun-1f", "水木書苑")
+
+        # After withdrawing cash, returning to buy the notebook lets player exit with the paid notebook.
+        progress.withdraw()
+        self.assertEqual(progress.tracked, "notebook")
+        manager.enter_scene("fengyun-bookshop")
+        manager.player.position.update(shelf)
+        self.assertTrue(world.interact())
+        progress.buy_notebook()
+        self.assertTrue(progress.notebook.completed)
+        self.assertFalse(progress.has_unpaid_notebook)
+        manager.player.position.update(exit_pos)
+        self.assertIsNone(world.bookshop_exit_gate())
+        manager.release_space()
+        manager.begin_frame()
+        self.assertTrue(manager.press_space(world.interact, before_travel=world.before_travel))
+        self.assert_landed(manager, "fengyun-1f", "水木書苑")
+        self.assertIn("notebook", progress.inventory)
 
     def test_notebook_coordinates_in_other_scenes_cannot_pick_up_or_checkout(self):
-        floor = self.floors["fengyun-1f"]
-        for scene in ("campus", "foodcourt", "fengyun-2f", "fengyun-3f", "library-1f"):
+        floor = self.floors["fengyun-bookshop"]
+        for scene in ("campus", "foodcourt", "fengyun-1f", "fengyun-2f", "fengyun-3f", "library-1f"):
             for carrying, marker in ((False, "筆記本"), (True, "櫃檯")):
                 with self.subTest(scene=scene, carrying=carrying):
                     notebook = NotebookQuest(has_notebook=carrying)
@@ -560,7 +683,7 @@ class FengyunPortalTests(unittest.TestCase):
                     self.assertFalse(notebook.completed)
 
     def test_notebook_walls_block_both_pickup_and_checkout(self):
-        floor = self.floors["fengyun-1f"]
+        floor = self.floors["fengyun-bookshop"]
         for carrying, marker in ((False, "筆記本"), (True, "櫃檯")):
             with self.subTest(carrying=carrying):
                 notebook = NotebookQuest(has_notebook=carrying)
@@ -568,15 +691,15 @@ class FengyunPortalTests(unittest.TestCase):
                 events = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
                           [pygame.event.Event(pygame.QUIT)]]
                 with patch.object(floor, "can_move", return_value=False):
-                    self.run_game("fengyun-1f", events, position=position, notebook=notebook, quest=3)
+                    self.run_game("fengyun-bookshop", events, position=position, notebook=notebook, quest=3)
                 self.assertEqual(notebook.has_notebook, carrying)
                 self.assertFalse(notebook.completed)
 
     def test_notebook_requires_arrival_in_its_authored_mask(self):
-        floor = self.floors["fengyun-1f"]
+        floor = self.floors["fengyun-bookshop"]
         notebook = NotebookQuest()
         point = self.point(floor, "筆記本")
-        context = {"scene": "fengyun-1f", "radius": self.radius}
+        context = {"scene": "fengyun-bookshop", "radius": self.radius}
         notebook.update(point.center, point, **context)
         self.assertFalse(notebook.has_notebook)
         notebook.update(point.center+(50, 0), point, interact=True, **context)
@@ -594,11 +717,9 @@ class FengyunPortalTests(unittest.TestCase):
     def test_walk_from_fengyun_entrance_to_notebook_and_checkout(self):
         manager = self.manager()
         manager.enter_scene("fengyun-1f", self.point(self.floors["fengyun-1f"], "風雲樓1").id)
-        notebook = NotebookQuest()
-        step = 4
-        for name in ("筆記本", "櫃檯"):
-            point = manager.action_points["fengyun-1f"][name]
-            approach = manager.action_positions["fengyun-1f", name]
+
+        def walk_to(point, approach):
+            step = 4
             start = manager.player.position.copy()
             frontier = [(start.distance_to(approach)/step, 0, (0, 0))]
             previous, costs = {(0, 0): None}, {(0, 0): 0}
@@ -623,7 +744,7 @@ class FengyunPortalTests(unittest.TestCase):
                     previous[neighbor], costs[neighbor] = node, next_cost
                     heapq.heappush(frontier, (next_cost+candidate.distance_to(approach)/step,
                                              next_cost, neighbor))
-            self.assertIsNotNone(found, f"{name} must be reachable on foot")
+            self.assertIsNotNone(found, f"{point.name} must be reachable on foot")
             route = []
             while found is not None:
                 route.append(found)
@@ -633,6 +754,17 @@ class FengyunPortalTests(unittest.TestCase):
                 manager.player.move(waypoint-manager.player.position, step/manager.player.speed,
                                     manager.active_map)
                 self.assertLess(manager.player.position.distance_to(waypoint), .01)
+
+        portal = self.point(self.floors["fengyun-1f"], "水木書苑")
+        walk_to(portal, manager.portal_spawns["fengyun-1f", portal.id])
+        self.assertTrue(self.fresh_space(manager))
+        self.assert_landed(manager, "fengyun-bookshop", "水木書苑")
+
+        notebook = NotebookQuest()
+        for name in ("筆記本", "櫃檯"):
+            point = manager.action_points["fengyun-bookshop"][name]
+            approach = manager.action_positions["fengyun-bookshop", name]
+            walk_to(point, approach)
             notebook.update(manager.player.position, point, interact=True,
                             scene=manager.scene, radius=self.radius,
                             reachable=manager.active_map.can_move(manager.player.position, approach, self.radius))

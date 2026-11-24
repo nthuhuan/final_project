@@ -1,7 +1,7 @@
 """1F from 20261118_114738.jpg; broad entrance hall and curved stair alcove."""
 from ee_art import Plan
-from indoor_art import EDGE, arc
-from ee_125 import seal_125_overview
+from indoor_art import EDGE, SVG, arc
+from library_media import INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR
 
 
 def threshold(t, x, y, gap=30, vertical=False, span=50):
@@ -34,7 +34,9 @@ def build():
     t.room(265,455,120,55,'110','left',475,gap=22)
     t.room(265,510,120,140,'111\n管理員室','bottom',360,gap=24)
     t.room(100,780,285,220,'103\n電動機械／電力電子\n教學實驗室','top',240,gap=32)
-    t.room(800,70,115,150,'125','right',200,gap=24)
+    t.room(800,70,115,150,'125','right',200,gap=24,color=INTERACTIVE_ROOM_COLOR,
+           facade_id='ee-1f-125-facade',label_name='125 教室（由門口進入詳細圖）',
+           data_kind='classroom-facade')
     t.room(800,220,115,50,'124','right',250)
     t.room(800,270,115,120,'','right',370,key='unnumbered-upper-room')
     t.room(800,390,115,50,'122','right',412)
@@ -57,10 +59,10 @@ def build():
     threshold(t,240,70)
     threshold(t,940,1000)
     threshold(t,100,750,vertical=True,span=60)
-    t.room(580,435,70,75,'入口','bottom',615,gap=30,color='#dfe6dc',key='entrance-vestibule')
+    t.room(580,435,70,75,'入口','bottom',615,gap=30,color='#dfe6dc',key='entrance-vestibule',sealed=False)
     threshold(t,615,820,span=70)
     # A separate curved return stair sits in the southwest alcove of the foyer.
-    t.room(385,510,135,140,'','bottom',495,gap=26,color='#e0e4da',key='curved-stair-alcove')
+    t.room(385,510,135,140,'','bottom',495,gap=26,color='#e0e4da',key='curved-stair-alcove',sealed=False)
     t.a.stairs(425,530,75,28,t.identifier('curved-stair-flight-a'),False,False)
     t.a.stairs(425,578,75,28,t.identifier('curved-stair-flight-b'),False,False)
     cap = arc(425,568,22,38,90,270)
@@ -73,16 +75,16 @@ def build():
     t.text('樓梯',485,625,6)
     t.walk('弧形樓梯轉折平台',410,625)
     t.a.inventory['stairs'] += 1
-    t.room(385,700,125,45,'102\n機械室','right',723,gap=18,color='#dce3d9')
-    t.room(385,760,65,60,'男洗手間','top',420,gap=18,color='#dce7df')
-    t.room(450,760,70,60,'女洗手間','top',485,gap=18,color='#dce7df')
+    t.room(385,700,125,45,'102\n機械室','right',723,gap=18,color=SEALED_ROOM_COLOR)
+    t.room(385,760,65,60,'男洗手間','top',420,gap=18,color=SEALED_ROOM_COLOR)
+    t.room(450,760,70,60,'女洗手間','top',485,gap=18,color=SEALED_ROOM_COLOR)
     t.lift(530,700,40,38)
     t.lift(530,738,40,38)
     t.lift(530,776,40,44,'設備井')
     t.stairs(650,700,60,120,'top',675,key='central-stairs')
-    t.room(730,700,110,60,'','right',730,gap=20,color='#dce3d9',key='unnumbered-mechanical-bay')
-    t.room(710,780,35,40,'男洗手間','top',728,gap=16,color='#dce7df')
-    t.room(745,780,35,40,'女洗手間','top',762,gap=16,color='#dce7df')
+    t.room(730,700,110,60,'','right',730,gap=20,color=SEALED_ROOM_COLOR,key='unnumbered-mechanical-bay')
+    t.room(710,780,35,40,'男洗手間','top',728,gap=16,color=SEALED_ROOM_COLOR)
+    t.room(745,780,35,40,'女洗手間','top',762,gap=16,color=SEALED_ROOM_COLOR)
     for name, x, y in [('上翼走廊左端',940,100),('上翼走廊右端',940,970),
                         ('下翼走廊左端',240,100),('下翼走廊中段',240,580),
                         ('下翼前廳',300,745),('寬敞中央大廳',615,600),
@@ -95,5 +97,14 @@ def build():
     t.a.probes.append({'name':'中庭側大廳外牆','start':[550,530],
                         'direction':[0,-1],'seconds':2,'max_displacement':23})
     art,cases = t.finish_rotated((615,600))
-    seal_125_overview(art.root,cases)
+    art.root.find(f'{{{SVG}}}title').text = '國立清華大學劉炯朗館（資訊電機館）｜1樓'
+    art.root.find(f'{{{SVG}}}desc').text = (
+        '沿用使用者提供的資訊電機館一樓平面圖，方向與既有地圖一致，非實測圖。'
+        '125 室保留既有輪廓，內部依使用者手繪圖另存 ee-125.svg；由門口互動點切換。'
+        '其餘無互動房間統一封閉為米色不可進入；走廊、樓梯、電梯與使用者互動點均保留原配置。')
+    cases['blocked_probes'].append({'name': '125門口以互動進入詳細圖',
+        'start': [228, 220], 'direction': [0, 1], 'seconds': 1, 'max_displacement': 3})
+    cases['blocked_probes'].append({'name': '一般教室不可直接進入',
+        'start': [322, 900], 'direction': [0, -1], 'seconds': 1, 'max_displacement': 26})
+    cases['inventory']['separate_classrooms'] = 1
     return art,cases

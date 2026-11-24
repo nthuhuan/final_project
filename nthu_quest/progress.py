@@ -17,17 +17,17 @@ class Status(Enum):
 
 
 ITEMS = {
-    "student_card": ("學生證", "證明學生身分；出示後仍保留在道具欄。"),
-    "bank_card": ("金融卡", "在郵局 ATM 使用，可提領 500 元。"),
-    "transit_card": ("電子票證", "用於支付圖書館影列印費用。"),
-    "cash": ("現金", "購買筆記本時使用。"),
-    "notebook": ("筆記本", "從書架取下後，需到櫃檯付款。"),
-    "ielts_original": ("英檢成績單正本", "IELTS 6.5；影印及正式交件時出示。"),
-    "ielts_copy": ("英檢成績單影本", "英文免修正式受理時繳交。"),
-    "english_form": ("英文免修申請單", "填妥線上申請後，在圖書館列印。"),
-    "english_receipt": ("英文免修受理回條", "申請已正式受理，審查中。"),
-    "card_payment_receipt": ("補卡繳費收據", "已支付 200 元；新卡製作完成後，向駐警隊發卡中心出示領卡。"),
-    "repair_receipt": ("宿舍報修受理回條", "禮齋 103 室校方日光燈報修已受理，等待派工；可出示重看完整紀錄。"),
+    "student_card": ("學生證", "清大學生證，校園門禁與身分核對使用。"),
+    "bank_card": ("金融卡", "可用於郵局 ATM 提款。"),
+    "transit_card": ("電子票證", "可用於圖書館影列印等小額感應付款。"),
+    "cash": ("現金", "隨身攜帶的現金。"),
+    "notebook": ("筆記本", "水木書苑的橫線筆記本，售價 60 元。"),
+    "ielts_original": ("英檢成績單正本", "IELTS 6.5 正式成績單正本。"),
+    "ielts_copy": ("英檢成績單影本", "已影印完成的 IELTS 成績單影本。"),
+    "english_form": ("英文免修申請單", "已列印完成的英文免修申請單。"),
+    "english_receipt": ("英文免修受理回條", "語言中心核發的受理回條，申請審查中。"),
+    "card_payment_receipt": ("補卡繳費收據", "已繳 200 元補卡費的收據，領取新卡時核對用。"),
+    "repair_receipt": ("宿舍報修受理回條", "禮齋 103 室日光燈報修回條；出示可重看完整紀錄。"),
 }
 
 
@@ -88,6 +88,69 @@ class Notification:
     read: bool = False
 
 
+class CampusChats:
+    """Everyday campus contacts so messaging feels like a real student phone."""
+
+    TOPICS = {
+        "roommates": (
+            ("checkin", "我已經搬進來了，謝謝！", "室友阿翰", "太好了！開學這幾天應該都很忙，有空晚上再一起去小吃部或夜市吃宵夜。"),
+            ("parcel", "順便問一下，宿舍包裹要怎麼領？", "室友小凱", "包裹送到禮齋一樓二區服務中心後會有通知，帶著學生證去櫃檯核對就可以領囉。"),
+        ),
+        "senior": (
+            ("chinese", "學長，中文課加簽有什麼要注意的嗎？", "直屬學長", "先去第一堂課旁聽了解規則，寄加簽信時記得自我介紹、寫清楚課名和修課動機，禮貌很重要！老師回信同意後還要去加簽系統送出申請。"),
+            ("shop", "校內買文具和領現金要去哪裡比較方便？", "直屬學長", "風雲樓 1F 的水木書苑可以買筆記本跟文具；如果要領現金，郵局旁邊就有 ATM。"),
+            ("library", "旺宏館圖書館印東西需要帶什麼嗎？", "直屬學長", "進圖書館要刷學生證，一樓有自助影列印機，影印文件跟列印都可以用電子票證感應付費。"),
+        ),
+        "campus_group": (
+            ("ack", "收到，謝謝學長姐提醒！", "系學會幹部", "開學第一週加油！有任何校園問題都歡迎再問。"),
+        ),
+    }
+
+    def __init__(self):
+        self.messages = {
+            "roommates": [
+                ("室友阿翰", "嗨！你已經到禮齋 103 了嗎？左下角靠窗那張 2 床書桌留給你喔。"),
+                ("室友小凱", "對了，我們寢室的日光燈這幾天開關時偶爾會閃一下，希望不要突然罷工哈哈。"),
+            ],
+            "senior": [
+                ("直屬學長", "歡迎來到清大！開學第一週通常最混亂，加簽、校園設施或生活上有問題都可以問我。"),
+            ],
+            "campus_group": [
+                ("系學會幹部", "【開學週提醒】各門課這週陸續開課，想加簽的同學記得準時去旁聽並留意老師的加簽規定！"),
+                ("系學會幹部", "各項手續如果不確定流程，手機瀏覽器也有整理好的校園說明可以查喔。"),
+            ],
+        }
+        self.used = set()
+        self.lamp_noted = False
+        self.repair_noted = False
+
+    def reply(self, room, topic_id):
+        key = f"{room}:{topic_id}"
+        for tid, question, speaker, answer in self.TOPICS.get(room, ()):
+            if tid == topic_id:
+                if key in self.used:
+                    return "這個話題剛剛已經聊過囉。"
+                self.used.add(key)
+                self.messages[room].append(("我", question))
+                self.messages[room].append((speaker, answer))
+                return f"已收到{speaker}回覆。"
+        return "目前沒有可傳送的訊息。"
+
+    def available_topics(self, room):
+        return [(tid, question) for tid, question, _, _ in self.TOPICS.get(room, ())
+                if f"{room}:{tid}" not in self.used]
+
+    def note_lamp_broken(self):
+        if not self.lamp_noted:
+            self.lamp_noted = True
+            self.messages["roommates"].append(("室友小凱", "欸剛剛聽說我們寢室日光燈真的不會亮了……看來要上宿舍修繕系統報修一下。"))
+
+    def note_repair_submitted(self):
+        if not self.repair_noted:
+            self.repair_noted = True
+            self.messages["roommates"].append(("室友阿翰", "感謝幫忙報修！希望工務這兩天很快就會來換燈管。"))
+
+
 class Progress:
     """Owns world state; tracking a task never enables or disables its actions."""
 
@@ -120,9 +183,15 @@ class Progress:
         self.enrollment = EnrollmentMission()
         self.card = StudentCardMission()
         self.repair = DormRepairMission()
+        self.chats = CampusChats()
         self.ending_available = False
+        self.return_home_notified = False
         self.finished = False
-        self.notify("新生待辦", "還沒選上中文課，先去劉炯朗館 125 旁聽第一堂的上課規則與加簽說明。也可以先申請英文免修；旁聽不設倒數。")
+        self.guide_seen = False
+        self.notify(
+            "開學第一天 · 禮齋 103",
+            "剛搬進禮齋 103 室（左下角 2 床）。開學要先處理中文課旁聽與加簽、英文免修等校園待辦，全部忙完再回書桌整理校園生活紀錄。",
+        )
 
     @property
     def time_label(self):
@@ -150,6 +219,10 @@ class Progress:
     @property
     def has_student_card(self):
         return "student_card" in self.inventory and (not self.card.lost or self.card.completed)
+
+    @property
+    def has_unpaid_notebook(self):
+        return self.notebook.has_notebook and not self.notebook.completed
 
     def require_student_card(self, context, task="english"):
         if self.has_student_card:
@@ -224,19 +297,40 @@ class Progress:
                             "已提領 500 元" if self.atm.completed else "到郵局 ATM，出示金融卡並確認提領 500 元。",
                             "這項任務只需完成一次，現金可以共用。")
         if task == "notebook":
-            blocked = self.notebook.has_notebook and not self.notebook.completed and self.cash < 60
-            return TaskView(task, self.notebook.title,
-                            Status.COMPLETE if self.notebook.completed else
-                            Status.BLOCKED if blocked else Status.ACTIVE,
-                            "已付款並取得筆記本" if self.notebook.completed else
-                            "現金不足，先到郵局 ATM 領錢。" if blocked else self.notebook.objective,
-                            "中文課下課後，決定買本筆記本抄筆記。售價 60 元，在櫃檯出示筆記本並確認付款。")
+            needs_cash = not self.notebook.completed and self.cash < 60 and (
+                self.notebook.has_notebook or "atm" in self.started
+            )
+            return TaskView(
+                task, self.notebook.title,
+                Status.COMPLETE if self.notebook.completed else
+                Status.BLOCKED if needs_cash else Status.ACTIVE,
+                "已付款並取得筆記本" if self.notebook.completed else
+                "現金不足 60 元，先到郵局 ATM 領錢再回來購買。" if needs_cash else
+                self.notebook.objective,
+                "中文課下課後，決定到風雲樓 1F 水木書苑買本筆記本（售價 60 元）。",
+            )
         raise ValueError(f"未知的任務：{task}")
 
     def tasks(self):
         return [self.task(task) for task in ("campus", "english", "notebook", "enrollment", "atm", "card", "repair") if task in self.started]
 
+    @property
+    def ready_to_return_home(self):
+        """All non-repair tasks are complete, so guide the player back to dorm 103."""
+        if self.ending_available or self.finished or self.repair.broken:
+            return False
+        pre_repair = ("campus", "english", "notebook", "enrollment", "atm", "card")
+        return all(task in self.started and self.task(task).status == Status.COMPLETE for task in pre_repair)
+
     def check_completion(self):
+        # Safeguard: if a random card loss was scheduled and all 5 regular tasks are done, trigger it now.
+        if (self.card.loss_at is not None and not self.card.lost and
+                all(task in self.started and self.task(task).status == Status.COMPLETE
+                    for task in ("campus", "english", "notebook", "enrollment", "atm"))):
+            self.card.lose(self)
+        if self.ready_to_return_home and not self.return_home_notified:
+            self.return_home_notified = True
+            self.notify("待辦告一段落", "校內待辦都處理得差不多了！回禮齋 103 室左下角 2 床書桌休息並整理校園生活紀錄吧。")
         if not self.ending_available and len(self.tasks()) == 7 and all(t.status == Status.COMPLETE for t in self.tasks()):
             self.ending_available = True
             self.notify("校園生活待辦完成", "七項待辦都完成了！回禮齋 103 室，在左下角自己的書桌整理校園生活紀錄。")
@@ -271,13 +365,21 @@ class Progress:
         if "notebook" not in self.started:
             return "這項待辦尚未開始。"
         if self.notebook.has_notebook:
-            return "已經拿取筆記本，不需要再拿一本。"
+            return "已經拿了一本筆記本。"
         self.notebook.has_notebook = True
         self.inventory.add("notebook")
         if self.cash < 60 and not self.atm.completed:
             self.activate("atm")
-        self.notify("已拿取筆記本", "請到櫃檯開啟道具欄，出示筆記本並付款。")
-        return "已將筆記本放入道具欄，尚未付款。"
+        return "拿取了一本筆記本（售價 60 元），已放入道具欄。"
+
+    def return_notebook(self):
+        if self.notebook.completed:
+            return "筆記本已結帳，不需要放回原位。"
+        if not self.notebook.has_notebook:
+            return "目前沒有未結帳的筆記本需要放回。"
+        self.notebook.has_notebook = False
+        self.inventory.remove("notebook")
+        return "已將筆記本放回書架原位。"
 
     def buy_notebook(self):
         if self.notebook.completed:
@@ -289,12 +391,12 @@ class Progress:
             if self.tracked == "notebook":
                 self.resume_after_atm = "notebook"
                 self.tracked = "atm"
-            return "現金不足 60 元；已加入 ATM 領錢任務，筆記本與進度會保留。"
+            return "這本 60 元喔，你身上現金好像不夠耶。\n（看來得先去郵局 ATM 領錢——已新增 ATM 領錢待辦）"
         self.cash -= 60
         self.notebook.completed = True
         self.advance(5)
-        self.notify("購買筆記本完成", "已支付 60 元，筆記本留在道具欄。")
-        return "付款成功：60 元。你已買到筆記本！"
+        self.notify("購買筆記本完成", "已支付 60 元，買到了上課用的筆記本。")
+        return "收你 60 元，謝謝光臨！筆記本放進你的道具欄囉。"
 
     def withdraw(self):
         if self.atm.completed:
@@ -312,7 +414,12 @@ class Progress:
         if self.resume_after_atm:
             self.tracked = self.resume_after_atm
             self.resume_after_atm = None
-            self.notify("可以繼續原任務", "已有足夠現金，回行政大樓繳交補卡費。" if self.tracked == "card" else "已有足夠現金，回水木書苑櫃檯完成付款。")
+            self.notify(
+                "可以繼續原任務",
+                "已有足夠現金，回行政大樓繳交補卡費。" if self.tracked == "card" else
+                ("已有足夠現金，回水木書苑櫃檯完成付款。" if self.notebook.has_notebook else
+                 "已有足夠現金，回水木書苑拿取筆記本並到櫃檯付款。"),
+            )
         return "提款成功：500 元。金融卡已取回，現金放入道具欄。"
 
     def item_label(self, item):

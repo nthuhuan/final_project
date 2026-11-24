@@ -50,16 +50,14 @@ class CourseTests(unittest.TestCase):
         self.assertEqual(len(p.notifications), notices)
         self.assertIn("抄筆記", p.notifications[-1].body)
 
-    def test_mail_requires_attendance_contact_lookup_and_the_correct_recipient(self):
+    def test_mail_requires_attendance_and_the_correct_recipient(self):
         p = Progress(); e = p.enrollment
         e.send_mail(p, MailDraft(**GOOD_MAIL))
         self.assertFalse(e.sent)
         self.finish_class(p)
-        e.send_mail(p, MailDraft(**GOOD_MAIL))
-        self.assertFalse(e.sent)
-        e.course_known = True
         e.send_mail(p, replace(MailDraft(**GOOD_MAIL), recipient="office"))
         self.assertFalse(e.sent)
+        # Can send directly without reading the browser article first.
         e.send_mail(p, MailDraft(**GOOD_MAIL)); e.send_mail(p, MailDraft(**GOOD_MAIL))
         self.assertEqual(len(e.sent), 1)
         self.assertEqual(p.task("enrollment").status, Status.WAITING)

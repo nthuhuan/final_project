@@ -25,22 +25,20 @@ class StudentCardMission:
         p.inventory.remove("student_card")
         p.english.checked.discard("student_card")
         p.activate("card")
-        p.notify("學生證不見了", "整理隨身物品時，發現學生證遺失。先用手機查詢掛失及補發程序；其他物品與任務進度都會保留。")
+        p.notify("學生證不見了", "整理隨身物品時，發現學生證遺失。請到手機的校務資訊系統辦理掛失與補發（不確定流程可查瀏覽器說明）。")
         return True
 
-    def report(self, p, *, reason, details, refund, immediate):
+    def report(self, p, *, reason, details, refund="none", immediate):
         if not self.lost or self.completed:
             return "目前沒有需要掛失的學生證。"
         if self.reported:
             return "原學生證已掛失停用，掛失紀錄會保留，不必重送。"
-        if not self.known:
-            return "請先查詢並記下學生證遺失處理方式。"
         if not reason or not details:
-            return "請填寫遺失原因備註，並確認主角的基本資料。"
+            return "請填寫遺失原因備註，並確認主角的基本資料（不確定填法可查看「學生證遺失與補發」說明）。"
         if refund != "none":
-            return "學生證卡內餘額為 0 元，請選擇「不退費」。獨立的電子票證不受影響。"
+            return "學生證卡內餘額為 0 元，請選擇「不退費」。獨立的電子票證不受影響（詳細規定可查看說明）。"
         if not immediate:
-            return "排程尚未執行，這次沒有完成掛失。請選擇立即送出，確認原卡停用。"
+            return "尚未選擇「立即送出」，這次沒有完成掛失。請選擇立即送出，確認原卡停用（詳細流程可查看說明）。"
         self.reported = True
         if p.cash < 200 and not p.atm.completed:
             p.activate("atm")
@@ -92,10 +90,8 @@ class StudentCardMission:
     def objective(self):
         if self.completed:
             return "已領取新的學生證，可以繼續原本的事務。"
-        if not self.known:
-            return "用手機查詢學生證遺失處理與補發程序。"
         if not self.reported:
-            return "在校務頁面完成掛失，選擇不退費並立即送出。"
+            return "在手機的校務資訊系統辦理學生證掛失（不確定流程可查瀏覽器）。"
         if not self.paid:
             return "到行政大樓 1F 自動繳費機，支付 200 元補卡費。"
         if not self.ready:

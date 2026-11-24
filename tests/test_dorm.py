@@ -40,9 +40,6 @@ class DormTests(unittest.TestCase):
         p.repair.submit(p, draft)
         self.assertFalse(p.repair.completed)
         self.discover(p)
-        p.repair.submit(p, draft)
-        self.assertFalse(p.repair.completed)
-        p.repair.known = True
         for change in (dict(applicant=False), dict(room=""), dict(room="102"), dict(bed="1"),
                        dict(location=("公共走廊",)), dict(category="家具"), dict(equipment="桌燈"),
                        dict(description="壞了"), dict(agreed=False), dict(captcha="0000")):
@@ -83,6 +80,35 @@ class DormTests(unittest.TestCase):
         self.assertEqual((p.cash, p.bank, p.transit), (240, 500, 8))
         p.reset()
         self.assertFalse(p.ending_available or p.finished)
+
+    def test_six_completed_tasks_guide_player_back_to_dorm_and_trigger_repair(self):
+        p = Progress()
+        p.schedule_card_loss(9999)
+        preview_progress(p, "enrolled")
+        preview_progress(p, "accepted")
+        p.pickup_notebook(); p.buy_notebook(); p.withdraw(); p.buy_notebook()
+        # Safeguard triggers scheduled card loss once the 5 regular tasks are complete.
+        self.assertFalse(p.card.lost)
+        p.check_completion()
+        self.assertTrue(p.card.lost)
+        # Finish card replacement without ever returning to room 103.
+        p.card.known = True
+        p.card.report(p, reason=True, details=True, refund="none", immediate=True)
+        p.card.pay(p)
+        p.advance(p.card.ready_at - p.minutes)
+        p.card.collect(p)
+        self.assertTrue(p.ready_to_return_home)
+        self.assertFalse(p.return_home_notified)
+        self.assertFalse(p.check_completion())
+        self.assertTrue(p.return_home_notified)
+        note_count = len(p.notifications)
+        self.assertFalse(p.check_completion())
+        self.assertEqual(len(p.notifications), note_count)
+        # Returning to dorm 103 discovers the lamp fault and focuses tracking on repair.
+        self.discover(p)
+        self.assertFalse(p.ready_to_return_home)
+        self.assertTrue(p.repair.broken)
+        self.assertEqual(p.tracked, "repair")
 
 
 if __name__ == "__main__":

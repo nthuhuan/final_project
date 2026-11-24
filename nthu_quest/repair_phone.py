@@ -36,9 +36,6 @@ def repair_page(phone):
             Option("查看進度查詢", lambda: phone.go("repair_track"))])
     if not repair.broken:
         return PhoneView("修繕申請", "尚無故障", "目前寢室的燈具正常，沒有需要送出的報修案件。")
-    if not repair.known:
-        return PhoneView("修繕申請", "先確認辦理方式", "先閱讀並記下宿舍修繕資訊，再依故障情形填寫。", [
-            Option("查詢宿舍報修方式", lambda: phone.go("article", "repair"))])
     if page == "repair_form":
         return PhoneView("宿舍修繕申請", "草稿保留 · 尚未送出", "按順序核對申請人、住宿地點、修繕位置與故障內容。", [
             Option("申請人基本資料", lambda: phone.go("repair_applicant"), "已填學號、姓名、Email" if draft.applicant else "必填"),
@@ -103,8 +100,11 @@ def repair_page(phone):
                 "\n項目："+(draft.category or "未選")+"／"+(draft.equipment or "未選")+
                 "\n描述："+(draft.description or "未填")+"\n照片：略過（選填）\n同意條款："+
                 ("已同意" if draft.agreed else "未同意")+"\n驗證碼："+(draft.captcha or "未填"))
+        def confirm_submit():
+            msg = repair.submit(p, phone.repair_draft)
+            phone.show_result("修繕申請結果", msg, help_topic=None if repair.completed else "repair")
         return PhoneView("確認修繕申請", "尚未送出", body, [
-            Option("確認送出修繕申請", lambda: phone.show_result("修繕申請結果", repair.submit(p, phone.repair_draft))),
+            Option("確認送出修繕申請", confirm_submit),
             Option("返回表單修改", lambda: phone.go("repair_form")),
         ])
     raise ValueError(f"未知的宿舍修繕頁面：{page}")

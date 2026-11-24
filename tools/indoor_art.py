@@ -23,13 +23,14 @@ def arc(cx, cy, rx, ry, start, end, steps=20):
 
 
 class Art:
-    def __init__(self, floor, width=1150, height=900):
+    def __init__(self, floor, width=1150, height=900, *, slug=None, title=None):
         ET.register_namespace("", SVG)
         ET.register_namespace("inkscape", INK)
         self.width, self.height, self.number = width, height, floor
+        prefix = slug or f"fengyun-{floor}f"
         self.root = ET.Element(f"{{{SVG}}}svg", width=str(width*4), height=str(height*4),
                                viewBox=f"0 0 {width*4} {height*4}")
-        ET.SubElement(self.root, f"{{{SVG}}}title").text = f"國立清華大學風雲樓｜{floor}樓"
+        ET.SubElement(self.root, f"{{{SVG}}}title").text = title or f"國立清華大學風雲樓｜{floor}樓"
         ET.SubElement(self.root, f"{{{SVG}}}desc").text = (
             "依使用者提供的風雲樓平面圖與紅黑紫藍標註製作；照片方向不代表地理方位。"
             "紅線決定公共可走區域，廚房、櫃檯、家具及非開放區為阻擋。採遊戲比例，非測量圖。"
@@ -37,7 +38,7 @@ class Art:
         ET.SubElement(self.root, f"{{{SVG}}}rect", id="canvas-background", x="0", y="0",
                       width=str(width*4), height=str(height*4), fill="#253d35")
         self.layers = {name: ET.SubElement(self.root, f"{{{SVG}}}g", {
-            "id": f"fengyun-{floor}f-layer-{i}", f"{{{INK}}}groupmode": "layer",
+            "id": f"{prefix}-layer-{i}", f"{{{INK}}}groupmode": "layer",
             f"{{{INK}}}label": name, "transform": "scale(4)"})
             for i, name in enumerate(LAYERS)}
         self.sequence = 0

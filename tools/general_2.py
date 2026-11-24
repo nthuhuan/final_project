@@ -1,7 +1,9 @@
 """One composite 1F: panorama envelope at left and the updated detailed east wing."""
 from indoor_art import EDGE, FLOOR, SVG, arc
 from library_trace import Trace
-from library_media import room as polygon_room
+from library_media import (
+    INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR, room as polygon_room, sealed_room,
+)
 
 
 SLUG = 'general-2-1f'
@@ -15,20 +17,30 @@ def text(t, title, x, y, size=11, kind='facility'):
         t.label(line,x,y+(i-(len(lines)-1)/2)*(size+4),size,kind=kind)
 
 
-def room(t, vertices, identifier, title, doors, center, color='#e8e1d3', size=11):
-    polygon_room(t,vertices,identifier,doors,color=color)
-    if title:
-        text(t,title,*center,size)
-    t.walk(identifier+'室內',*center)
+def room(t, vertices, identifier, title, doors, center, color=SEALED_ROOM_COLOR,
+         size=11, sealed=True, facade_id=None, label_name=None, data_kind='sealed-room'):
+    if sealed:
+        sealed_room(t,vertices,identifier,doors,color=color,facade_id=facade_id,
+                    label_name=label_name,data_kind=data_kind)
+        if title:
+            text(t,title,*center,size)
+        t.blocked(identifier+'內部',*center)
+    else:
+        polygon_room(t,vertices,identifier,doors,color=color)
+        if title:
+            text(t,title,*center,size)
+        t.walk(identifier+'室內',*center)
 
 
 def rectangle(t, x, y, w, h, identifier, title, side, at, gap=32,
-              color='#e8e1d3', size=11, center=None):
+              color=SEALED_ROOM_COLOR, size=11, center=None, sealed=True,
+              facade_id=None, label_name=None, data_kind='sealed-room'):
     edge = {'top':0,'right':1,'bottom':2,'left':3}[side]
     point = (at,y if side=='top' else y+h,gap) if side in ('top','bottom') else (
         x if side=='left' else x+w,at,gap)
     room(t,[(x,y),(x+w,y),(x+w,y+h),(x,y+h)],identifier,title,{edge:[point]},
-         center or (x+w/2,y+h/2),color,size)
+         center or (x+w/2,y+h/2),color,size,sealed=sealed,facade_id=facade_id,
+         label_name=label_name,data_kind=data_kind)
 
 
 def glazing(t, x, y, w, h, identifier, vertical=False):
@@ -65,7 +77,7 @@ def central_core(t, tea_title='茶水間'):
     """Shared 1/2F stair, shaft and tea-room geometry in detail coordinates."""
     a = t.a
     room(t,[(535,380),(743,380),(743,545),(535,545)],'detail-central-stairs','',
-         {0:[(565,380,40),(715,380,40)]},(640,400),color='#e0e4da')
+         {0:[(565,380,40),(715,380,40)]},(640,400),color='#e0e4da',sealed=False)
     a.stairs(*t.p(550,420),40,70,'detail-central-flight-west',True,False)
     a.stairs(*t.p(685,420),40,70,'detail-central-flight-east',True,False)
     a.stairs(*t.p(575,490),110,40,'detail-central-return-flight',False,False)
@@ -79,20 +91,18 @@ def central_core(t, tea_title='茶水間'):
     a.inventory['shafts'] += 1
 
     room(t,[(610,545),(743,545),(743,620),(610,620)],'detail-tea',tea_title,
-         {1:[(743,600,34)],3:[(610,580,24)]},(679,583),color='#dfe6dc',size=10)
-    rectangle(t,535,545,75,75,'detail-side-steps','', 'right',580,gap=24,
-              color='#e0e4da',center=(573,583))
-    a.stairs(*t.p(550,570),45,35,'detail-small-side-flight',False,False)
-    a.inventory['stairs'] += 1
+         {1:[(743,600,34)]},(679,583),color=SEALED_ROOM_COLOR,size=10)
+    room(t,[(535,545),(610,545),(610,620),(535,620)],'detail-side-steps','',
+         {},(573,583),color=SEALED_ROOM_COLOR)
 
 
 def south_core(t, exterior_exit=True):
     """Shared south stair/restroom positions; the exterior exit flight is 1F only."""
     a = t.a
     rectangle(t,535,905,155,53,'detail-south-store','', 'right',930,gap=24,
-              color='#dce3d9')
+              color=SEALED_ROOM_COLOR)
     room(t,[(535,958),(690,958),(690,905),(743,905),(743,1040),(535,1040)],
-         'detail-south-stairs','',{1:[(690,930,24)],3:[(743,930,36)]},(715,990),color='#e0e4da')
+         'detail-south-stairs','',{3:[(743,930,36)]},(715,990),color='#e0e4da',sealed=False)
     a.stairs(*t.p(550,980),130,20,'detail-south-flight-a',False,False)
     a.stairs(*t.p(550,1010),130,20,'detail-south-flight-b',False,False)
     t.rect('牆面',560,1002,120,3,EDGE,'detail-south-stair-rail','樓梯中隔')
@@ -114,20 +124,10 @@ def south_core(t, exterior_exit=True):
         t.walk('梯廁前廳南端',790,1010)
 
     rectangle(t,845,800,185,108,'detail-men','男洗手間','left',820,gap=30,
-              color='#dce7df',center=(915,825),size=10)
-    toilet(t,845,852,90,56,'detail-accessible','top',True)
-    for i in range(3):
-        toilet(t,935+i*31.6667,852,31.6667,56,'detail-men-stall-'+str(i))
+              color=SEALED_ROOM_COLOR,center=(937,854),size=11)
     rectangle(t,845,908,185,132,'detail-women','女洗手間','left',970,gap=30,
-              color='#dce7df',center=(882,1000),size=10)
-    for i in range(3):
-        toilet(t,935+i*31.6667,908,31.6667,42,'detail-women-north-'+str(i),'bottom')
-        toilet(t,935+i*31.6667,995,31.6667,45,'detail-women-south-'+str(i))
-    t.rect('牆面',856,920,53,14,'#a5b8ac','detail-washbasin','洗手台',stroke=EDGE,width=.7)
-    for x in (865,886):
-        t.rect('裝飾',x,923,12,8,'#e5ede3',stroke=EDGE,width=.4)
-    t.blocked('女洗手間洗手台',883,927)
-    a.inventory['washbasins'] += 1
+              color=SEALED_ROOM_COLOR,center=(937,974),size=11)
+    a.inventory['restrooms'] += 2
 
 
 def detailed_wing():
@@ -159,15 +159,15 @@ def detailed_wing():
          'detail-108','108\n教室',{0:[(200,775,32)],2:[(513,800,26)]},
          (350,925),size=14)
     room(t,[(40,695),(175,695),(175,1040),(40,1040)],'detail-109','109\n教師休息室',
-         {0:[(65,695,30)],1:[(175,720,32)]},(105,895))
-    rectangle(t,40,540,135,155,'detail-unnumbered-west','', 'bottom',65,gap=30)
+         {1:[(175,720,32)]},(105,895))
+    room(t,[(40,540),(175,540),(175,695),(40,695)],'detail-unnumbered-west','',
+         {},(107,617))
     room(t,[(250,380),(535,380),(535,695),(250,695)],'detail-110',
          '110\n華語中心\n文化教室',{3:[(250,400,34),(250,675,34)]},(395,540),size=12)
     # The little fixed ledge outside 101 is shown in the updated plan.
     t.rect('牆面',120,180,55,17,'#a9b5a4','detail-101-ledge','固定矮台',stroke=EDGE,width=.7)
     t.rect('裝飾',122,182,51,12,'#d8ddca')
     t.blocked('101 門外矮台',145,188)
-    t.rect('裝飾',150,155,25,25,'none',name='101 門側方框',stroke=EDGE,width=.7)
 
     # Main entry vestibule: the west side joins the panorama's central lobby.
     t.wall(120,197,120,255)
@@ -259,6 +259,10 @@ def build():
     t.walk('藝術中心入口前',988,306)
     a.probes.append({'name':'藝術中心填色邊界','start':[988,306],
                      'direction':[-1,0],'seconds':2,'max_displacement':34})
+    a.probes.append({'name':'一般教室103不可直接進入',
+                     'start':[round(DETAIL_ORIGIN[0]+610*DETAIL_SCALE,3),
+                              round(DETAIL_ORIGIN[1]+340*DETAIL_SCALE,3)],
+                     'direction':[0,-1],'seconds':1,'max_displacement':30})
 
     for i,x in enumerate((964,1024)):
         a.lift(x,124,50,50,'general-2-art-lift-'+str(i))

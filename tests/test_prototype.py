@@ -130,8 +130,7 @@ class PrototypeTests(unittest.TestCase):
              patch.object(pygame.key, "get_focused", return_value=True):
             game.main()
         self.assertEqual(snapshots[:6], [(False, False, 0, "campus")]*6)
-        self.assertEqual(snapshots[6:9], [(False, True, 500, "campus")]*3)
-        self.assertEqual(snapshots[9], (False, False, 0, "campus"))
+        self.assertEqual(snapshots[6:10], [(False, True, 500, "campus")]*4)
 
     def test_real_postal_atm_screen_is_visible_on_its_supporting_facade(self):
         renderer = game.CampusRenderer(self.campus)

@@ -288,8 +288,8 @@ def apply(svg_path, cases_path, replace=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--svg", type=Path, default=indoor_map_path("fengyun-1f"))
-    parser.add_argument("--cases", type=Path, default=indoor_map_path("fengyun-1f").with_suffix(".validation.json"))
+    parser.add_argument("--svg", type=Path, default=indoor_map_path("fengyun-bookshop"))
+    parser.add_argument("--cases", type=Path, default=indoor_map_path("fengyun-bookshop").with_suffix(".validation.json"))
     parser.add_argument("--replace-displays", action="store_true")
     args = parser.parse_args()
     apply(args.svg, args.cases, args.replace_displays)

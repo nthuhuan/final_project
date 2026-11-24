@@ -18,20 +18,21 @@ def card_page(phone):
     if page == "card_report":
         if c.reported:
             return PhoneView("學生證掛失紀錄", "原卡已停用", c.objective()+"\n\n退費方式：不退費（卡內餘額 0 元）。")
-        return PhoneView("掛失退費", "資料確認後才會送出", "填寫遺失原因、基本資料與退費選項，再選擇立即送出。", [
+        return PhoneView("掛失退費", "資料確認後才會送出", "填寫遺失原因與核對主角基本資料後，選擇立即送出（卡內餘額 0 元，預設不退費）。", [
             Option("填寫遺失原因：學生證遺失", lambda: setattr(phone, "card_reason", True), "已填寫" if phone.card_reason else "尚未填寫"),
             Option("核對主角基本資料", lambda: setattr(phone, "card_details", True), "已確認" if phone.card_details else "尚未確認"),
-            Option("不退費", lambda: setattr(phone, "card_refund", "none"), "卡內 0 元"),
-            Option("匯款退費", lambda: setattr(phone, "card_refund", "refund"), "有卡內餘額才適用"),
             Option("立即送出", lambda: setattr(phone, "card_immediate", True), "已選擇" if phone.card_immediate else "尚未選擇"),
-            Option("排程作業", lambda: setattr(phone, "card_immediate", False)),
             Option("預覽掛失資料", lambda: phone.go("card_preview")),
         ])
     if page == "card_preview":
+        refund = phone.card_refund or "none"
         body = ("原因："+("學生證遺失" if phone.card_reason else "尚未填寫")+
                 "\n基本資料："+("已確認" if phone.card_details else "尚未確認")+
-                "\n退費："+{"none":"不退費", "refund":"匯款退費", None:"尚未選擇"}[phone.card_refund]+
-                "\n方式："+{True:"立即送出", False:"排程作業", None:"尚未選擇"}[phone.card_immediate]+"\n\n送出成功後，原學生證會停止使用。")
-        return PhoneView("確認學生證掛失", "尚未送出", body, [Option("確認掛失並停用原卡", lambda: phone.show_result("掛失結果", c.report(p,
-            reason=phone.card_reason, details=phone.card_details, refund=phone.card_refund, immediate=phone.card_immediate)))])
+                "\n退費："+{"none": "不退費（卡內 0 元）", "refund": "匯款退費"}[refund]+
+                "\n方式："+("立即送出" if phone.card_immediate else "尚未選擇")+"\n\n送出成功後，原學生證會停止使用。")
+        def confirm_report():
+            msg = c.report(p, reason=phone.card_reason, details=phone.card_details,
+                           refund=refund, immediate=phone.card_immediate)
+            phone.show_result("掛失結果", msg, help_topic=None if c.reported else "card")
+        return PhoneView("確認學生證掛失", "尚未送出", body, [Option("確認掛失並停用原卡", confirm_report)])
     raise ValueError(f"未知的學生證頁面：{page}")
