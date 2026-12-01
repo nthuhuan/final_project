@@ -119,9 +119,11 @@ class SceneManager:
         self.cameras["campus"] = camera
         self.cameras["foodcourt-1f"] = self.interior_camera
         self.scene = "campus"
+        campus.elevation = player.elevation = "ground"
         self.start = campus.landmarks["新齋"].entrance.copy()
         self.home_scene = "campus"
         self.home_position = self.start.copy()
+        self.home_elevation = "ground"
         # Preserve the existing food-court-only interface.
         self.links = pair_checkpoints(campus.checkpoints, interior.checkpoints)
         if not self.links:
@@ -168,11 +170,16 @@ class SceneManager:
                      for scene, stops in self.elevator_stops.items() for identifier in stops.values()}
         self.portal_spawns = {}
         for scene_id, identifier in sorted(endpoints):
+            previous_level = campus.elevation
             try:
+                if scene_id == "campus" and campus.checkpoints[identifier].name == "風雲樓2":
+                    campus.elevation = "bridge"
                 self.portal_spawns[scene_id, identifier] = safe_spawn(
                     self.maps[scene_id], self.maps[scene_id].checkpoints[identifier], player.radius)
             except ValueError as error:
                 raise ValueError(f"{SCENE_TITLES[scene_id]}：{error}") from error
+            finally:
+                campus.elevation = previous_level
         # Items, checkout and service counters are contextual actions, never portals.
         self.action_points = {scene: {name: self._named_point(scene, name) for name in sorted(names)}
                               for scene, names in ACTION_POINTS.items() if scene in self.maps}
@@ -325,6 +332,13 @@ class SceneManager:
                 raise ValueError(f"{SCENE_TITLES[scene_id]}沒有已連接的互動點：{checkpoint_id}")
             self.player.position.update(self.portal_spawns[scene_id, checkpoint_id])
         self.scene = scene_id
+        level = "ground"
+        if scene_id == "campus" and checkpoint_id is not None:
+            if self.campus.checkpoints[checkpoint_id].name == "風雲樓2":
+                level = "bridge"
+        self.campus.elevation = self.player.elevation = level
+        self.player._contact_normal = None
+        self.player._contact_map = None
         if self.indoors:
             self.cameras[scene_id] = Camera(self.campus_camera.follow_zoom)
             if scene_id == "foodcourt-1f":
@@ -400,7 +414,9 @@ class SceneManager:
             raise ValueError("起始位置必須位於已載入場景的可站立區域。")
         self.home_scene = scene
         self.home_position = pygame.Vector2(position)
+        self.home_elevation = self.campus.elevation if scene == "campus" else "ground"
 
     def reset(self):
         self.enter_scene(self.home_scene)
         self.player.position.update(self.home_position)
+        self.campus.elevation = self.player.elevation = self.home_elevation

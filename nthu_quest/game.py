@@ -7,6 +7,7 @@ import sys
 
 import pygame
 
+from .audio import start_background_music, toggle_music_mute
 from .map_assets import indoor_map_path
 from .map_manager import CampusMap
 from .player import Player
@@ -368,6 +369,7 @@ def main():
         except OSError:
             pass
 
+    music_available = not args.smoke_test and start_background_music()
     while running:
         dt = clock.tick(60)/1000
         autosave_timer += dt
@@ -397,6 +399,10 @@ def main():
                 scenes.release_space()
             elif event.type == pygame.KEYDOWN:
                 key = event.key
+                if key == pygame.K_F8:
+                    if music_available and not getattr(event, "repeat", False):
+                        toggle_music_mute()
+                    continue
                 if progress.finished:
                     continue
                 if getattr(event, "repeat", False) and (
@@ -449,6 +455,7 @@ def main():
         if not ui.dialog or scenes.scene != CLASS_SCENE or progress.first.completed:
             world.seated_in_class = False
         target = world.navigation()
+        renderer.navigation_route = world.navigator.road_route if target is not None and not scenes.indoors else None
         viewport = screen.get_rect()
         screen.fill("#172b28")
         camera = scenes.camera
@@ -460,6 +467,7 @@ def main():
         active_seat = world.seat if (scenes.scene == CLASS_SCENE and not progress.first.completed) else None
         draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk, active_seat)
         prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
+        ui.navigation_position = world.navigator.arrow_position
         ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)
         if scenes.floor_menu_open:
             ui.draw_floor_menu(screen, scenes)

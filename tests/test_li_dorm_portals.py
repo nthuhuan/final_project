@@ -23,7 +23,7 @@ from nthu_quest.map_manager import CampusMap
 from nthu_quest.navigation import Navigator
 from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
-from nthu_quest.scenes import INDOOR_SCENES, SERVICE_POINTS, SceneManager
+from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 SCENE = "li-dorm-1f"
@@ -305,13 +305,14 @@ class LiDormPortalTests(unittest.TestCase):
              patch.object(pygame.key, "get_focused", return_value=True), \
              patch.object(pygame.key, "get_pressed", return_value=defaultdict(bool)):
             game.main()
-        prompt = f"空白鍵：查看{COUNTER}"
-        notice = SERVICE_POINTS[SCENE][COUNTER]
+        prompt = f"空白鍵：互動（{COUNTER}）"
+        notice = "目前沒有你的待領包裹喔，到貨時手機會收到通知。"
         self.assertTrue(any(prompt in text for text in captured[0]))
         self.assertTrue(any(prompt in text for text in captured[1]))
+        self.assertFalse(any(notice in text for frame in captured[:2] for text in frame))
         self.assertTrue(any(notice in text for text in captured[2]))
         self.assertEqual(states[:3], [(True, True, True, False)]*3)
-        self.assertNotIn(notice, captured[3])
+        self.assertFalse(any(notice in text for text in captured[3]))
         self.assertEqual(record["manager"].scene, SCENE)
         self.assertEqual(record["manager"].player.position, start)
         self.assertTrue(first.completed and atm.completed and notebook.has_notebook and not notebook.completed)

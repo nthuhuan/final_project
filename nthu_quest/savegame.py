@@ -80,6 +80,7 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             "scene": scenes.scene,
             "position": [float(scenes.player.position.x), float(scenes.player.position.y)],
             "facing": player_art.facing,
+            "elevation": getattr(scenes.active_map, "elevation", "ground") if scenes.scene == "campus" else "ground",
         },
         "progress": {
             "minutes": int(progress.minutes),
@@ -395,8 +396,17 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
         if (isinstance(pos, (list, tuple)) and len(pos) == 2
                 and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in pos)):
             candidate = pygame.Vector2(float(pos[0]), float(pos[1]))
+            floor = scenes.active_map
+            previous_level = getattr(floor, "elevation", "ground")
+            if scene == "campus" and hasattr(floor, "elevation"):
+                floor.elevation = "bridge" if player_data.get("elevation") == "bridge" else "ground"
             if scenes.active_map.can_stand(candidate, scenes.player.radius):
                 scenes.player.position.update(candidate)
+                scenes.player.elevation = getattr(floor, "elevation", "ground")
+            elif hasattr(floor, "elevation"):
+                floor.elevation = previous_level
+            scenes.player._contact_normal = None
+            scenes.player._contact_map = None
         scenes.begin_frame()
     facing = player_data.get("facing")
     if facing in VALID_FACINGS:

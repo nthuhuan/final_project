@@ -23,6 +23,8 @@ MAP_LAYERS = frozenset({
 })
 CONSTRUCTION = "打造未來的清華"
 BARRIERS = "圍欄障壁"
+BRIDGE_PATH = "path149"
+BRIDGE_RAILS = frozenset({"path150", "path151"})
 WALKWAYS = {"階梯", "小徑", "road"}
 OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "ATM"}
 SHAPES = {
@@ -282,8 +284,17 @@ class CampusMap:
         self.surface.fill("white")
         self.walkable = pygame.Mask(self.size)
         terrain, obstacles, walkways, construction, barriers = (pygame.Mask(self.size) for _ in range(5))
+        ground_walkways = pygame.Mask(self.size)
         self.collision_edges = {}
         self.barrier_lines = {}
+        # Elevated rails never enter the ground collision mask or edge index.
+        self.elevation = "ground"
+        self.bridge_barrier_lines = {}
+        self.bridge_collision_edges = {}
+        self.bridge_walkable = pygame.Mask(self.size)
+        bridge_rails = pygame.Mask(self.size)
+        self.bridge_north = self.bridge_south = None
+        self.bridge_portal = None
         self.landmarks = {}
         self.atms = {}
         self.render_shapes = []
@@ -316,6 +327,16 @@ class CampusMap:
                 stroke = _fill_mask(strokes, bounds, union=True)
                 mask = fill.copy()
                 mask.draw(stroke, (0, 0))
+                identifier = element.get("id", "")
+                bridge_rail = kind == BARRIERS and identifier in BRIDGE_RAILS
+                bridge_deck = kind == "小徑" and identifier == BRIDGE_PATH
+                if bridge_deck:
+                    self.bridge_walkable.draw(mask, bounds.topleft)
+                    endpoints = [pygame.Vector2(point) for points, _ in lines
+                                 for point in (points[0], points[-1]) if points]
+                    if endpoints:
+                        self.bridge_north = min(endpoints, key=lambda point: point.y)
+                        self.bridge_south = max(endpoints, key=lambda point: point.y)
                 render_mask, render_fills = mask, fills
                 if kind == "特別渲染":
                     # The stadium's authoring rectangle is stroke-only. Its
@@ -340,14 +361,21 @@ class CampusMap:
                         obstacles.draw(mask, bounds.topleft)
                     elif kind in WALKWAYS:
                         walkways.draw(mask, bounds.topleft)
+                        if not bridge_deck:
+                            ground_walkways.draw(mask, bounds.topleft)
                     elif kind == BARRIERS:
-                        barriers.draw(stroke, bounds.topleft)
+                        if bridge_rail:
+                            bridge_rails.draw(stroke, bounds.topleft)
+                        else:
+                            barriers.draw(stroke, bounds.topleft)
                         for points, closed in lines:
-                            self._index_edges([points], self.barrier_lines, closed)
+                            self._index_edges([points], self.bridge_barrier_lines if bridge_rail
+                                              else self.barrier_lines, closed)
                     elif kind == "terrain":
                         terrain.draw(fill, bounds.topleft)
                 if kind in OBSTACLES | WALKWAYS | {CONSTRUCTION, BARRIERS, "terrain"}:
-                    self._index_edges(polygons)
+                    self._index_edges(polygons, self.bridge_collision_edges if bridge_rail or bridge_deck
+                                      else self.collision_edges)
                 if kind == "buildings":
                     name = element.get(LABEL, element.get("id"))
                     self.landmarks[name] = Landmark(name, mask, bounds)
@@ -366,10 +394,24 @@ class CampusMap:
         self.walkway_mask = walkways
         self.walkable.draw(terrain, (0, 0))
         self.walkable.erase(obstacles, (0, 0))
-        self.walkable.draw(walkways, (0, 0))
+        # The elevated deck suppresses decorative forest but cannot turn the
+        # mountain beneath it into a ground-level path.
+        self.walkable.draw(ground_walkways, (0, 0))
         self.walkable.erase(construction, (0, 0))
         self.walkable.erase(barriers, (0, 0))
         self.walkable = self.walkable.overlap_mask(terrain, (0, 0))
+        for checkpoint in self.checkpoints.values():
+            if checkpoint.name == "風雲樓2" and self.bridge_north is not None:
+                self.bridge_portal = checkpoint
+                self.bridge_walkable.draw(checkpoint.mask, checkpoint.bounds.topleft)
+        self.bridge_walkable.erase(construction, (0, 0))
+        self.bridge_walkable.erase(barriers, (0, 0))
+        self.bridge_walkable = self.bridge_walkable.overlap_mask(terrain, (0, 0))
+        self.bridge_entry_support = self.walkable.copy()
+        self.bridge_entry_support.draw(self.bridge_walkable, (0, 0))
+        self.bridge_walkable.erase(bridge_rails, (0, 0))
+        self.navigation_mask = self.walkable.copy()
+        self.navigation_mask.draw(self.bridge_walkable, (0, 0))
         for name in ("新齋", "第四綜合大樓"):
             if name in self.landmarks:
                 landmark = self.landmarks[name]
@@ -377,6 +419,39 @@ class CampusMap:
         if "郵局" in self.atms:
             atm = self.atms["郵局"]
             atm.entrance = self.find_entrance(atm, radius=3, nearest=True)
+        from .road_navigation import RoadNetwork
+        self.road_network = RoadNetwork.from_svg(root, self)
+
+    def bridge_coordinate(self, position):
+        """Longitudinal distance from the upper-road entrance toward Fengyun."""
+        if getattr(self, "bridge_north", None) is None:
+            return -math.inf
+        direction = (self.bridge_south-self.bridge_north).normalize()
+        return (pygame.Vector2(position)-self.bridge_north).dot(direction)
+
+    def movement_elevation(self, start, end):
+        """Predict a gate crossing without mutating collision state."""
+        if getattr(self, "bridge_north", None) is None:
+            return "ground"
+        before, after = self.bridge_coordinate(start), self.bridge_coordinate(end)
+        level = getattr(self, "elevation", "ground")
+        if level == "bridge":
+            if after < -1:
+                return "ground"
+        elif before <= 1 and after > 1:
+            # Crossing the north gate is the only ground-to-deck connection.
+            direction = (self.bridge_south-self.bridge_north).normalize()
+            lateral = abs((pygame.Vector2(end)-self.bridge_north).cross(direction))
+            point = tuple(map(round, end))
+            if (lateral <= 5 and 0 <= point[0] < self.size[0] and 0 <= point[1] < self.size[1]
+                    and self.bridge_walkable.get_at(point)):
+                return "bridge"
+        return level
+
+    def update_elevation(self, start, end):
+        """Commit height changes only after movement succeeds, never during probes."""
+        self.elevation = self.movement_elevation(start, end)
+        return self.elevation
 
     def _index_edges(self, polygons, index=None, closed=True):
         index = self.collision_edges if index is None else index
@@ -391,9 +466,16 @@ class CampusMap:
                                     min((self.size[0]-1)//64, math.floor((max(a[0], b[0])+16)/64))+1):
                         index.setdefault((gx, gy), []).append(edge)
 
-    def _walkable_pixel(self, position):
+    def _walkable_pixel(self, position, elevation=None):
         x, y = round(position[0]), round(position[1])
-        return 0 <= x < self.size[0] and 0 <= y < self.size[1] and self.walkable.get_at((x, y))
+        if not (0 <= x < self.size[0] and 0 <= y < self.size[1]):
+            return False
+        level = getattr(self, "elevation", "ground") if elevation is None else elevation
+        if level == "entrance":
+            return self.bridge_entry_support.get_at((x, y))
+        if level == "bridge" and self.bridge_coordinate((x, y)) > 0:
+            return self.bridge_walkable.get_at((x, y))
+        return self.walkable.get_at((x, y))
 
     def wall_normal(self, position, radius, direction=None):
         """Find a nearby boundary that actually opposes this movement.
@@ -403,9 +485,21 @@ class CampusMap:
         boundaries independently of the SVG's paint order.
         """
         position = pygame.Vector2(position)
+        portal = getattr(self, "bridge_portal", None)
+        if getattr(self, "elevation", "ground") == "ground" and portal is not None:
+            offset = portal.center-position
+            if (1e-12 < offset.length_squared() < (radius+8)**2
+                    and not portal.touches(position, radius)):
+                normal = offset.normalize()
+                if ((direction is None or normal.dot(direction) > 1e-10)
+                        and portal.touches(position+normal*3, radius)):
+                    return normal
         cell = (int(position.x)//64, int(position.y)//64)
         edges = [(edge, False) for edge in getattr(self, "collision_edges", {}).get(cell, ())]
         edges.extend((edge, True) for edge in getattr(self, "barrier_lines", {}).get(cell, ()))
+        if getattr(self, "elevation", "ground") == "bridge":
+            edges.extend((edge, False) for edge in self.bridge_collision_edges.get(cell, ()))
+            edges.extend((edge, True) for edge in self.bridge_barrier_lines.get(cell, ()))
         nearest_distance = (radius + 3)**2
         nearest = None
         for (start, end), fence in edges:
@@ -429,6 +523,25 @@ class CampusMap:
         return nearest
 
     def can_stand(self, position, radius=5):
+        if self._stand_at_level(position, radius):
+            return True
+        if getattr(self, "elevation", "ground") == "ground" and self._at_bridge_gate(position):
+            # A collision disk straddles the upper road and the deck before
+            # its center crosses the height gate. Only this short entrance
+            # apron may use the deck; the hillside below the span stays solid.
+            return self._stand_at_level(position, radius, "entrance")
+        return False
+
+    def _at_bridge_gate(self, position):
+        if getattr(self, "bridge_north", None) is None:
+            return False
+        coordinate = self.bridge_coordinate(position)
+        if not -4 <= coordinate <= 1:
+            return False
+        direction = (self.bridge_south-self.bridge_north).normalize()
+        return abs((pygame.Vector2(position)-self.bridge_north).cross(direction)) <= 5
+
+    def _stand_at_level(self, position, radius, elevation=None):
         x, y = round(position[0]), round(position[1])
         for dy in range(-radius, radius + 1):
             for dx in range(-radius, radius + 1):
@@ -437,22 +550,45 @@ class CampusMap:
                 px, py = x+dx, y+dy
                 if not (0 <= px < self.size[0] and 0 <= py < self.size[1]):
                     return False
-                if not self.walkable.get_at((px, py)):
+                if not self._walkable_pixel((px, py), elevation):
                     return False
         return True
 
     def can_move(self, start, end, radius=5):
         """Check the swept move so narrow fences and terrain gaps cannot be skipped."""
         start, end = pygame.Vector2(start), pygame.Vector2(end)
-        if not self.can_stand(end, radius):
+        level = getattr(self, "elevation", "ground")
+        entering = level == "ground" and self.movement_elevation(start, end) == "bridge"
+        supported = (self._stand_at_level(end, radius, "bridge") if entering else
+                     self.can_stand(end, radius))
+        if not supported:
             return False
         for gy in range(math.floor(min(start.y, end.y)/64), math.floor(max(start.y, end.y)/64)+1):
             for gx in range(math.floor(min(start.x, end.x)/64), math.floor(max(start.x, end.x)/64)+1):
                 for a, b in getattr(self, "barrier_lines", {}).get((gx, gy), ()):
                     if _segments_intersect(start, end, a, b):
                         return False
+                if level == "bridge" or entering:
+                    for a, b in self.bridge_barrier_lines.get((gx, gy), ()):
+                        if _segments_intersect(start, end, a, b):
+                            return False
         steps = max(1, math.ceil(start.distance_to(end)*2))
-        return all(self.can_stand(start.lerp(end, step/steps), radius) for step in range(steps))
+        portal = getattr(self, "bridge_portal", None)
+        entering_portal = (level == "ground" and not entering and portal is not None and
+                           not portal.touches(start, radius))
+        for step in range(steps+1):
+            point = start.lerp(end, step/steps)
+            # Ground-level movement cannot activate a landing on the upper
+            # deck. Direct safe_spawn placement remains compatible with tools
+            # and legacy portal callers that do not carry movement history.
+            if entering_portal and portal.touches(point, radius):
+                return False
+            if entering and self.bridge_coordinate(point) > 1:
+                if not self._stand_at_level(point, radius, "bridge"):
+                    return False
+            elif not self.can_stand(point, radius):
+                return False
+        return True
 
     def find_entrance(self, landmark, radius=9, nearest=False):
         """Choose a walkable approach; the SVG has no real door metadata."""

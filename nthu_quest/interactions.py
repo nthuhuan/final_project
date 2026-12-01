@@ -75,6 +75,7 @@ class WorldActions:
     def navigation(self):
         target = self._navigation_target()
         if target is None:
+            self.navigator.clear()
             return None
         scene, position, label = target
         return self.navigator.toward(scene, position, label)

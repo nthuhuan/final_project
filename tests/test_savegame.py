@@ -73,6 +73,23 @@ class SaveGameTests(unittest.TestCase):
     def tearDownClass(cls):
         pygame.quit()
 
+    def test_campus_bridge_height_is_restored_before_checking_landing(self):
+        scenes = _StubScenes("campus", (90, 120))
+        floor = scenes.maps["campus"]
+        floor.elevation = scenes.player.elevation = "bridge"
+        progress, art = Progress(), PlayerArt()
+        phone = Phone(progress)
+        with TemporaryDirectory() as directory:
+            path = Path(directory)/"bridge.json"
+            save_game(path, scenes, progress, phone, art, saved_at=100)
+            floor.elevation = scenes.player.elevation = "ground"
+            # This landing can only be occupied on the elevated deck.
+            with patch.object(floor, "can_stand", side_effect=lambda pos, radius: floor.elevation == "bridge"):
+                loaded, _, _ = load_game(path, scenes, progress, phone, art, now=100)
+        self.assertTrue(loaded)
+        self.assertEqual(scenes.player.position, pygame.Vector2(90, 120))
+        self.assertEqual((floor.elevation, scenes.player.elevation), ("bridge", "bridge"))
+
     def test_full_state_and_phone_drafts_roundtrip_across_restart(self):
         p1 = Progress()
         for i in range(len(LECTURE)):

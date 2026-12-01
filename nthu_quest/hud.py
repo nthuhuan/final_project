@@ -21,7 +21,7 @@ GUIDE_PAGES = (
         (
             ("WASD / 方向鍵", "移動角色", "在校園與建築室內自由走動，探索各館舍與教室。"),
             ("空白鍵", "互動 / 按住加速", "靠近出入口、櫃檯或機器時按一下互動；移動時按住空白鍵可加速奔跑。"),
-            ("M", "切換全圖視角", "切換跟隨視角與全圖鳥瞰，搭配右上角金色箭頭確認目前追蹤方向。"),
+            ("M / F8", "地圖視角 / 背景音樂", "M 切換全圖與跟隨視角，金色箭頭指引目標；F8 靜音或恢復背景音樂。"),
         ),
     ),
     (
@@ -120,6 +120,7 @@ class HUD:
         self._alarm_time = 0.0
         self._pulse_time = 0.0
         self._phone_body_max = 0
+        self.navigation_position = None
 
     def trigger_alarm(self):
         self._alarm_time = 0.85
@@ -254,7 +255,8 @@ class HUD:
         if border:
             pygame.draw.rect(screen, border, rect, 2, border_radius=radius)
 
-    def draw(self, screen, scene_title, target, player_position, prompt, floor_menu=False):
+    def draw(self, screen, scene_title, target, player_position, prompt, floor_menu=False,
+             *, navigation_position=None):
         p, t = self.progress, self.type
         if p.finished:
             self.draw_ending(screen)
@@ -288,6 +290,9 @@ class HUD:
             t.draw(screen, t.fit(p.time_label, location.w-32, 15), (location.x+16, location.y+39), 15, MUTED)
             if target is not None:
                 _, position, _ = target
+                direction_point = self.navigation_position if navigation_position is None else navigation_position
+                if direction_point is not None:
+                    position = direction_point
                 vector = pygame.Vector2(position)-player_position
                 if vector.length_squared() > 1:
                     heading = vector.normalize()
@@ -317,7 +322,7 @@ class HUD:
         if not self.bag_open:
             rect = pygame.Rect(18, height-46, max(120, width-116), 30)
             self._panel(screen, rect, PANEL, radius=8)
-            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   M 地圖   H 說明", max(80, rect.w-24), 14)
+            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   M 地圖   F8 音樂   H 說明", max(80, rect.w-24), 14)
             t.draw(screen, hint, (30, height-41), 14, MUTED)
         if not self.phone.opened and not self.bag_open:
             badge = pygame.Rect(width-84, height-67, 66, 51)

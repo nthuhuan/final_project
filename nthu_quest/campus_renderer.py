@@ -19,6 +19,7 @@ from .path_materials import GroundMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
 from .settings import load_forest_coverage
+from .map_manager import BRIDGE_PATH, BRIDGE_RAILS
 
 CHUNK = 256
 FOREST_CELL = 128
@@ -56,10 +57,15 @@ class CampusRenderer:
         self.overview = None
         self.normal_overview = None
         self.terrain_only = False
+        self.navigation_route = None
+        self.bridge_shape = None
+        self.bridge_props = []
         self.ground_materials = GroundMaterials(campus)
         self.forest_mask = pygame.Mask(campus.size)
         self.built_mask = pygame.Mask(campus.size)
         for shape in self.shapes:
+            if shape.kind == "小徑" and shape.id == BRIDGE_PATH:
+                self.bridge_shape = shape
             if shape.kind == "山壁":
                 self.forest_mask.draw(shape.mask, shape.bounds.topleft)
             if shape.kind in {"buildings", "water"}:
@@ -84,7 +90,10 @@ class CampusRenderer:
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
                 self.props.extend(shape_trees(shape))
             elif shape.kind == "圍欄障壁":
-                self.props.extend(fence_props(shape))
+                rails = fence_props(shape)
+                self.props.extend(rails)
+                if shape.id in BRIDGE_RAILS:
+                    self.bridge_props.extend(rails)
             elif shape.kind == "特別渲染":
                 self.specials[shape.id] = special_ground(shape)
                 self.props.extend(special_props(shape))
@@ -270,21 +279,51 @@ class CampusRenderer:
         paper = world.clip(pygame.Rect((0, 0), self.campus.size))
         for cell in self._cells(paper, CHUNK) if paper.w and paper.h else ():
             image.blit(self._ground_chunk(cell), (cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y))
+        underneath = (player_image is not None and position is not None and
+                      getattr(self.campus, "elevation", "ground") == "ground")
+        bridge_mask = None
+        if (self.bridge_shape is not None and self.bridge_shape.bounds.colliderect(world)
+                and (underneath or (self.navigation_route is not None and not terrain_only))):
+            bridge_mask = self._shape_mask(self.bridge_shape, world)
+        if self.navigation_route is not None and not terrain_only:
+            from .navigation import draw_road_glow
+            draw_road_glow(image, self.navigation_route, S, pygame.Vector2(-native.x, -native.y),
+                           bridge_mask=bridge_mask)
         props = self.visible_props(native, terrain_only=terrain_only)
+        bridge_prop_ids = {id(prop) for prop in self.bridge_props}
         player_rect = None
         if player_image is not None and position is not None:
             player_rect = player_image.get_rect(midbottom=(round(position[0]*S)-native.x,
                                                           round(position[1]*S)-native.y))
+        def draw_actor():
+            actor = player_image
+            if underneath and self.bridge_shape is not None:
+                # Hide the actor's covered pixels instead of repainting ground:
+                # cached materials, guidance and other props retain their pixels.
+                cover = pygame.Mask(player_rect.size)
+                if bridge_mask is not None:
+                    cover.draw(bridge_mask, (-player_rect.x, -player_rect.y))
+                for prop in props:
+                    if id(prop) in bridge_prop_ids:
+                        cover.draw(pygame.mask.from_surface(prop.image),
+                                   (prop.rect.x-native.x-player_rect.x,
+                                    prop.rect.y-native.y-player_rect.y))
+                actor = player_image.copy()
+                actor.blit(cover.to_surface(setcolor=(0, 0, 0, 0),
+                                           unsetcolor=(255, 255, 255, 255)),
+                           (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            image.blit(actor, player_rect)
+
         drawn = False
         for prop in props:
             foreground = position is not None and prop.depth > position[1]
             if foreground and player_rect is not None and not drawn:
-                image.blit(player_image, player_rect)
+                draw_actor()
                 drawn = True
             local = prop.rect.move(-native.x, -native.y)
             image.blit(prop.image, local)
         if player_rect is not None and not drawn:
-            image.blit(player_image, player_rect)
+            draw_actor()
         if terrain_only:
             image.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         return image
@@ -323,7 +362,8 @@ class CampusRenderer:
         corner = (pygame.Vector2(viewport.topleft)-origin)/zoom
         world = pygame.Rect(math.floor(corner.x), math.floor(corner.y),
                             math.ceil(viewport.w/zoom)+2, math.ceil(viewport.h/zoom)+2)
-        if zoom >= .8:
+        # A low follow zoom still needs live route geometry across the viewport.
+        if zoom >= .8 or (self.navigation_route is not None and not self.terrain_only):
             image = self._region(world, position, player_image, terrain_only=self.terrain_only)
             size = max(1, round(world.w*zoom)), max(1, round(world.h*zoom))
             screen.blit(pygame.transform.scale(image, size),

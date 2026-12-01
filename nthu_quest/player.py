@@ -15,6 +15,7 @@ class Player:
             raise ValueError("移動速度必須是大於 0 的有限數字。")
         self._contact_normal = None
         self._contact_map = None
+        self.elevation = "ground"
 
     def _wall_normal(self, contact, campus, direction=None):
         """Estimate the local collision boundary, including oblique SVG edges.
@@ -62,6 +63,7 @@ class Player:
         return normal
 
     def move(self, direction, dt, campus, sprint=False):
+        self.elevation = getattr(campus, "elevation", "ground")
         direction = pygame.Vector2(direction)
         if not direction.length_squared():
             return
@@ -70,6 +72,15 @@ class Player:
         # local wall tangent; do not redirect the entire speed along the wall.
         steps = max(1, math.ceil(delta.length() / 2))
         delta /= steps
+
+        def commit_position(candidate):
+            previous = self.position.copy()
+            self.position.update(candidate)
+            if hasattr(campus, "update_elevation"):
+                old_level = self.elevation
+                self.elevation = campus.update_elevation(previous, self.position)
+                if old_level != self.elevation:
+                    self._contact_normal = None
 
         def can_move_to(candidate, start=None):
             if hasattr(campus, "can_move"):
@@ -82,7 +93,7 @@ class Player:
             if slide.length() <= remaining.length() * math.sin(math.radians(self.HEAD_ON_DEAD_ZONE)):
                 return True
             if can_move_to(self.position + slide):
-                self.position += slide
+                commit_position(self.position + slide)
                 return True
             # Clear a raster stair step outward first, then slide. Both legs
             # remain swept collision checks, so a diagonal correction cannot
@@ -91,7 +102,7 @@ class Player:
                 outside = self.position - normal * skin
                 candidate = outside + slide
                 if can_move_to(outside) and can_move_to(candidate, start=outside):
-                    self.position = candidate
+                    commit_position(candidate)
                     return True
             return False
 
@@ -109,7 +120,7 @@ class Player:
                     if slide_along(delta, normal):
                         continue
             if can_move_to(self.position + delta):
-                self.position += delta
+                commit_position(self.position + delta)
                 self._contact_normal = None
                 continue
             low, high = 0.0, 1.0
@@ -119,7 +130,7 @@ class Player:
                     low = middle
                 else:
                     high = middle
-            self.position += delta * low
+            commit_position(self.position + delta * low)
             remaining = delta * (1 - low)
             normal = self._wall_normal(self.position, campus, delta)
             if normal is None:

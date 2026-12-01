@@ -216,7 +216,7 @@ class General2PortalTests(unittest.TestCase):
         manager = self.manager()
         p = Progress()
         notices = []
-        world = WorldActions(manager, p, lambda *args: notices.append(args))
+        world = WorldActions(manager, p, lambda *args, **kwargs: notices.append(args))
         manager.enter_scene("general-2-2f")
         manager.player.position.update(manager.action_positions["general-2-2f", "第二綜合大樓206"])
         manager.begin_frame()
@@ -274,7 +274,7 @@ class General2PortalTests(unittest.TestCase):
 
         def read(topic):
             ui.phone.go("article", topic)
-            phone_choose("記下辦理資訊")
+            self.assertTrue(ui.phone.knows(topic), "Opening an article records it immediately")
             ui.phone.back()
 
         def place_action(scene, name):
@@ -288,6 +288,7 @@ class General2PortalTests(unittest.TestCase):
 
         read("english")
         ui.phone.go("chat")
+        phone_choose("家人")
         phone_choose("請家人寄成績單正本"); ui.phone.back()
         phone_choose("傳送完整收件資料"); ui.phone.back()
         ui.phone.go("wait")
