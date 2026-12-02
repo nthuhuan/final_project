@@ -9,9 +9,10 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame
 from nthu_quest.phone import Phone
-from nthu_quest.progress import Progress
+from nthu_quest.profile import PROTAGONIST
+from nthu_quest.progress import ITEMS, Progress
 from nthu_quest.hud import HUD
-from nthu_quest.course import CLASS_SCENE, LECTURE, MAIL_FIELDS, TEACHER
+from nthu_quest.course import CLASS_SCENE, GOOD_MAIL, LECTURE, MAIL_FIELDS, TEACHER, MailDraft
 
 
 class PhoneTests(unittest.TestCase):
@@ -49,16 +50,22 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(contact_labels, ["禮齋 103 室友群", "直屬學長", "家人", "系上新生通知群"])
         self.choose(phone, "家人")
         self.assertNotIn("成績單", p.english.messages[0][1])
-        self.choose(phone, "報平安：已安頓好，一切順利"); phone.back()
+        self.choose(phone, "報平安：已安頓好，一切順利")
+        self.assertEqual(phone.page, "chat_room")
         self.assertTrue(p.english.greeted)
-        self.choose(phone, "請家人寄成績單正本"); phone.back()
-        self.choose(phone, "只說寄到清華大學"); phone.back()
+        self.choose(phone, "請家人寄成績單正本")
+        self.assertEqual(phone.page, "chat_room")
+        self.choose(phone, "只說寄到清華大學")
+        self.assertEqual(phone.page, "chat_room")
         self.assertEqual(p.english.family, "address")
-        self.choose(phone, "傳送完整收件資料"); phone.back()
+        self.choose(phone, "傳送完整收件資料")
+        self.assertEqual(phone.page, "chat_room")
         original_messages = p.english.messages[:]
         phone.back(); phone.back(); phone.go("wait")
-        self.choose(phone, "休息一小時"); phone.back()
-        self.choose(phone, "休息一小時"); phone.back()
+        self.choose(phone, "休息一小時")
+        self.assertEqual(phone.page, "wait")
+        self.choose(phone, "休息一小時")
+        self.assertEqual(phone.page, "wait")
         self.assertEqual(p.english.family, "arrived")
         self.assertEqual(p.english.messages[:len(original_messages)], original_messages)
         phone.back(); phone.go("notifications")
@@ -71,7 +78,8 @@ class PhoneTests(unittest.TestCase):
         p = Progress(); phone = Phone(p)
         phone.go("chat"); self.choose(phone, "禮齋 103 室友群")
         self.assertIn("日光燈", phone.view().body)
-        self.choose(phone, "我已經搬進來了，謝謝！"); phone.back()
+        self.choose(phone, "我已經搬進來了，謝謝！")
+        self.assertEqual(phone.page, "chat_room")
         self.assertIn("宵夜", phone.view().body)
         # Roommate chat reacts when the dorm lamp breaks.
         p.repair.transition(p, "li-dorm-103", "li-dorm-1f")
@@ -79,7 +87,8 @@ class PhoneTests(unittest.TestCase):
         self.assertIn("宿舍修繕系統", phone.view().body)
         phone.back()
         self.choose(phone, "直屬學長")
-        self.choose(phone, "校內買文具和領現金要去哪裡比較方便？"); phone.back()
+        self.choose(phone, "校內買文具和領現金要去哪裡比較方便？")
+        self.assertEqual(phone.page, "chat_room")
         self.assertIn("水木書苑", phone.view().body)
 
     def test_tracking_changes_navigation_without_disabling_other_started_tasks(self):
@@ -109,17 +118,21 @@ class PhoneTests(unittest.TestCase):
         ui.key(pygame.K_ESCAPE)
         self.assertFalse(ui.modal)
 
-    def test_phone_back_uses_a_instead_of_escape(self):
+    def test_phone_supports_enter_confirm_and_a_left_escape_back(self):
         p = Progress(); ui = HUD(p)
         ui.key(pygame.K_t)
+        # Enter confirms the selected app (tasks at index 0).
+        ui.key(pygame.K_RETURN)
+        self.assertEqual(ui.phone.page, "tasks")
+        ui.key(pygame.K_ESCAPE)
+        self.assertEqual(ui.phone.page, "home")
+        self.assertTrue(ui.phone.opened)
+
         ui.phone.go("browser")
         ui.phone.go("article", "english")
-        # Escape no longer navigates back or closes the phone.
+        # Esc, A, and Left all navigate back one page, and close the phone from home.
         ui.key(pygame.K_ESCAPE)
         self.assertTrue(ui.phone.opened)
-        self.assertEqual(ui.phone.page, "article")
-        # A returns to the parent menu, and closes the phone from home.
-        ui.key(pygame.K_a)
         self.assertEqual(ui.phone.page, "browser")
         ui.key(pygame.K_LEFT)
         self.assertEqual(ui.phone.page, "home")
@@ -241,6 +254,328 @@ class PhoneTests(unittest.TestCase):
         before_scroll = phone.scroll
         ui.phone_wheel(-1)
         self.assertGreater(phone.scroll, before_scroll)
+
+    def test_inventory_window_uses_lookahead_and_hud_renders_overflow_indicators(self):
+        pygame.init()
+        p = Progress()
+        ui = HUD(p)
+        ui.bag_open = True
+
+        # Non-overflowing bag (3 items) renders without peeks, scrollbar, or overflow badge.
+        screen = pygame.Surface((1200, 820))
+        ui.draw_inventory(screen)
+        self.assertIsNone(ui._bag_left_peek)
+        self.assertIsNone(ui._bag_right_peek)
+        self.assertIsNone(ui._bag_scrollbar)
+        self.assertIsNone(ui._bag_overflow_badge)
+        colors_small = {
+            screen.get_at((x, y))[:3]
+            for y in range(600, 820, 2)
+            for x in range(0, 1200, 4)
+        }
+        self.assertNotIn(pygame.Color("#89ae97")[:3], colors_small)
+
+        # Fill all 11 items so both 640x480 and 1200x820 overflow.
+        for item in ITEMS:
+            p.inventory.add(item)
+        bag = p.inventory
+        self.assertEqual(len(bag.items), len(ITEMS))
+
+        # Lookahead sliding window matches phone behavior and handles wrap-around cleanly.
+        bag.index = 0
+        self.assertEqual(bag.window(7), 0)
+        bag.index = 5
+        self.assertEqual(bag.window(7), 0)
+        bag.index = 6
+        self.assertEqual(bag.window(7), 1)
+        bag.index = 10
+        self.assertEqual(bag.window(7), 4)
+        bag.index = 5
+        self.assertEqual(bag.window(7), 4)
+        bag.index = 4
+        self.assertEqual(bag.window(7), 3)
+        bag.index = 0
+        self.assertEqual(bag.window(7), 0)
+        bag.move(-1)  # wraps to last item
+        self.assertEqual(bag.index, 10)
+        self.assertEqual(bag.window(7), 4)
+        bag.move(1)  # wraps back to first item
+        self.assertEqual(bag.index, 0)
+        self.assertEqual(bag.window(7), 0)
+
+        # Render across small and default windows and verify peeks, scrollbar, and badge.
+        for size in ((640, 480), (1200, 820)):
+            bag.index = 0
+            bag.window(7)
+            surf = pygame.Surface(size)
+            ui.draw_inventory(surf)
+            self.assertIsNone(ui._bag_left_peek)
+            self.assertIsNotNone(ui._bag_right_peek)
+            colors = {
+                surf.get_at((x, y))[:3]
+                for y in range(max(0, size[1] - 240), size[1], 2)
+                for x in range(0, size[0], 4)
+            }
+            self.assertIn(pygame.Color("#89ae97")[:3], colors)
+            self.assertIn(pygame.Color("#2b4f42")[:3], colors)
+
+            # Middle item shows both left and right peeks.
+            bag.index = 6
+            ui.draw_inventory(surf)
+            self.assertIsNotNone(ui._bag_left_peek)
+            self.assertIsNotNone(ui._bag_right_peek)
+
+            # Last item shows left peek only.
+            bag.index = len(bag.items) - 1
+            ui.draw_inventory(surf)
+            self.assertIsNotNone(ui._bag_left_peek)
+            self.assertIsNone(ui._bag_right_peek)
+
+        # Mouse wheel and clicks step or select items when bag is open.
+        # Stepping back to index 4 from the end shifts window to 3..9 so both peeks appear.
+        bag.index = 4
+        ui.draw_inventory(pygame.Surface((1200, 820)))
+        self.assertIsNotNone(ui._bag_left_peek)
+        self.assertIsNotNone(ui._bag_right_peek)
+        ui.phone_wheel(-1)
+        self.assertEqual(bag.index, 5)
+        ui.phone_wheel(1)
+        self.assertEqual(bag.index, 4)
+        self.assertTrue(ui.handle_mouse_down(ui._bag_right_peek.center))
+        self.assertEqual(bag.index, 5)
+        self.assertTrue(ui.handle_mouse_down(ui._bag_left_peek.center))
+        self.assertEqual(bag.index, 4)
+        slot_rect, target_idx = ui._bag_slot_hitboxes[0]
+        self.assertTrue(ui.handle_mouse_down(slot_rect.center))
+        self.assertEqual(bag.index, target_idx)
+
+        # Active dialog blocks click-through to inventory slots.
+        ui.present("提示", "確認對話框")
+        ui.handle_mouse_down(ui._bag_right_peek.center)
+        self.assertEqual(bag.index, target_idx)
+
+    def test_full_mouse_controls_for_hud_inventory_phone_and_dialogs(self):
+        pygame.init()
+        p = Progress()
+        for item in ITEMS:
+            p.inventory.add(item)
+        used_items = []
+        ui = HUD(p, on_use_item=used_items.append)
+        surf = pygame.Surface((1200, 820))
+
+        # 1. HUD bottom-right launcher buttons open inventory and phone by click.
+        ui.draw(surf, "禮齋 103", None, pygame.Vector2(100, 100), None)
+        self.assertIsNotNone(ui._hud_bag_btn)
+        self.assertIsNotNone(ui._hud_phone_btn)
+        self.assertTrue(ui.handle_mouse_down(ui._hud_bag_btn.center))
+        self.assertTrue(ui.bag_open)
+        self.assertFalse(ui.phone.opened)
+
+        # 2. Inventory mouse controls: select, re-click / use button, peek/badge/scrollbar scroll, close button.
+        p.inventory.index = 0
+        ui.draw_inventory(surf)
+        self.assertIsNotNone(ui._bag_use_btn)
+        self.assertIsNotNone(ui._bag_close_btn)
+        self.assertIsNotNone(ui._bag_scrollbar)
+        self.assertIsNotNone(ui._bag_overflow_badge)
+
+        # Clicking an unselected slot selects it without immediately using it.
+        second_rect, second_idx = ui._bag_slot_hitboxes[1]
+        self.assertTrue(ui.handle_mouse_down(second_rect.center))
+        self.assertEqual(p.inventory.index, second_idx)
+        self.assertEqual(used_items, [])
+
+        # Clicking the already-selected slot presents/uses the item.
+        self.assertTrue(ui.handle_mouse_down(second_rect.center))
+        self.assertEqual(used_items, [p.inventory.items[second_idx]])
+
+        # Clicking the explicit gold "出示 / 交付" button presents/uses the selected item.
+        self.assertTrue(ui.handle_mouse_down(ui._bag_use_btn.center))
+        self.assertEqual(len(used_items), 2)
+
+        # Clicking the overflow badge scrolls right immediately when right items are hidden.
+        ui.draw_inventory(surf)
+        before_offset = p.inventory._window_offset
+        self.assertTrue(ui.handle_mouse_down(ui._bag_overflow_badge.center))
+        self.assertGreater(p.inventory._window_offset, before_offset)
+
+        # Dragging the horizontal scrollbar scrubs to the far right end cleanly.
+        ui.draw_inventory(surf)
+        sb = ui._bag_scrollbar
+        self.assertTrue(ui.handle_mouse_down((sb.right - 2, sb.centery)))
+        self.assertEqual(p.inventory._window_offset, len(p.inventory.items) - ui._bag_visible_slots)
+        ui.handle_mouse_motion((sb.left + 2, sb.centery))
+        self.assertEqual(p.inventory._window_offset, 0)
+        ui.handle_mouse_up(1)
+
+        # Clicking "× 收起" closes the inventory tray.
+        self.assertTrue(ui.handle_mouse_down(ui._bag_close_btn.center))
+        self.assertFalse(ui.bag_open)
+
+        # 3. Clicking "T 手機" opens the phone; classic phone supports options, overflow, scrollbars, back icon & close pill.
+        ui.draw(surf, "禮齋 103", None, pygame.Vector2(100, 100), None)
+        self.assertTrue(ui.handle_mouse_down(ui._hud_phone_btn.center))
+        self.assertTrue(ui.phone.opened)
+        self.assertEqual(ui.phone.page, "home")
+
+        ui.draw_phone(surf)
+        self.assertIsNotNone(ui._phone_back_btn)
+        self.assertIsNotNone(ui._phone_close_btn)
+        self.assertIsNotNone(ui._phone_overflow_badge)
+        self.assertIsNotNone(ui._phone_list_scrollbar)
+        self.assertIsNotNone(ui._phone_peek_rect)
+
+        # Clicking the overflow badge scrolls the home list down immediately.
+        self.assertEqual(ui.phone.list_offsets.get(("home", None), 0), 0)
+        self.assertTrue(ui.handle_mouse_down(ui._phone_overflow_badge.center))
+        self.assertGreater(ui.phone.list_offsets[("home", None)], 0)
+
+        # Dragging options scrollbar back to top restores offset 0.
+        ui.draw_phone(surf)
+        lsb = ui._phone_list_scrollbar
+        self.assertTrue(ui.handle_mouse_down((lsb.centerx, lsb.top + 1)))
+        self.assertEqual(ui.phone.list_offsets[("home", None)], 0)
+        ui.handle_mouse_up(1)
+
+        # Clicking an option card opens that app ("瀏覽器" at index 4).
+        ui.draw_phone(surf)
+        browser_rect = next(rect for rect, idx in ui._phone_option_hitboxes if idx == 4)
+        self.assertTrue(ui.handle_mouse_down(browser_rect.center))
+        self.assertEqual(ui.phone.page, "browser")
+
+        # Clicking top-left back arrow icon returns from "browser" to "home".
+        ui.draw_phone(surf)
+        self.assertIsNotNone(ui._phone_back_btn)
+        self.assertTrue(ui.handle_mouse_down(ui._phone_back_btn.center))
+        self.assertEqual(ui.phone.page, "home")
+
+        # Scrollable article body supports clicking body cue & dragging body scrollbar.
+        ui.phone.go("article", "card")
+        small = pygame.Surface((640, 480))
+        ui.draw_phone(small)
+        self.assertGreater(ui._phone_body_max, 0)
+        self.assertIsNotNone(ui._phone_body_scrollbar)
+        self.assertIsNotNone(ui._phone_body_cue_rect)
+        self.assertTrue(ui.handle_mouse_down(ui._phone_body_cue_rect.center))
+        self.assertGreater(ui.phone.scroll, 0)
+        bsb = ui._phone_body_scrollbar
+        self.assertTrue(ui.handle_mouse_down((bsb.centerx, bsb.bottom - 1)))
+        self.assertEqual(ui.phone.scroll, ui._phone_body_max)
+        ui.handle_mouse_up(1)
+
+        # Right-click inside phone navigates back.
+        self.assertTrue(ui.handle_mouse_down(ui._phone_rect.center, button=3))
+        self.assertEqual(ui.phone.page, "home")
+
+        # 4. Modern phone page ("chat") shares top-left back arrow icon & clickable top-right close pill.
+        ui.phone.go("chat")
+        ui.draw_phone(surf)
+        self.assertIsNotNone(ui.modern_phone._back_btn)
+        self.assertIsNotNone(ui.modern_phone._close_btn)
+        self.assertTrue(ui.handle_mouse_down(ui.modern_phone._back_btn.center))
+        self.assertEqual(ui.phone.page, "home")
+        ui.phone.go("chat")
+        ui.draw_phone(surf)
+        self.assertTrue(ui.handle_mouse_down(ui.modern_phone._close_btn.center))
+        self.assertFalse(ui.phone.opened)
+
+        # Top-left back arrow on home page also closes phone cleanly.
+        ui.phone.opened = True
+        ui.phone.path = [("home", None)]
+        ui.draw_phone(surf)
+        self.assertTrue(ui.handle_mouse_down(ui._phone_back_btn.center))
+        self.assertFalse(ui.phone.opened)
+
+        # 5. Event dialogs & speech dialogs opened from inventory/phone can be completed with mouse clicks.
+        confirmed = []
+        ui.present("確認操作", "是否確認執行？", [("確認", lambda: (confirmed.append(True), ui.dismiss()))])
+        ui.draw_dialog(surf)
+        self.assertEqual(len(ui._dialog_option_hitboxes), 2)
+        self.assertTrue(ui.handle_mouse_down(ui._dialog_option_hitboxes[0][0].center))
+        self.assertEqual(confirmed, [True])
+        self.assertIsNone(ui.dialog)
+
+        advanced = []
+        ui.present("對話", "測試對話內容", [("繼續", lambda: (advanced.append(True), ui.dismiss()))],
+                   cancel_label="暫停", kind="speech", speaker="老師", portrait="teacher")
+        ui.draw_speech_dialog(surf)
+        self.assertTrue(ui.handle_mouse_down(ui._speech_box_rect.center))
+        self.assertEqual(advanced, [True])
+        self.assertIsNone(ui.dialog)
+
+    def test_protagonist_profile_is_propagated_across_forms_and_prominent_hud_displays(self):
+        pygame.init()
+        self.assertEqual(PROTAGONIST.name, "林程桓")
+        self.assertEqual(PROTAGONIST.gender, "男性")
+        self.assertEqual(PROTAGONIST.student_id, "191104029")
+        self.assertEqual(PROTAGONIST.department_grade, "資工系一年級")
+        self.assertEqual(PROTAGONIST.school_address, "300044 新竹市光復路二段101號")
+        self.assertIn("禮齋一樓 103", PROTAGONIST.dorm_short)
+
+        p = Progress()
+        ui = HUD(p)
+
+        # Opening notification, student card description, and ending life record carry protagonist info.
+        self.assertIn("林程桓", p.notifications[0].body)
+        self.assertIn("191104029", p.notifications[0].body)
+        self.assertIn("300044 新竹市光復路二段101號", p.notifications[0].body)
+        self.assertIn("林程桓", ITEMS["student_card"][1])
+        self.assertIn("191104029", ITEMS["student_card"][1])
+        self.assertIn("林程桓", p.life_record())
+
+        # Enrollment Email draft, English form & family shipping address use real profile.
+        mail_body = MailDraft(**GOOD_MAIL).render()
+        self.assertIn("林程桓", mail_body)
+        self.assertIn("191104029", mail_body)
+        self.assertIn("資工系一年級", mail_body)
+
+        p.english.request_original()
+        p.english.send_address(p)
+        sent_addr_msg = p.english.messages[-2][1]
+        self.assertIn("林程桓", sent_addr_msg)
+        self.assertIn("191104029", sent_addr_msg)
+        self.assertIn("300044 新竹市光復路二段101號", sent_addr_msg)
+        self.assertIn("禮齋一樓 103", sent_addr_msg)
+
+        # Phone home & dedicated profile page, English form, card system, and dorm repair show real info.
+        self.assertIn("林程桓", ui.phone.view().body)
+        self.assertIn("191104029", ui.phone.view().body)
+        ui.phone.go("profile")
+        profile_body = ui.phone.view().body
+        for expected in ("林程桓", "男性", "191104029", "資工系一年級", "300044 新竹市光復路二段101號", "禮齋一樓 103"):
+            self.assertIn(expected, profile_body)
+        ui.phone.back()
+        ui.phone.go("form")
+        self.assertIn("林程桓", ui.phone.view().body)
+        self.assertIn("191104029", ui.phone.view().body)
+        ui.phone.back()
+        p.card.lose(p)
+        ui.phone.go("card_details")
+        self.assertIn("林程桓", ui.phone.view().body)
+        self.assertIn("191104029", ui.phone.view().body)
+        ui.phone.back()
+        ui.phone.go("repair_home")
+        self.assertIn("林程桓", ui.phone.view().body)
+        self.assertIn("300044 新竹市光復路二段101號", ui.phone.view().body)
+
+        # Top-right HUD profile badge and P shortcut open/close the prominent Student Profile Card modal.
+        for size in ((640, 480), (1200, 820)):
+            surf = pygame.Surface(size)
+            ui.phone.opened = False
+            ui.draw(surf, "禮齋 103 室", None, pygame.Vector2(100, 100), None)
+            self.assertIsNotNone(ui._hud_profile_btn)
+            self.assertTrue(ui.handle_mouse_down(ui._hud_profile_btn.center))
+            self.assertTrue(ui.profile_open)
+            self.assertTrue(ui.modal)
+            ui.draw(surf, "禮齋 103 室", None, pygame.Vector2(100, 100), None)
+            self.assertIsNotNone(ui._profile_ok_btn)
+            self.assertTrue(ui.handle_mouse_down(ui._profile_ok_btn.center))
+            self.assertFalse(ui.profile_open)
+
+        ui.key(pygame.K_p)
+        self.assertTrue(ui.profile_open)
+        ui.key(pygame.K_ESCAPE)
+        self.assertFalse(ui.profile_open)
 
     def test_phone_selection_clamps_at_top_and_bottom_without_wrapping(self):
         p = Progress()

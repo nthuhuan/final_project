@@ -7,6 +7,9 @@ SETTINGS_PATH = Path(__file__).resolve().parents[1] / "map-settings.json"
 DEFAULT_FOLLOW_ZOOM = 6.0
 DEFAULT_MOVE_SPEED = 87.75
 DEFAULT_FOREST_COVERAGE = 0.65
+DEFAULT_UI_SCALE = 1.4
+MIN_UI_SCALE = 0.5
+MAX_UI_SCALE = 3.0
 
 
 def _load_value(key, default, filename):
@@ -42,4 +45,15 @@ def load_forest_coverage(filename=SETTINGS_PATH):
     if (isinstance(value, bool) or not isinstance(value, (int, float))
             or not math.isfinite(value) or not 0 <= value <= 1):
         raise ValueError(f"地圖設定 {filename} 的 forest_coverage 必須是 0 到 1 之間的有限數字。")
+    return float(value)
+
+
+def load_ui_scale(filename=SETTINGS_PATH):
+    """UI scale multiplier for HUD, phone, dialogs, and marker labels."""
+    value = _load_value("ui_scale", DEFAULT_UI_SCALE, filename)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not MIN_UI_SCALE <= value <= MAX_UI_SCALE):
+        raise ValueError(
+            f"地圖設定 {filename} 的 ui_scale 必須是 {MIN_UI_SCALE} 到 {MAX_UI_SCALE} 之間的有限數字。"
+        )
     return float(value)

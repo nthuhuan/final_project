@@ -3,6 +3,7 @@ import math
 
 from indoor_art import EDGE, quadratic, arc
 from library_art import LibraryArt, rotate
+from stair_art import draw_switchback_stairs
 
 
 class Trace:
@@ -145,16 +146,30 @@ class Trace:
         self.toilet_room(x+left+corridor,y,right,h,'nw-women','女洗手間')
         self.walk('西北梯廁入口',x+left+corridor/2,y+h+5)
 
-    def stairs(self,x,y,w,h,identifier,door='bottom',at=None):
-        self.room(x,y,w,h,identifier,side=door,gap=22,position=at)
-        # Long north–south flights, with a north and south turn platform.
-        flight=(w-16)/2
-        for i,xx in enumerate((x+5,x+w-flight-5)):
-            self.a.stairs(*self.p(xx,y+33),flight,h-49,identifier+'-flight-'+str(i),vertical=True,label=False)
-        self.rect('牆面',x+w/2-1.4,y+43,2.8,h-69,EDGE,identifier+'-divider','樓梯中隔')
-        self.blocked(identifier+'中隔',x+w/2,y+h/2)
-        self.walk(identifier+'北平台',x+w/2,y+25);self.walk(identifier+'南平台',x+w/2,y+h-8)
-        self.label('樓梯',x+w/2,y+17,5.5)
+    def _stair_role(self):
+        slug = self.a.slug
+        if slug.endswith('-1f'):
+            return 'bottom'
+        if slug.endswith('-6f'):
+            return 'top'
+        return 'middle'
+
+    def stairs(self,x,y,w,h,identifier,door='bottom',at=None,entry_end='bottom',
+               role=None,key=None,entry_depth=24.0,turn_depth=24.0):
+        self.room(x,y,w,h,identifier,side=door,gap=24 if door==entry_end else 22,position=at)
+        rx, ry = self.p(x, y)
+        draw_switchback_stairs(
+            self.a, rx, ry, w, h,
+            entry_end=entry_end,
+            key=identifier if key is None else key,
+            role=self._stair_role() if role is None else role,
+            through=True,
+            identifier=identifier,
+            walk_fn=self.a.walk,
+            blocked_fn=self.a.blocked,
+            entry_depth=entry_depth,
+            turn_depth=turn_depth,
+        )
 
     def core(self,lift_x,top,stair_x,bottom,right,identifier='central'):
         self.block(lift_x,top,stair_x-lift_x,54,identifier+'-service','封閉設備間')
@@ -162,10 +177,11 @@ class Trace:
         self.blocked(identifier+'電梯井',(lift_x+stair_x)/2,top+85)
         self.walk(identifier+'電梯前',(lift_x+stair_x)/2,bottom-7)
         self.label('電梯',(lift_x+stair_x)/2,bottom-10,5.5)
-        self.stairs(stair_x,top,right-stair_x,bottom-top,identifier+'-stairs')
+        self.stairs(stair_x,top,right-stair_x,bottom-top,identifier+'-stairs',door='bottom',entry_end='bottom')
 
     def south_core(self,x,y,stair_w,corridor,toilet_w,h):
-        self.stairs(x,y,stair_w,h,'southeast-stairs',door='right',at=y+h*.65)
+        # Side-entry doorway opens directly into the south 24-unit entry landing.
+        self.stairs(x,y,stair_w,h,'southeast-stairs',door='right',at=y+h-12,entry_end='bottom')
         tx=x+stair_w+corridor
         self.toilet_room(tx,y,toilet_w,h*.53,'southeast-men','男洗手間')
         self.toilet_room(tx,y+h*.53,toilet_w,h*.47,'southeast-women','女洗手間')

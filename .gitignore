@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 artifacts/
 savegame.json
+user-settings.json

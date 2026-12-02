@@ -9,7 +9,7 @@ import time
 
 import pygame
 
-from .course import MailDraft, SentMail, TeacherReply
+from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
 from .progress import ITEMS, Notification
 
@@ -57,6 +57,8 @@ def _mail_draft_from_dict(data):
         motivation=str(data.get("motivation", "")),
         request=str(data.get("request", "")),
         closing=str(data.get("closing", "")),
+        free_subject=str(data.get("free_subject", "")),
+        free_body=str(data.get("free_body", "")),
     )
 
 
@@ -136,8 +138,17 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             },
             "enrollment": {
                 "course_known": bool(en.course_known),
+                "provided_info": sorted(en.provided_info),
                 "sent": [
-                    {"time": int(m.time), "draft": asdict(m.draft), "missing": list(m.missing)}
+                    {
+                        "time": int(m.time),
+                        "draft": asdict(m.draft),
+                        "missing": list(m.missing),
+                        "llm_approved": m.llm_approved if isinstance(m.llm_approved, bool) else None,
+                        "llm_verdict": str(m.llm_verdict),
+                        "llm_newly_provided": list(m.llm_newly_provided),
+                        "llm_reply": str(m.llm_reply),
+                    }
                     for m in en.sent
                 ],
                 "replies": [
@@ -147,6 +158,7 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
                         "approved": bool(rep.approved),
                         "body": rep.body,
                         "read": bool(rep.read),
+                        "verdict": str(rep.verdict),
                     }
                     for rep in en.replies
                 ],
@@ -315,11 +327,17 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
     end = pdata.get("enrollment") or {}
     en = progress.enrollment
     en.course_known = bool(end.get("course_known", False))
+    en.provided_info = {str(x) for x in end.get("provided_info", ()) if str(x) in ENROLLMENT_INFO_FIELDS}
     en.sent = [
         SentMail(
             time=int(m.get("time", 0)),
             draft=_mail_draft_from_dict(m.get("draft")),
             missing=tuple(str(x) for x in m.get("missing", ())),
+            llm_approved=m.get("llm_approved") if isinstance(m.get("llm_approved"), bool) else None,
+            llm_verdict=str(m.get("llm_verdict", "")),
+            llm_newly_provided=tuple(str(x) for x in m.get("llm_newly_provided", ()) if str(x) in ENROLLMENT_INFO_FIELDS),
+            llm_reply=str(m.get("llm_reply", "")),
+            llm_pending=False,
         )
         for m in end.get("sent", ())
         if isinstance(m, dict)
@@ -331,6 +349,7 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
             approved=bool(rep.get("approved", False)),
             body=str(rep.get("body", "")),
             read=bool(rep.get("read", False)),
+            verdict=str(rep.get("verdict", "")),
         )
         for rep in end.get("replies", ())
         if isinstance(rep, dict)

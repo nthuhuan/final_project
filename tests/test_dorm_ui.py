@@ -49,7 +49,7 @@ class RepairPhoneTests(unittest.TestCase):
         self.assertFalse(phone.repair_draft.location)
         phone.go("repair_form")
         self.choose(phone, "申請人基本資料")
-        self.choose(phone, "填入主角學號、姓名與 Email"); phone.back()
+        self.choose(phone, "填入我的學號、姓名與 Email"); phone.back()
         for field, value in zip(("area", "dorm", "building", "room", "bed"), RESIDENCE):
             self.field(phone, field, value)
         self.assertEqual(phone.repair_draft.residence, RESIDENCE)
@@ -79,7 +79,7 @@ class RepairPhoneTests(unittest.TestCase):
         phone.go("repair_track"); self.choose(phone, "以保存的案件編號查詢")
         self.assertIn(receipt.number, phone.view().body)
         self.assertIn("等待派工", phone.view().body)
-        phone.go("repair_track"); self.choose(phone, "以主角學號查詢")
+        phone.go("repair_track"); self.choose(phone, "以我的學號查詢")
         self.assertIn(receipt.number, phone.view().body)
         phone.go("repair_form")
         self.assertFalse(any("送出" in o.label for o in phone.view().options))
@@ -237,10 +237,13 @@ class DormWorldTests(unittest.TestCase):
         events = [
             # Normal gameplay: Escape must not exit the game.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
-            # Open phone, enter tasks, then press A + repeat A: only goes back one page to home.
+            # Open phone, enter tasks, then Esc + repeat Esc returns once to home.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, repeat=1)],
+            # Re-enter tasks, then A + repeat A returns once to home; fresh A closes phone.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, repeat=1)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
@@ -276,11 +279,12 @@ class DormWorldTests(unittest.TestCase):
         self.assertEqual(len(frames), len(events))
         self.assertEqual(frames[0], (False, "home", False))
         self.assertEqual(frames[2], (True, "tasks", False))
-        self.assertEqual(frames[3], (True, "tasks", False))  # Esc ignored inside phone
-        self.assertEqual(frames[4], (True, "home", False))   # A returned once, repeat ignored
-        self.assertEqual(frames[5], (False, "home", False))  # Fresh A closed phone from home
-        self.assertEqual(frames[8], (False, "home", True))   # Esc ignored on ending screen
-        self.assertEqual(frames[9], (False, "home", True))   # QUIT exited on final frame
+        self.assertEqual(frames[3], (True, "home", False))   # Esc returned once, repeat ignored
+        self.assertEqual(frames[4], (True, "tasks", False))
+        self.assertEqual(frames[5], (True, "home", False))   # A returned once, repeat ignored
+        self.assertEqual(frames[6], (False, "home", False))  # Fresh A closed phone from home
+        self.assertEqual(frames[9], (False, "home", True))   # Esc ignored on ending screen
+        self.assertEqual(frames[10], (False, "home", True))  # QUIT exited on final frame
 
 
 if __name__ == '__main__':

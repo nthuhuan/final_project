@@ -1,5 +1,6 @@
 """Editable Fengyun 2F, following the user's red/black/purple/blue markup."""
 from indoor_art import Art, quadratic, EDGE, WALL
+from stair_art import draw_switchback_stairs
 
 
 def outline():
@@ -89,11 +90,12 @@ def build():
     a.rect("牆面", 843, 184, 36, 131, EDGE, "f2-tool-room", "封閉工具間", EDGE, 1.8)
     a.rect("裝飾", 844.5, 185.5, 33, 128, "#b2b6a5", name="實心工具間")
     a.label("工具間", 861, 270, 7)
-    a.rect("牆面", 954, 169, 21, 51, WALL, "f2-stair-void", "樓梯中井", EDGE, 1.5)
-    a.stairs(920, 188, 31, 36, "f2-stair-left-flight", label=False)
-    a.stairs(952, 145, 24, 21, "f2-stair-upper-flight", label=False)
-    a.stairs(979, 181, 26, 29, "f2-stair-right-flight", label=False)
-    a.label("樓梯", 967, 236, 7)
+    a.wall(919, 145, 919, 215, "f2-core-stair-left-wall")
+    draw_switchback_stairs(
+        a, 919, 145, 88, 88,
+        entry_end="bottom", key="core-stairs", role="middle",
+        identifier="f2-core-stairs", entry_depth=18.0, turn_depth=20.0,
+    )
     a.label("電梯廳", 943, 274, 8)
 
     # The rectangle below the core is a public foyer, never a solid room.
@@ -126,8 +128,9 @@ def validation_cases():
         ("下方圓弧端部", (620, 784)),
         ("電梯前廳", (943, 282)), ("前廳唯一門洞", (943, 315)),
         ("前廳門洞內側", (943, 304)), ("前廳門洞外側", (943, 328)),
-        ("工具間左側通道", (835, 280)), ("梯廳平台", (991, 164)),
-        ("樓梯左踏階", (932, 204)), ("樓梯右踏階", (990, 195)),
+        ("工具間左側通道", (835, 280)), ("梯廳平台", (963, 224)),
+        ("樓梯左踏階", (940, 190)), ("樓梯右踏階", (985, 190)),
+        ("樓梯轉折左", (940, 155)), ("樓梯轉折右", (985, 155)),
     ]
     blocked = [
         ("上方廚房", (618, 130)), ("上方直櫃檯", (646, 192)),
@@ -138,7 +141,7 @@ def validation_cases():
         ("工具間原X區", (861, 205)), ("工具間中段", (861, 250)),
         ("工具間延伸下段", (861, 300)),
         ("前廳左側實牆", (922, 315)), ("前廳原右門改實牆", (985, 315)),
-        ("樓梯中井", (963, 191)), ("回收桶", (135, 324)),
+        ("樓梯中隔", (963, 190)), ("回收桶", (135, 324)),
         ("紅線外上方弧帽", (727, 40)), ("紅線外左上扇形區", (360, 160)),
         ("紅線外左下梯區", (205, 454)),
     ]

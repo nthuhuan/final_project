@@ -20,7 +20,7 @@ def footprint():
 def architecture(t):
     t.floor(footprint())
     t.closed([(680, 26), (1348, 23), (1349, 434), (1110, 434),
-              (1110, 309), (944, 309), (944, 169), (880, 169),
+              (1110, 309), (940, 309), (940, 169), (880, 169),
               (880, 226), (818, 226), (818, 166), (680, 166)], 'northeast-staff')
     t.blocked('東北公務區', 1176, 190)
     t.closed([(869, 807), (1201, 807), (1201, 950), (1354, 950),
@@ -37,8 +37,8 @@ def architecture(t):
         t.room(251, y, 61, h, 'discussion-west-'+str(i), '討論室',
                side='right', position=door_y, gap=18, color='#e5dcd0')
         t.desk(277, y+h/2, 'discussion-west-table-'+str(i), w=22, h=14 if i==0 else 20)
-    t.core(818, 169, 880, 309, 944)
-    t.south_core(1201, 807, 60, 19, 74, 143)
+    t.core(818, 169, 880, 309, 940)
+    t.south_core(1201, 807, 60, 19, 74, 136)
     for y, xs in ((49, (305, 432, 559)), (177, (305, 432, 559, 686, 813)),
                   (302, (305, 559, 686, 813)), (428, (941, 1069)),
                   (555, (817, 943, 1070, 1201, 1328)), (684, (943, 1070, 1201, 1328))):
@@ -90,7 +90,7 @@ def northern_rooms(t):
     for i, (x, w) in enumerate(((680, 70), (750, 68))):
         t.room(x, 249, w, 60, 'purple-sisters-'+str(i),
                side='bottom', gap=18, color='#e5dfc2')
-        t.desk(x+w/2, 270, 'purple-sisters-table-'+str(i), w=23, h=13)
+        t.desk(x+w/2, 274, 'purple-sisters-table-'+str(i), w=23, h=13)
     t.label('紫色姊妹花', 749, 295, 8)
 
 
@@ -185,7 +185,7 @@ def bookcases_and_reading(t):
 
 
 def build():
-    t = Trace('library-3f', '國立清華大學圖書館｜3樓', 1220, 1190, (-190, 25))
+    t = Trace('library-3f', '國立清華大學圖書館｜3樓', 1420, 1400, (-80, 151))
     architecture(t); northern_rooms(t); listening_zones(t); service_counter(t); bookcases_and_reading(t)
     island(t, 793, 424)
     for name, point in (('西北討論區前廳', (322, 267)), ('北側公共走道', (453, 326)),

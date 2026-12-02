@@ -3,6 +3,8 @@ from dataclasses import dataclass, replace
 
 import pygame
 
+from .profile import PROTAGONIST
+
 ROOM_SCENE = "li-dorm-103"
 RESIDENCE = ("一二區", "禮齋", "禮齋", "103", "2")
 DESCRIPTION = "禮齋一樓 103 室的校方日光燈，返回寢室後開啟開關仍未亮，請協助檢查。"
@@ -69,7 +71,8 @@ class RepairReceipt:
     draft: RepairDraft
 
     def render(self):
-        return (f"修繕案件編號：{self.number}\n申請人：主角的學籍與 Email 資料\n"
+        return (f"修繕案件編號：{self.number}\n申請人：{PROTAGONIST.summary_line}\n"
+                f"Email：{PROTAGONIST.email}\n學校地址：{PROTAGONIST.school_address}\n"
                 "住宿與修繕地點：一二區／禮齋／103 室／2 床\n"
                 "修繕項目：照明／日光燈\n問題："+self.draft.description+
                 f"\n申請時間：第 {self.time//1440+1} 天 {self.time%1440//60:02}:{self.time%60:02}\n"

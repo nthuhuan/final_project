@@ -7,6 +7,7 @@ from .english import EnglishMission
 from .course import EnrollmentMission, LECTURE, AFTER_CLASS_STORY
 from .student_card import StudentCardMission
 from .dorm import DormRepairMission
+from .profile import PROTAGONIST
 
 
 class Status(Enum):
@@ -17,7 +18,7 @@ class Status(Enum):
 
 
 ITEMS = {
-    "student_card": ("學生證", "清大學生證，校園門禁與身分核對使用。"),
+    "student_card": ("學生證", f"{PROTAGONIST.name}（{PROTAGONIST.gender} · {PROTAGONIST.department_grade} · 學號 {PROTAGONIST.student_id}）的清大學生證，校園門禁與身分核對使用。"),
     "bank_card": ("金融卡", "可用於郵局 ATM 提款。"),
     "transit_card": ("電子票證", "可用於圖書館影列印等小額感應付款。"),
     "cash": ("現金", "隨身攜帶的現金。"),
@@ -35,6 +36,7 @@ class Inventory:
     def __init__(self, items=()):
         self.items = []
         self.index = 0
+        self._window_offset = 0
         for item in items:
             self.add(item)
 
@@ -69,6 +71,57 @@ class Inventory:
             return False
         self.index = self.items.index(item)
         return True
+
+    def window(self, visible):
+        """Return the visible start index with 1-item lookahead so off-screen items appear early."""
+        total = len(self.items)
+        if total <= 0 or visible <= 0 or total <= visible:
+            self._window_offset = 0
+            return 0
+        idx = min(max(0, self.index), total - 1)
+        offset = self._window_offset
+        margin = 1 if visible >= 3 else 0
+        if idx > offset + visible - 1 - margin:
+            offset = idx - (visible - 1 - margin)
+        elif idx < offset + margin:
+            offset = idx - margin
+        offset = max(0, min(total - visible, offset))
+        self._window_offset = offset
+        return offset
+
+    def scroll_window_to(self, target_offset, visible):
+        """Scroll inventory window directly to target_offset while keeping index in lookahead bounds."""
+        total = len(self.items)
+        if total <= 0 or visible <= 0 or total <= visible:
+            self._window_offset = 0
+            return 0
+        max_offset = total - visible
+        new_offset = max(0, min(max_offset, int(target_offset)))
+        self._window_offset = new_offset
+        margin = 1 if visible >= 3 else 0
+        lo = new_offset + (margin if new_offset > 0 else 0)
+        hi = new_offset + visible - 1 - (margin if new_offset < max_offset else 0)
+        if self.index < lo:
+            self.index = lo
+        elif self.index > hi:
+            self.index = hi
+        return new_offset
+
+    def scroll_window(self, delta, visible):
+        """Shift inventory window by delta slots and advance selection along with it."""
+        total = len(self.items)
+        if total <= 0 or visible <= 0 or total <= visible:
+            return 0
+        current = self.window(visible)
+        max_offset = total - visible
+        new_offset = max(0, min(max_offset, current + delta))
+        self._window_offset = new_offset
+        margin = 1 if visible >= 3 else 0
+        lo = new_offset + (margin if new_offset > 0 else 0)
+        hi = new_offset + visible - 1 - (margin if new_offset < max_offset else 0)
+        idx = max(0, min(total - 1, self.index + delta))
+        self.index = max(lo, min(hi, idx))
+        return new_offset
 
 
 @dataclass(frozen=True)
@@ -190,7 +243,8 @@ class Progress:
         self.guide_seen = False
         self.notify(
             "開學第一天 · 禮齋 103",
-            "剛搬進禮齋 103 室（左下角 2 床）。開學要先處理中文課旁聽與加簽、英文免修等校園待辦，全部忙完再回書桌整理校園生活紀錄。",
+            f"{PROTAGONIST.name}（{PROTAGONIST.department_grade}，學號 {PROTAGONIST.student_id}），歡迎來到{PROTAGONIST.school_name}（{PROTAGONIST.school_address}）！"
+            f"剛搬進{PROTAGONIST.dorm_short}（左下角 {PROTAGONIST.dorm_bed} 床），開學要先處理中文課旁聽與加簽、英文免修等校園待辦，全部忙完再回書桌整理校園生活紀錄。",
         )
 
     @property
@@ -244,8 +298,8 @@ class Progress:
             raise ValueError(f"未知的任務：{task}")
         if task not in self.started:
             self.started.add(task)
-            title = self.task(task).title
-            self.notify("新增任務", title)
+            view = self.task(task)
+            self.notify(f"新增任務：{view.title}", view.objective)
 
     def track(self, task):
         if task not in self.started:
@@ -343,7 +397,9 @@ class Progress:
         return True
 
     def life_record(self):
-        return ("旁聽中文課：聽完規則、作業評量與加簽說明。\n"
+        return (f"主角：{PROTAGONIST.summary_line}\n"
+                f"住址：{PROTAGONIST.shipping_address}（{PROTAGONIST.dorm_bed} 床）\n\n"
+                "旁聽中文課：聽完規則、作業評量與加簽說明。\n"
                 "英文免修：正式受理，等待審查。\n"
                 "學生證：完成掛失、繳費與領取新卡。\n"
                 "ATM：提領 500 元。\n筆記本：支付 60 元，已放入道具欄。\n"

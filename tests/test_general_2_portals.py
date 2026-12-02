@@ -384,6 +384,78 @@ class General2PortalTests(unittest.TestCase):
             self.press(manager)
         self.assertEqual({p: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.assets}, self.hashes)
 
+    def test_general_2_walk_on_stairs_are_aligned_and_switch_1f_and_2f_without_jump(self):
+        from nthu_quest.interior import IndoorRenderer
+
+        stairs = ("west-stairs", "central-stairs", "south-stairs")
+        f1, f2 = self.interiors["general-2-1f"], self.interiors["general-2-2f"]
+        self.assertEqual(f1.size, f2.size)
+        self.assertEqual(set(f1.stair_transitions), set(stairs))
+        self.assertEqual(set(f2.stair_transitions), set(stairs))
+        for stair_id in stairs:
+            z1, z2 = f1.stair_transitions[stair_id], f2.stair_transitions[stair_id]
+            self.assertEqual((z1.role, z2.role), ("bottom", "top"), stair_id)
+            self.assertEqual(tuple(z1.origin), tuple(z2.origin), stair_id)
+            self.assertEqual((z1.half_width, z1.half_depth, z1.flight_length),
+                             (z2.half_width, z2.half_depth, z2.flight_length), stair_id)
+            self.assertEqual(z1.stairwell_bounds(), z2.stairwell_bounds(), stair_id)
+
+        def walk_until(manager, direction, predicate, max_steps=240):
+            last_before_switch = manager.player.position.copy()
+            for _ in range(max_steps):
+                manager.begin_frame()
+                before = manager.player.position.copy()
+                manager.player.move(direction, 1 / 60, manager.active_map)
+                last_before_switch = manager.player.position.copy()
+                manager.check_stair_transition(before)
+                if predicate():
+                    return True, last_before_switch
+            return False, last_before_switch
+
+        for stair_id in stairs:
+            with self.subTest(stair_id=stair_id):
+                manager = self.manager()
+                manager.enter_scene("general-2-1f")
+                z1 = f1.stair_transitions[stair_id]
+                u_frac = 0.78 if stair_id == "central-stairs" else 0.55
+                start_up = z1.world_point(-z1.half_width * u_frac, -z1.half_depth - 14.0)
+                self.assertTrue(f1.can_stand(start_up, self.radius))
+                manager.player.position.update(start_up)
+                manager._stair_approach = None
+                entered, _ = walk_until(manager, z1.into_axis,
+                                        lambda: z1.local_coords(manager.player.position)[1] >= 0.0)
+                self.assertTrue(entered, f"enter 1F {stair_id}")
+                self.assertEqual(z1.dim_factor(manager.player.position), 1.0)
+                switched, pre_switch = walk_until(manager, z1.side_axis,
+                                                  lambda: manager.scene == "general-2-2f")
+                self.assertTrue(switched, f"1F -> 2F {stair_id}")
+                self.assertAlmostEqual(manager.player.position.distance_to(pre_switch), 0.0, places=5)
+
+                z2 = f2.stair_transitions[stair_id]
+                start_dn = z2.world_point(z2.half_width * u_frac, -z2.half_depth - 14.0)
+                self.assertTrue(f2.can_stand(start_dn, self.radius))
+                manager.player.position.update(start_dn)
+                manager._stair_approach = None
+                entered, _ = walk_until(manager, z2.into_axis,
+                                        lambda: z2.local_coords(manager.player.position)[1] >= 0.0)
+                self.assertTrue(entered, f"enter 2F {stair_id}")
+                switched, pre_switch = walk_until(manager, -z2.side_axis,
+                                                  lambda: manager.scene == "general-2-1f")
+                self.assertTrue(switched, f"2F -> 1F {stair_id}")
+                self.assertAlmostEqual(manager.player.position.distance_to(pre_switch), 0.0, places=5)
+
+                # 1F closed DOWN side and 2F closed UP side are blocked.
+                self.assertFalse(f1.can_stand(
+                    z1.world_point(z1.half_width * u_frac, -z1.half_depth - 20.0), 0))
+                self.assertFalse(f2.can_stand(
+                    z2.world_point(-z2.half_width * u_frac, -z2.half_depth - 20.0), 0))
+
+        # Standing at central elevator on entry landing does not dim; inside stairwell does dim.
+        elev = self.point("general-2-1f", "選擇樓層1").center
+        self.assertEqual(f1.stair_transitions["central-stairs"].dim_factor(elev), 0.0)
+        renderer = IndoorRenderer(f1)
+        self.assertIsNotNone(renderer.stair_dim_state(f1.stair_transitions["central-stairs"].origin, Camera()))
+
 
 if __name__ == "__main__":
     unittest.main()

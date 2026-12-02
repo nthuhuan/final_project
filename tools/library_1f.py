@@ -6,10 +6,11 @@ markup as closed space. No upper-floor footprint or interaction points are used.
 import math
 from indoor_art import EDGE, quadratic
 from library_art import LibraryArt
+from stair_art import draw_switchback_stairs
 
 
 def p(x,y):
-    return x-280,y+35
+    return x-140,y+133
 
 
 def pts(vertices):
@@ -46,8 +47,8 @@ def footprint():
 
 def architecture(a):
     a.floor(footprint(),'library-public-floor')
-    a.sealed_polygon(pts([(358,49),(1428,40),(1420,594),(1268,594),(1268,330),(1003,330),
-                          (1003,187),(940,187),(940,242),(869,242),(869,324),(725,324),
+    a.sealed_polygon(pts([(358,49),(1428,40),(1420,594),(1268,594),(1268,327),(1000,327),
+                          (1000,187),(940,187),(940,242),(869,242),(869,324),(725,324),
                           (725,592),(592,519),(592,465),(362,465)]),
                      'first-floor-closed','原黑色標記封閉區')
     for name,point in [('左側封閉區',(500,300)),('上方封閉區',(1120,150)),('右側封閉區',(1360,450))]:
@@ -82,27 +83,26 @@ def room(a,x,y,w,h,identifier,door='left',gap=18,door_at=None):
 def upper_core(a):
     a.lift(*p(875,251),55,55,'first-floor-lift')
     blocked(a,'上方電梯井',900,278);walk(a,'上方電梯前',900,315);label(a,'電梯',900,315,5)
-    a.room(*p(940,187),63,143,'first-floor-stairs',gap=30)
-    for i,x in enumerate((946,976)):
-        a.stairs(*p(x,224),19,78,f'first-floor-step-{i}',vertical=True,label=False)
-    rect(a,'牆面',967,233,3,59,EDGE,'first-floor-stair-divider','樓梯中隔')
-    blocked(a,'上方樓梯中隔',968,265)
-    walk(a,'上方樓梯北平台',970,212);walk(a,'上方樓梯南平台',970,315);label(a,'樓梯',970,204,6)
+    a.room(*p(940,187),60,140,'central-stairs',gap=24)
+    draw_switchback_stairs(
+        a, *p(940,187), 60, 140,
+        entry_end='bottom', key='central-stairs', role='bottom',
+        identifier='central-stairs', walk_fn=a.walk, blocked_fn=a.blocked,
+        entry_depth=24.0, turn_depth=24.0,
+    )
 
 
 def south_core(a):
     # North entry to a common north–south corridor; stairs at left, toilets at right.
-    room(a,1265,859,68,146,'southeast-stairs',door='right',gap=22,door_at=945)
-    rect(a,'牆面',1276,862,52,20,'#bcc3b5','south-core-service','梯間設備區',stroke=EDGE,width=.7)
-    blocked(a,'梯間設備區',1300,871)
-    for i,x in enumerate((1273,1304)):
-        a.stairs(*p(x,895),21,91,f'southeast-step-{i}',vertical=True,label=False)
-    rect(a,'牆面',1298,914,3,65,EDGE,'southeast-stair-divider','樓梯中隔')
-    blocked(a,'南側樓梯中隔',1299,944)
-    for name,point in [('南側樓梯北平台',(1295,887)),('南側樓梯南平台',(1295,995)),
-                        ('南側樓梯東平台',(1324,945)),('梯廁北入口',(1343,852)),('梯廁共用走道',(1343,931))]:
+    room(a,1265,869,60,136,'southeast-stairs',door='right',gap=22,door_at=993)
+    draw_switchback_stairs(
+        a, *p(1265,869), 60, 136,
+        entry_end='bottom', key='southeast-stairs', role='bottom',
+        identifier='southeast-stairs', walk_fn=a.walk, blocked_fn=a.blocked,
+        entry_depth=24.0, turn_depth=24.0,
+    )
+    for name,point in [('梯廁北入口',(1340,852)),('梯廁共用走道',(1340,931))]:
         walk(a,name,*point)
-    label(a,'樓梯',1297,990,5.8)
     for slug,y,h,title in [('men',859,55,'男洗手間'),('accessible',914,33,'無障礙'),('women',947,58,'女洗手間')]:
         rect(a,'地板',1357,y+1,62,h-2,'#dfe5db')
         room(a,1356,y,64,h,'southeast-'+slug,gap=16)
@@ -264,7 +264,7 @@ def columns(a):
 
 
 def build():
-    a=LibraryArt('library-1f','國立清華大學圖書館｜1樓')
+    a=LibraryArt('library-1f','國立清華大學圖書館｜1樓',1420,1400)
     a.root.find('{*}desc').text=(
         '依使用者提供的圖書館1F平面圖修復-1.png逐區描繪，沿用原黑色標記封閉範圍。'
         '一樓為獨立輪廓，大廳底牆收在原圖y=902，只有右下梯廁向下突出。'

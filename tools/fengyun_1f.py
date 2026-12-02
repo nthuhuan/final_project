@@ -1,5 +1,6 @@
 """Wind Cloud Hall 1F entrance hall, with 水木書苑 as a separate enclosed venue."""
 from indoor_art import Art, quadratic, EDGE, FLOOR
+from stair_art import draw_switchback_stairs
 
 # Exact intersection of the south entrance curve with the dividing wall x = p(2538, y).
 SPLIT_POINT = (770.24, 528.706)
@@ -28,8 +29,8 @@ def build():
 
     # Walkable entrance hall and vertical circulation core on the east side.
     entrance_outline = [
-        p(2538, 1230), p(2552, 1138), p(2655, 1138), p(2660, 1040), p(2845, 1040),
-        p(2845, 1365), p(2920, 1365),
+        p(2538, 1230), p(2552, 1138), p(2655, 1138), (829, 119), (917, 119),
+        (917, 275.2), p(2920, 1365),
         *quadratic(p(2920, 1365), p(2960, 1365), p(2960, 1410)),
         p(2960, 1600),
         *quadratic(p(2960, 1600), p(2960, 1640), p(2918, 1640)),
@@ -58,14 +59,15 @@ def build():
     ]
     a.closed(bookshop_envelope, "bookshop-envelope", "水木書苑（由入口進入詳細圖）", INTERACTIVE_FILL)
 
-    # Public lift and 1F visible stair flight.
+    # Public lift and aligned 1F switchback core stair (counter-clockwise UP).
     x, y = p(2555, 1142)
     a.lift(x, y, 88 * .48, 80 * .48, "lift-2")
-    x, y = p(2670, 1050)
-    a.stairs(x, y, 48 * .48, 140 * .48, "core-stair-left", label=False)
-    x, y = p(2719, 1090)
-    a.rect("牆面", x, y, 53 * .48, 100 * .48, "#b9c1b2", "core-stair-well", "樓梯中井", EDGE, 1)
-    a.label("樓梯", *p(2750, 1224), 7)
+    a.wall(829, 119, 829, 189, "core-stair-left-wall")
+    draw_switchback_stairs(
+        a, 829, 119, 88, 88,
+        entry_end="bottom", key="core-stairs", role="bottom",
+        identifier="core-stairs", entry_depth=18.0, turn_depth=20.0,
+    )
     a.label("電梯", *p(2600, 1272), 7)
 
     # Decorative threshold and door leaves at the bookshop entrance (non-walkable boundary remains sealed).
@@ -107,8 +109,9 @@ def validation_cases():
         ("水木書苑入口前", [788, 338]),
         ("電梯廳", pt(2655, 1290)),
         ("電梯互動點", [799, 213]),
-        ("樓梯平台", pt(2755, 1208)),
-        ("樓梯踏階", pt(2690, 1120)),
+        ("樓梯平台", [873, 198]),
+        ("樓梯踏階", [895, 165]),
+        ("樓梯轉折", [895, 130]),
         ("大門互動點", [910, 341]),
     ]
     return {
@@ -126,10 +129,12 @@ def validation_cases():
             ("水木書苑色塊南側", 1950, 2250),
             ("移除職員電梯後仍在輪廓外", 2600, 1080),
             ("公共電梯", 2600, 1180),
-            ("梯中井", 2742, 1140),
             ("分隔牆上段", 2538, 1360),
             ("分隔牆下段", 2538, 1720),
-        )],
+        )] + [
+            {"name": "樓梯中隔", "point": [873, 165]},
+            {"name": "一樓封閉下樓側", "point": [850, 165]},
+        ],
         "route_groups": [{
             "name": "大門至入口廳、電梯、樓梯與水木書苑入口",
             "start": pt(2820, 1500),

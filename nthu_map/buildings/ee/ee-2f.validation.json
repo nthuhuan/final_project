@@ -9,85 +9,148 @@
     {
       "name": "ee-2f-005-lower-west-stairs門前3-0",
       "point": [
-        126.0,
+        125.0,
         880.0
       ]
     },
     {
       "name": "ee-2f-005-lower-west-stairs室內3-0",
       "point": [
-        126.0,
+        125.0,
         870.0
       ]
     },
     {
-      "name": "ee-2f-005-lower-west-stairs內部",
+      "name": "ee-2f-005-lower-west-stairs入口平台",
       "point": [
         125.0,
-        863
+        864.0
       ]
     },
     {
-      "name": "ee-2f-005-lower-west-stairs轉折平台",
+      "name": "ee-2f-005-lower-west-stairs上樓梯段",
       "point": [
-        125.0,
-        863
+        137.8,
+        816.0
+      ]
+    },
+    {
+      "name": "ee-2f-005-lower-west-stairs上樓轉折",
+      "point": [
+        137.8,
+        767.5
+      ]
+    },
+    {
+      "name": "ee-2f-005-lower-west-stairs下樓梯段",
+      "point": [
+        112.2,
+        816.0
+      ]
+    },
+    {
+      "name": "ee-2f-005-lower-west-stairs下樓轉折",
+      "point": [
+        112.2,
+        767.5
       ]
     },
     {
       "name": "ee-2f-015-upper-west-stairs門前1-0",
       "point": [
-        511.0,
+        510.0,
         220.0
       ]
     },
     {
       "name": "ee-2f-015-upper-west-stairs室內1-0",
       "point": [
-        511.0,
+        510.0,
         230.0
       ]
     },
     {
-      "name": "ee-2f-015-upper-west-stairs內部",
+      "name": "ee-2f-015-upper-west-stairs入口平台",
       "point": [
         510.0,
-        328
+        236.0
       ]
     },
     {
-      "name": "ee-2f-015-upper-west-stairs轉折平台",
+      "name": "ee-2f-015-upper-west-stairs上樓梯段",
       "point": [
-        510.0,
-        328
+        494.7,
+        281.5
+      ]
+    },
+    {
+      "name": "ee-2f-015-upper-west-stairs上樓轉折",
+      "point": [
+        494.7,
+        327.5
+      ]
+    },
+    {
+      "name": "ee-2f-015-upper-west-stairs下樓梯段",
+      "point": [
+        525.3,
+        281.5
+      ]
+    },
+    {
+      "name": "ee-2f-015-upper-west-stairs下樓轉折",
+      "point": [
+        525.3,
+        327.5
       ]
     },
     {
       "name": "ee-2f-036-central-stairs門前0-0",
       "point": [
         725.0,
-        465.0
+        460.0
       ]
     },
     {
       "name": "ee-2f-036-central-stairs室內0-0",
       "point": [
         735.0,
-        465.0
-      ]
-    },
-    {
-      "name": "ee-2f-036-central-stairs內部",
-      "point": [
-        739,
         460.0
       ]
     },
     {
-      "name": "ee-2f-036-central-stairs端平台",
+      "name": "ee-2f-036-central-stairs入口平台",
       "point": [
-        842,
+        741.0,
         460.0
+      ]
+    },
+    {
+      "name": "ee-2f-036-central-stairs上樓梯段",
+      "point": [
+        789.0,
+        475.3
+      ]
+    },
+    {
+      "name": "ee-2f-036-central-stairs上樓轉折",
+      "point": [
+        837.5,
+        475.3
+      ]
+    },
+    {
+      "name": "ee-2f-036-central-stairs下樓梯段",
+      "point": [
+        789.0,
+        444.7
+      ]
+    },
+    {
+      "name": "ee-2f-036-central-stairs下樓轉折",
+      "point": [
+        837.5,
+        444.7
       ]
     },
     {
@@ -194,7 +257,7 @@
       "name": "ee-2f-005-lower-west-stairs中隔",
       "point": [
         125.0,
-        815.0
+        816.0
       ]
     },
     {
@@ -264,7 +327,7 @@
       "name": "ee-2f-015-upper-west-stairs中隔",
       "point": [
         510.0,
-        282.5
+        281.5
       ]
     },
     {
@@ -417,7 +480,7 @@
     {
       "name": "ee-2f-036-central-stairs中隔",
       "point": [
-        790.0,
+        789.0,
         460.0
       ]
     },
@@ -454,85 +517,148 @@
         {
           "name": "ee-2f-005-lower-west-stairs門前3-0",
           "point": [
-            126.0,
+            125.0,
             880.0
           ]
         },
         {
           "name": "ee-2f-005-lower-west-stairs室內3-0",
           "point": [
-            126.0,
+            125.0,
             870.0
           ]
         },
         {
-          "name": "ee-2f-005-lower-west-stairs內部",
+          "name": "ee-2f-005-lower-west-stairs入口平台",
           "point": [
             125.0,
-            863
+            864.0
           ]
         },
         {
-          "name": "ee-2f-005-lower-west-stairs轉折平台",
+          "name": "ee-2f-005-lower-west-stairs上樓梯段",
           "point": [
-            125.0,
-            863
+            137.8,
+            816.0
+          ]
+        },
+        {
+          "name": "ee-2f-005-lower-west-stairs上樓轉折",
+          "point": [
+            137.8,
+            767.5
+          ]
+        },
+        {
+          "name": "ee-2f-005-lower-west-stairs下樓梯段",
+          "point": [
+            112.2,
+            816.0
+          ]
+        },
+        {
+          "name": "ee-2f-005-lower-west-stairs下樓轉折",
+          "point": [
+            112.2,
+            767.5
           ]
         },
         {
           "name": "ee-2f-015-upper-west-stairs門前1-0",
           "point": [
-            511.0,
+            510.0,
             220.0
           ]
         },
         {
           "name": "ee-2f-015-upper-west-stairs室內1-0",
           "point": [
-            511.0,
+            510.0,
             230.0
           ]
         },
         {
-          "name": "ee-2f-015-upper-west-stairs內部",
+          "name": "ee-2f-015-upper-west-stairs入口平台",
           "point": [
             510.0,
-            328
+            236.0
           ]
         },
         {
-          "name": "ee-2f-015-upper-west-stairs轉折平台",
+          "name": "ee-2f-015-upper-west-stairs上樓梯段",
           "point": [
-            510.0,
-            328
+            494.7,
+            281.5
+          ]
+        },
+        {
+          "name": "ee-2f-015-upper-west-stairs上樓轉折",
+          "point": [
+            494.7,
+            327.5
+          ]
+        },
+        {
+          "name": "ee-2f-015-upper-west-stairs下樓梯段",
+          "point": [
+            525.3,
+            281.5
+          ]
+        },
+        {
+          "name": "ee-2f-015-upper-west-stairs下樓轉折",
+          "point": [
+            525.3,
+            327.5
           ]
         },
         {
           "name": "ee-2f-036-central-stairs門前0-0",
           "point": [
             725.0,
-            465.0
+            460.0
           ]
         },
         {
           "name": "ee-2f-036-central-stairs室內0-0",
           "point": [
             735.0,
-            465.0
-          ]
-        },
-        {
-          "name": "ee-2f-036-central-stairs內部",
-          "point": [
-            739,
             460.0
           ]
         },
         {
-          "name": "ee-2f-036-central-stairs端平台",
+          "name": "ee-2f-036-central-stairs入口平台",
           "point": [
-            842,
+            741.0,
             460.0
+          ]
+        },
+        {
+          "name": "ee-2f-036-central-stairs上樓梯段",
+          "point": [
+            789.0,
+            475.3
+          ]
+        },
+        {
+          "name": "ee-2f-036-central-stairs上樓轉折",
+          "point": [
+            837.5,
+            475.3
+          ]
+        },
+        {
+          "name": "ee-2f-036-central-stairs下樓梯段",
+          "point": [
+            789.0,
+            444.7
+          ]
+        },
+        {
+          "name": "ee-2f-036-central-stairs下樓轉折",
+          "point": [
+            837.5,
+            444.7
           ]
         },
         {

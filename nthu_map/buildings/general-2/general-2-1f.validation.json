@@ -35,17 +35,24 @@
       ]
     },
     {
-      "name": "general-2-entrance-stairs北平台",
+      "name": "general-2-entrance-stairs入口平台",
       "point": [
         1019.0,
-        415
+        404.0
       ]
     },
     {
-      "name": "general-2-entrance-stairs南平台",
+      "name": "general-2-entrance-stairs上樓梯段",
       "point": [
-        1019.0,
-        496
+        987.2,
+        449.0
+      ]
+    },
+    {
+      "name": "general-2-entrance-stairs上樓轉折",
+      "point": [
+        987.2,
+        491.5
       ]
     },
     {
@@ -168,24 +175,24 @@
       ]
     },
     {
-      "name": "中央左梯段",
+      "name": "detail-central-stairs入口平台",
       "point": [
-        1807.5,
-        382.75
+        1852.35,
+        347.0
       ]
     },
     {
-      "name": "中央右梯段",
+      "name": "detail-central-stairs上樓梯段",
       "point": [
-        1895.25,
-        382.75
+        1806.915,
+        384.05
       ]
     },
     {
-      "name": "中央迴轉平台",
+      "name": "detail-central-stairs上樓轉折",
       "point": [
-        1853.0,
-        421.75
+        1806.915,
+        424.285
       ]
     },
     {
@@ -228,6 +235,27 @@
       "point": [
         1901.75,
         730.5
+      ]
+    },
+    {
+      "name": "detail-south-stairs入口平台",
+      "point": [
+        1899.8,
+        736.35
+      ]
+    },
+    {
+      "name": "detail-south-stairs上樓梯段",
+      "point": [
+        1845.85,
+        722.7
+      ]
+    },
+    {
+      "name": "detail-south-stairs上樓轉折",
+      "point": [
+        1798.79,
+        722.7
       ]
     },
     {
@@ -338,10 +366,17 @@
       ]
     },
     {
+      "name": "general-2-entrance-stairs封閉下樓側",
+      "point": [
+        1050.8,
+        449.0
+      ]
+    },
+    {
       "name": "general-2-entrance-stairs中隔",
       "point": [
         1019.0,
-        447.0
+        449.0
       ]
     },
     {
@@ -506,10 +541,17 @@
       ]
     },
     {
+      "name": "detail-central-stairs封閉下樓側",
+      "point": [
+        1897.785,
+        384.05
+      ]
+    },
+    {
       "name": "中央井道",
       "point": [
-        1851.05,
-        381.45
+        1852.35,
+        384.05
       ]
     },
     {
@@ -534,10 +576,17 @@
       ]
     },
     {
-      "name": "南側樓梯中隔",
+      "name": "detail-south-stairs封閉下樓側",
       "point": [
-        1840.0,
-        738.95
+        1845.85,
+        750.0
+      ]
+    },
+    {
+      "name": "detail-south-stairs中隔",
+      "point": [
+        1845.85,
+        736.35
       ]
     },
     {
@@ -592,17 +641,24 @@
           ]
         },
         {
-          "name": "general-2-entrance-stairs北平台",
+          "name": "general-2-entrance-stairs入口平台",
           "point": [
             1019.0,
-            415
+            404.0
           ]
         },
         {
-          "name": "general-2-entrance-stairs南平台",
+          "name": "general-2-entrance-stairs上樓梯段",
           "point": [
-            1019.0,
-            496
+            987.2,
+            449.0
+          ]
+        },
+        {
+          "name": "general-2-entrance-stairs上樓轉折",
+          "point": [
+            987.2,
+            491.5
           ]
         },
         {
@@ -725,24 +781,24 @@
           ]
         },
         {
-          "name": "中央左梯段",
+          "name": "detail-central-stairs入口平台",
           "point": [
-            1807.5,
-            382.75
+            1852.35,
+            347.0
           ]
         },
         {
-          "name": "中央右梯段",
+          "name": "detail-central-stairs上樓梯段",
           "point": [
-            1895.25,
-            382.75
+            1806.915,
+            384.05
           ]
         },
         {
-          "name": "中央迴轉平台",
+          "name": "detail-central-stairs上樓轉折",
           "point": [
-            1853.0,
-            421.75
+            1806.915,
+            424.285
           ]
         },
         {
@@ -785,6 +841,27 @@
           "point": [
             1901.75,
             730.5
+          ]
+        },
+        {
+          "name": "detail-south-stairs入口平台",
+          "point": [
+            1899.8,
+            736.35
+          ]
+        },
+        {
+          "name": "detail-south-stairs上樓梯段",
+          "point": [
+            1845.85,
+            722.7
+          ]
+        },
+        {
+          "name": "detail-south-stairs上樓轉折",
+          "point": [
+            1798.79,
+            722.7
           ]
         },
         {

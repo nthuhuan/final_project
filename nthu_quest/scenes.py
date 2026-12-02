@@ -15,7 +15,8 @@ SCENE_TITLES = {
     "campus-security-1f": "駐警隊",
     "administration-1f-main": "行政大樓 1F",
     "general-2-1f": "第二綜合大樓 1F", "general-2-2f": "第二綜合大樓 2F",
-    "ee-1f": "劉炯朗館 1F", "ee-125": "劉炯朗館 125室",
+    **{f"ee-{number}f": f"劉炯朗館 {number}F" for number in range(1, 9)},
+    "ee-125": "劉炯朗館 125室",
 }
 FENGYUN_FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
 FENGYUN_POINTS = {
@@ -84,8 +85,16 @@ GENERAL_2_LINKS = (
 ELEVATOR_GROUPS = {"風雲樓": FENGYUN_FLOORS, "圖書館": LIBRARY_FLOORS,
                    "第二綜合大樓": tuple(GENERAL_2_POINTS)}
 ELEVATOR_MARKERS = {"選擇樓層", *(f"選擇樓層{n}" for n in range(1, 4))}
-EE_POINTS = {"ee-1f": {"劉炯朗館1", "劉炯朗館2", "劉炯朗館3", "劉炯朗館125"},
-             "ee-125": {"劉炯朗館125"}}
+EE_FLOORS = tuple(f"ee-{number}f" for number in range(1, 9))
+STAIR_GROUPS = {"劉炯朗館": EE_FLOORS, "圖書館": LIBRARY_FLOORS,
+                "風雲樓": FENGYUN_FLOORS, "第二綜合大樓": tuple(GENERAL_2_POINTS)}
+STAIR_HYSTERESIS = 2.0
+STAIR_LANDING_OFFSET = 3.5
+EE_POINTS = {
+    "ee-1f": {"劉炯朗館1", "劉炯朗館2", "劉炯朗館3", "劉炯朗館125"},
+    **{f"ee-{number}f": set() for number in range(2, 9)},
+    "ee-125": {"劉炯朗館125"},
+}
 EE_LINKS = (
     *((("campus", f"劉炯朗館{n}"), ("ee-1f", f"劉炯朗館{n}")) for n in range(1, 4)),
     (("ee-1f", "劉炯朗館125"), ("ee-125", "劉炯朗館125")),
@@ -198,10 +207,38 @@ class SceneManager:
                                    for scene in floors if scene in self.elevators}
         initial_group = next((floors for floors in ELEVATOR_GROUPS.values()
                               if any(scene in self.elevators for scene in floors)), ())
+        self.stair_links = {}
+        self.stair_spawns = {}
+        for building, floors in STAIR_GROUPS.items():
+            if not all(scene_id in self.maps for scene_id in floors):
+                continue
+            for lower, upper in zip(floors, floors[1:]):
+                lower_stairs = getattr(self.maps[lower], "stair_transitions", {})
+                upper_stairs = getattr(self.maps[upper], "stair_transitions", {})
+                shared = sorted(set(lower_stairs) & set(upper_stairs))
+                if not shared:
+                    raise ValueError(f"{building} {SCENE_TITLES[lower]} 與 {SCENE_TITLES[upper]} 缺少成對樓梯換層區。")
+                for stair_id in shared:
+                    low_zone = lower_stairs[stair_id]
+                    high_zone = upper_stairs[stair_id]
+                    if not low_zone.can_up:
+                        raise ValueError(f"{SCENE_TITLES[lower]} 的樓梯「{stair_id}」未開放上樓。")
+                    if not high_zone.can_down:
+                        raise ValueError(f"{SCENE_TITLES[upper]} 的樓梯「{stair_id}」未開放下樓。")
+                    self.stair_links[lower, stair_id, "up"] = (upper, stair_id)
+                    self.stair_links[upper, stair_id, "down"] = (lower, stair_id)
+            for scene_id in floors:
+                for stair_id, zone in getattr(self.maps[scene_id], "stair_transitions", {}).items():
+                    try:
+                        self.stair_spawns[scene_id, stair_id] = zone.landing_point(
+                            self.maps[scene_id], 0.0, 0.0, player.radius)
+                    except ValueError as error:
+                        raise ValueError(f"{SCENE_TITLES[scene_id]}：{error}") from error
         self.floor_choices = [(scene, SCENE_TITLES[scene]) for scene in initial_group]
         self.selected_floor = 0
         self.floor_menu_open = False
         self._floor_menu_source = None
+        self._stair_approach = None
         self._space_down = False
         self._acted = False
         self._transitioned = False
@@ -326,7 +363,11 @@ class SceneManager:
             if checkpoint_id is None:
                 candidates = [identifier for scene, identifier in self.portal_links if scene == scene_id]
                 if not candidates:
-                    raise ValueError(f"{SCENE_TITLES[scene_id]}沒有可用的出入口。")
+                    stair_candidates = sorted(stair_id for scene, stair_id in self.stair_spawns if scene == scene_id)
+                    if not stair_candidates:
+                        raise ValueError(f"{SCENE_TITLES[scene_id]}沒有可用的出入口。")
+                    self.enter_scene_at(scene_id, self.stair_spawns[scene_id, stair_candidates[0]])
+                    return
                 checkpoint_id = min(candidates, key=lambda key: self.maps[scene_id].checkpoints[key].name)
             if (scene_id, checkpoint_id) not in self.portal_spawns:
                 raise ValueError(f"{SCENE_TITLES[scene_id]}沒有已連接的互動點：{checkpoint_id}")
@@ -345,8 +386,98 @@ class SceneManager:
                 self.interior_camera = self.cameras[scene_id]
         self.floor_menu_open = False
         self._floor_menu_source = None
+        self._stair_approach = None
         self._acted = True
         self._transitioned = True
+
+    def enter_scene_at(self, scene_id, position, *, stair_approach=None, preserve_camera=False):
+        """Enter a scene directly at a verified standable coordinate (e.g., walk-on stairs)."""
+        if scene_id not in self.maps:
+            raise ValueError(f"未知的場景：{scene_id}")
+        if not self.maps[scene_id].can_stand(position, self.player.radius):
+            raise ValueError(f"{SCENE_TITLES[scene_id]}目標座標不可站立：{tuple(position)}")
+        previous_camera = self.camera
+        self.player.position.update(position)
+        self.scene = scene_id
+        self.campus.elevation = self.player.elevation = "ground"
+        self.player._contact_normal = None
+        self.player._contact_map = None
+        if self.indoors:
+            next_camera = Camera(self.campus_camera.follow_zoom)
+            if preserve_camera:
+                next_camera.overview = previous_camera.overview
+                next_camera.blend = previous_camera.blend
+                next_camera.velocity = previous_camera.velocity
+            self.cameras[scene_id] = next_camera
+            if scene_id == "foodcourt-1f":
+                self.interior_camera = next_camera
+        self.floor_menu_open = False
+        self._floor_menu_source = None
+        self._stair_approach = stair_approach
+        self._acted = True
+        self._transitioned = True
+
+    def check_stair_transition(self, previous_position):
+        """Switch floors seamlessly when walking across a stair turning-landing seam."""
+        if self.floor_menu_open or self._transitioned:
+            return False
+        transitions = getattr(self.active_map, "stair_transitions", None)
+        if not transitions:
+            self._stair_approach = None
+            return False
+        inside_any = False
+        for stair_id, zone in transitions.items():
+            if not zone.contains(self.player.position, margin=2.0):
+                continue
+            inside_any = True
+            u_prev, v_prev = zone.local_coords(previous_position)
+            u_curr, v_curr = zone.local_coords(self.player.position)
+            approach = self._stair_approach
+            if approach is None or approach[:2] != (self.scene, stair_id):
+                if u_prev <= -STAIR_HYSTERESIS:
+                    approach = (self.scene, stair_id, "up")
+                elif u_prev >= STAIR_HYSTERESIS:
+                    approach = (self.scene, stair_id, "down")
+                elif u_curr <= -STAIR_HYSTERESIS:
+                    approach = (self.scene, stair_id, "up")
+                elif u_curr >= STAIR_HYSTERESIS:
+                    approach = (self.scene, stair_id, "down")
+                else:
+                    approach = None
+                self._stair_approach = approach
+            else:
+                if u_curr <= -STAIR_HYSTERESIS and approach[2] == "up":
+                    self._stair_approach = (self.scene, stair_id, "up")
+                elif u_curr >= STAIR_HYSTERESIS and approach[2] == "down":
+                    self._stair_approach = (self.scene, stair_id, "down")
+            if approach is None or abs(v_curr) > zone.half_depth + 0.5:
+                continue
+            direction = None
+            if approach[2] == "up" and zone.can_up and u_curr >= STAIR_HYSTERESIS:
+                direction = "up"
+            elif approach[2] == "down" and zone.can_down and u_curr <= -STAIR_HYSTERESIS:
+                direction = "down"
+            if direction is None:
+                continue
+            link = self.stair_links.get((self.scene, stair_id, direction))
+            if link is None:
+                continue
+            target_scene, target_stair_id = link
+            target_zone = self.maps[target_scene].stair_transitions[target_stair_id]
+            target_u = u_curr
+            v_ratio = v_curr / zone.half_depth if zone.half_depth > 1e-6 else 0.0
+            target_v = v_ratio * target_zone.half_depth
+            landing = target_zone.landing_point(self.maps[target_scene], target_u, target_v, self.player.radius)
+            next_side = "down" if direction == "up" else "up"
+            self.enter_scene_at(
+                target_scene, landing,
+                stair_approach=(target_scene, target_stair_id, next_side),
+                preserve_camera=True,
+            )
+            return True
+        if not inside_any:
+            self._stair_approach = None
+        return False
 
     def move_floor_selection(self, delta):
         if self.floor_menu_open:

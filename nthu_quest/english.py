@@ -1,4 +1,5 @@
 """English exemption: explicit queries, shipping, printing and document review."""
+from .profile import PROTAGONIST
 
 
 class EnglishMission:
@@ -17,6 +18,28 @@ class EnglishMission:
 
     def say(self, speaker, message):
         self.messages.append((speaker, message))
+
+    def apply_llm_action(self, progress, action):
+        """Apply a validated task state transition inferred from free-text family chat."""
+        if action == "greet":
+            self.greeted = True
+            return None
+        if action == "request_original" and self.family == "new":
+            self.family = "address"
+            return "家人正在等你回覆完整的宿舍收件資料。"
+        if action == "send_address" and self.family == "address":
+            self.family = "packing"
+            self.dispatch_at = progress.minutes + 20
+            self.arrival_at = progress.minutes + 80
+            progress.notify("家人準備寄件", "家人已收到宿舍收件資料，整理好就會寄出 IELTS 成績單正本。")
+            return "家人已開始準備寄件。"
+        if action == "request_original_and_address" and self.family == "new":
+            self.family = "packing"
+            self.dispatch_at = progress.minutes + 20
+            self.arrival_at = progress.minutes + 80
+            progress.notify("家人準備寄件", "家人已收到寄件請求與宿舍收件資料，整理好就會寄出 IELTS 成績單正本。")
+            return "家人已開始準備寄件。"
+        return None
 
     def greet_family(self):
         if self.greeted:
@@ -46,7 +69,7 @@ class EnglishMission:
             self.say("我", "寄到清華大學就好了。")
             self.say("家人", "還需要你的姓名、學號、禮齋和寢室資料，才能正確寄送。")
             return "收件資料不完整，請重新回覆。"
-        self.say("我", "傳送我的收件姓名、學號，以及禮齋一樓 103 室的收件資料。")
+        self.say("我", f"收件人：{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}，{PROTAGONIST.department_grade}）\n地址：{PROTAGONIST.shipping_address}")
         self.say("家人", "收到！已找到 IELTS 6.5 成績單正本，整理好就幫你寄出。")
         self.family = "packing"
         self.dispatch_at = progress.minutes+20

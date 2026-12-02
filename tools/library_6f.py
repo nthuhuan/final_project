@@ -17,14 +17,14 @@ def architecture(t):
     t.closed([(354,18),(468,18),(468,64),(510,64),(510,169),(440,169),(440,68),(354,68)],'nw-staff')
     t.blocked('西北公務區',470,120)
     t.block(334,190,106,103,'west-staff')
-    t.block(954,154,142,138,'central-staff')
+    t.block(955,152,141,140,'central-staff')
     for i,(x,y,w,h,side) in enumerate(((254,18,60,47,'bottom'),(254,98,60,65,'right'),(254,163,60,72,'right'))):
         t.room(x,y,w,h,'discussion-'+str(i),'討論室',side=side,gap=18,color='#e5dcd0')
         t.desk(x+w/2,y+h/2,'discussion-table-'+str(i),w=21,h=13)
     t.northwest_toilets(329,69,110,100)
-    t.core(818,154,895,292,954)
+    t.core(818,152,895,292,955)
     t.room(1335,90,54,89,'east-small-room',side='left',gap=19)
-    t.south_core(1226,771,61,13,62,139)
+    t.south_core(1226,771,60,14,62,136)
     for row,(y,xs) in enumerate(((38,(302,562,692,823,953,1085,1218,1352)),
                                 (163,(562,692,823,1219,1352)),(289,(303,562)),
                                 (408,(304,433,823,953,1086,1219,1353)),
@@ -112,7 +112,9 @@ def middle_reading(t):
 
 
 def lower_reading(t):
-    for i,y in enumerate((942,982)):t.desk(960,y,'lower-square-'+str(i),w=23,h=20)
+    for i,y in enumerate((942,982)):
+        t.desk(960,y,'lower-square-'+str(i),w=23,h=20)
+        if i==1:t.a.walk_points[-1]['point']=list(t.p(986,y))
     t.round_pod(1116,944,'lower-round')
     t.circular_pod(1169,978,'lower-circle')
     for i,(x,y) in enumerate(((989,1004),(1111,1024))):t.chair(x,y,'lower-loose-seat-'+str(i),30)
@@ -126,7 +128,7 @@ def lower_reading(t):
 
 
 def build():
-    t=Trace('library-6f','國立清華大學圖書館｜6樓',1240,1140,(-205,40))
+    t=Trace('library-6f','國立清華大學圖書館｜6樓',1420,1400,(-95,168))
     architecture(t);north_rooms(t);south_rooms(t);bookcases(t);west_reading(t);middle_reading(t);lower_reading(t)
     t.a.info_island(*t.p(800,404),'information',rx=65,ry=40,angle=42)
     for name,point in [('北側公共走道',(785,143)),('上方梯廳前',(920,310)),('東側書架外走道',(1332,560)),

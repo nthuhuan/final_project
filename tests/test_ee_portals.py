@@ -162,7 +162,193 @@ class EEPortalTests(unittest.TestCase):
             manager.player.position.update(point.center)
             self.assertIsNone(manager.prompt)
             self.assertFalse(self.press(manager))
-        self.assertFalse(any(f"ee-{n}f" in INDOOR_SCENES for n in range(2,9)))
+        self.assertTrue(all(f"ee-{n}f" in INDOOR_SCENES for n in range(1,9)))
+
+    def test_all_ee_floors_have_three_through_stairs_with_expected_roles(self):
+        expected_ids = {"upper-west-stairs", "central-stairs", "lower-west-stairs"}
+        reference_size = self.interiors["ee-1f"].size
+        reference_stairs = self.interiors["ee-1f"].stair_transitions
+        for floor_num in range(1, 9):
+            scene = f"ee-{floor_num}f"
+            floor = self.interiors[scene]
+            self.assertEqual(floor.size, reference_size, scene)
+            self.assertEqual(set(floor.stair_transitions), expected_ids, scene)
+            expected_role = "bottom" if floor_num == 1 else "top" if floor_num == 8 else "middle"
+            for stair_id, zone in floor.stair_transitions.items():
+                ref = reference_stairs[stair_id]
+                self.assertEqual(zone.role, expected_role, (scene, stair_id))
+                self.assertEqual(zone.can_up, floor_num < 8)
+                self.assertEqual(zone.can_down, floor_num > 1)
+                self.assertEqual(tuple(zone.origin), tuple(ref.origin), (scene, stair_id))
+                self.assertEqual(zone.half_width, ref.half_width, (scene, stair_id))
+                self.assertEqual(zone.half_depth, ref.half_depth, (scene, stair_id))
+                self.assertEqual(tuple(zone.side_axis), tuple(ref.side_axis), (scene, stair_id))
+                self.assertEqual(tuple(zone.into_axis), tuple(ref.into_axis), (scene, stair_id))
+            # Stair triggers must remain separate from press-Space checkpoints.
+            self.assertTrue(all("樓梯換層" not in cp.name for cp in floor.checkpoints.values()))
+
+    def test_walk_counterclockwise_up_all_three_stairs_1f_to_8f_and_back_down(self):
+        def walk_until(manager, direction, stop_predicate, max_steps=160):
+            for _ in range(max_steps):
+                manager.begin_frame()
+                before = manager.player.position.copy()
+                manager.player.move(direction, 1 / 60, manager.active_map)
+                manager.check_stair_transition(before)
+                if stop_predicate():
+                    return True
+            return False
+
+        for stair_id in ("upper-west-stairs", "central-stairs", "lower-west-stairs"):
+            with self.subTest(stair_id=stair_id):
+                manager = self.manager()
+                manager.enter_scene("ee-1f")
+                # Climb 1F -> 8F using real movement along UP side -> turning landing -> +side_axis.
+                for current_floor in range(1, 8):
+                    curr_scene = f"ee-{current_floor}f"
+                    next_scene = f"ee-{current_floor + 1}f"
+                    self.assertEqual(manager.scene, curr_scene)
+                    zone = self.interiors[curr_scene].stair_transitions[stair_id]
+                    start_pos = zone.world_point(-zone.half_width * 0.55, -zone.half_depth - 12.0)
+                    self.assertTrue(self.interiors[curr_scene].can_stand(start_pos, self.radius))
+                    manager.player.position.update(start_pos)
+                    manager._stair_approach = None
+                    # Walk up into the turning landing.
+                    entered = walk_until(manager, zone.into_axis, lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+                    self.assertTrue(entered, (curr_scene, stair_id))
+                    # Turn counter-clockwise (+side_axis) across the seam to switch to N+1.
+                    switched = walk_until(manager, zone.side_axis, lambda: manager.scene == next_scene)
+                    self.assertTrue(switched, (curr_scene, next_scene, stair_id))
+                    self.assertTrue(manager.active_map.can_stand(manager.player.position, self.radius))
+                    # Continue out onto N+1's descending flight (-into_axis) without bouncing back.
+                    next_zone = self.interiors[next_scene].stair_transitions[stair_id]
+                    walk_until(manager, next_zone.side_axis,
+                               lambda: next_zone.local_coords(manager.player.position)[0] >= next_zone.half_width * 0.45,
+                               max_steps=40)
+                    exited = walk_until(manager, -next_zone.into_axis,
+                                        lambda: next_zone.local_coords(manager.player.position)[1] <= -next_zone.half_depth - 6.0)
+                    self.assertTrue(exited, (next_scene, stair_id))
+                    self.assertEqual(manager.scene, next_scene)
+
+                # Descend 8F -> 1F along DOWN side -> turning landing -> -side_axis.
+                for current_floor in range(8, 1, -1):
+                    curr_scene = f"ee-{current_floor}f"
+                    prev_scene = f"ee-{current_floor - 1}f"
+                    self.assertEqual(manager.scene, curr_scene)
+                    zone = self.interiors[curr_scene].stair_transitions[stair_id]
+                    start_pos = zone.world_point(zone.half_width * 0.55, -zone.half_depth - 12.0)
+                    self.assertTrue(self.interiors[curr_scene].can_stand(start_pos, self.radius))
+                    manager.player.position.update(start_pos)
+                    manager._stair_approach = None
+                    entered = walk_until(manager, zone.into_axis, lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+                    self.assertTrue(entered, (curr_scene, stair_id))
+                    switched = walk_until(manager, -zone.side_axis, lambda: manager.scene == prev_scene)
+                    self.assertTrue(switched, (curr_scene, prev_scene, stair_id))
+                    self.assertTrue(manager.active_map.can_stand(manager.player.position, self.radius))
+
+    def test_stair_hysteresis_prevents_bouncing_and_allows_clean_reversal(self):
+        manager = self.manager()
+        manager.enter_scene("ee-2f")
+        zone_2f = self.interiors["ee-2f"].stair_transitions["central-stairs"]
+        manager.player.position.update(zone_2f.world_point(-10.0, 0.0))
+        # Walk across seam from UP side to DOWN side -> switches to ee-3f with zero world jump.
+        pos_before_switch = None
+        for _ in range(60):
+            manager.begin_frame()
+            before = manager.player.position.copy()
+            manager.player.move(zone_2f.side_axis, 1 / 60, manager.active_map)
+            pos_before_switch = manager.player.position.copy()
+            if manager.check_stair_transition(before):
+                break
+        self.assertEqual(manager.scene, "ee-3f")
+        self.assertAlmostEqual(manager.player.position.distance_to(pos_before_switch), 0.0, places=5)
+        zone_3f = self.interiors["ee-3f"].stair_transitions["central-stairs"]
+        # Step partway toward the seam (staying above -2.0) then step back right: must NOT bounce to 2F or 4F.
+        for _ in range(2):
+            manager.begin_frame()
+            before = manager.player.position.copy()
+            manager.player.move(-zone_3f.side_axis, 1 / 60, manager.active_map)
+            manager.check_stair_transition(before)
+            self.assertEqual(manager.scene, "ee-3f")
+        u_mid, _ = zone_3f.local_coords(manager.player.position)
+        self.assertGreater(u_mid, -2.0)
+        self.assertLess(u_mid, 2.0)
+        for _ in range(4):
+            manager.begin_frame()
+            before = manager.player.position.copy()
+            manager.player.move(zone_3f.side_axis, 1 / 60, manager.active_map)
+            manager.check_stair_transition(before)
+            self.assertEqual(manager.scene, "ee-3f")
+        # Now reverse fully across the seam (-side_axis) -> cleanly returns to ee-2f.
+        for _ in range(60):
+            manager.begin_frame()
+            before = manager.player.position.copy()
+            manager.player.move(-zone_3f.side_axis, 1 / 60, manager.active_map)
+            if manager.check_stair_transition(before):
+                break
+        self.assertEqual(manager.scene, "ee-2f")
+
+    def test_first_floor_down_side_and_top_floor_up_side_are_blocked(self):
+        # 1F: DOWN flight (+u) is enclosed and solid.
+        floor_1f = self.interiors["ee-1f"]
+        for stair_id, zone in floor_1f.stair_transitions.items():
+            blocked_pt = zone.world_point(zone.half_width * 0.55, -zone.half_depth - 20.0)
+            self.assertFalse(floor_1f.can_stand(blocked_pt, 0), ("ee-1f", stair_id))
+        # 8F: UP flight (-u) is enclosed with safety guardrail and solid.
+        floor_8f = self.interiors["ee-8f"]
+        for stair_id, zone in floor_8f.stair_transitions.items():
+            blocked_pt = zone.world_point(-zone.half_width * 0.55, -zone.half_depth - 20.0)
+            self.assertFalse(floor_8f.can_stand(blocked_pt, 0), ("ee-8f", stair_id))
+
+    def test_navigation_guides_down_ee_stairs_from_upper_floors(self):
+        manager = self.manager()
+        nav = Navigator(manager)
+        destination = manager.campus.atms["郵局"].entrance
+        for scene in ("ee-2f", "ee-5f", "ee-8f"):
+            manager.enter_scene(scene)
+            result = nav.toward("campus", destination, "郵局 ATM")
+            self.assertIsNotNone(result, scene)
+            self.assertEqual(result[0], scene)
+            self.assertEqual(result[2], "樓梯 → 郵局 ATM")
+
+    def test_stair_exterior_dimming_ramps_smoothly_and_preserves_stairwell_and_overview(self):
+        from nthu_quest.interior import IndoorRenderer
+
+        floor = self.interiors["ee-2f"]
+        renderer = IndoorRenderer(floor)
+        zone = floor.stair_transitions["upper-west-stairs"]
+        cam = Camera()
+        viewport = pygame.Rect(0, 0, 800, 600)
+
+        # Outside stairwell and on entry landing: no dimming.
+        self.assertEqual(zone.dim_factor(zone.world_point(0.0, -zone.half_depth - zone.flight_length - 10.0)), 0.0)
+        self.assertIsNone(renderer.stair_dim_state(zone.world_point(0.0, -zone.half_depth - zone.flight_length - 10.0), cam))
+
+        # Along the flight: strictly increasing smooth ramp from 0 to 1.
+        d_early = zone.dim_factor(zone.world_point(-10.0, -zone.half_depth - zone.flight_length * 0.75))
+        d_mid = zone.dim_factor(zone.world_point(-10.0, -zone.half_depth - zone.flight_length * 0.5))
+        d_late = zone.dim_factor(zone.world_point(-10.0, -zone.half_depth - zone.flight_length * 0.2))
+        d_turn = zone.dim_factor(zone.world_point(-10.0, 0.0))
+        self.assertGreater(d_early, 0.0)
+        self.assertLess(d_early, d_mid)
+        self.assertLess(d_mid, d_late)
+        self.assertLess(d_late, d_turn)
+        self.assertEqual(d_turn, 1.0)
+
+        # On the turning landing, pixels outside the stairwell are fully dimmed while inside stays bright.
+        turn_pos = zone.world_point(-10.0, 0.0)
+        screen = pygame.Surface(viewport.size)
+        zoom, origin = renderer.draw(screen, cam, turn_pos, viewport)
+        outside_px = pygame.Vector2(450, 280) * zoom + origin  # Inside room 221, outside stairwell.
+        inside_px = pygame.Vector2(500, 325) * zoom + origin   # Inside stairwell turning landing.
+        self.assertEqual(screen.get_at((round(outside_px.x), round(outside_px.y)))[:3],
+                         IndoorRenderer.STAIR_DIM_COLOR)
+        self.assertNotEqual(screen.get_at((round(inside_px.x), round(inside_px.y)))[:3],
+                            IndoorRenderer.STAIR_DIM_COLOR)
+
+        # Full-map overview mode disables the dimming veil so the whole floor stays readable.
+        cam.toggle()
+        cam.update(2.0)
+        self.assertIsNone(renderer.stair_dim_state(turn_pos, cam))
 
     def test_navigation_and_current_missions_can_leave_the_classroom(self):
         manager = self.manager()

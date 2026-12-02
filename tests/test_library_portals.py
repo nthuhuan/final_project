@@ -257,6 +257,86 @@ class LibraryPortalTests(unittest.TestCase):
             self.place(manager, source, marker); self.assertTrue(self.press(manager))
         self.assertEqual({p:hashlib.sha256(p.read_bytes()).hexdigest() for p in self.assets}, self.hashes)
 
+    def test_library_walk_on_stairs_are_aligned_and_climb_1f_to_6f_and_back(self):
+        from nthu_quest.interior import IndoorRenderer
+
+        ref_size = self.interiors["library-1f"].size
+        ref_central = self.interiors["library-1f"].stair_transitions["central-stairs"]
+        ref_se = self.interiors["library-1f"].stair_transitions["southeast-stairs"]
+        for floor_num in range(1, 7):
+            scene = f"library-{floor_num}f"
+            floor = self.interiors[scene]
+            self.assertEqual(floor.size, ref_size, scene)
+            self.assertEqual(set(floor.stair_transitions), {"central-stairs", "southeast-stairs"}, scene)
+            role = "bottom" if floor_num == 1 else "top" if floor_num == 6 else "middle"
+            central = floor.stair_transitions["central-stairs"]
+            se = floor.stair_transitions["southeast-stairs"]
+            self.assertEqual((central.role, se.role), (role, role))
+            # Central stairs keep exact world coordinates and dimensions across all 6 floors.
+            self.assertEqual(tuple(central.origin), tuple(ref_central.origin), scene)
+            self.assertEqual((central.half_width, central.half_depth, central.flight_length),
+                             (ref_central.half_width, ref_central.half_depth, ref_central.flight_length))
+            # Southeast stairs keep identical dimensions and stay clear of camera edge clamping.
+            self.assertEqual((se.half_width, se.half_depth, se.flight_length),
+                             (ref_se.half_width, ref_se.half_depth, ref_se.flight_length))
+            self.assertGreater(se.origin.x, 180.0, scene)
+
+        def walk_until(manager, direction, predicate, max_steps=180):
+            last_before_switch = manager.player.position.copy()
+            for _ in range(max_steps):
+                manager.begin_frame()
+                before = manager.player.position.copy()
+                manager.player.move(direction, 1 / 60, manager.active_map)
+                last_before_switch = manager.player.position.copy()
+                manager.check_stair_transition(before)
+                if predicate():
+                    return True, last_before_switch
+            return False, last_before_switch
+
+        for stair_id in ("central-stairs", "southeast-stairs"):
+            with self.subTest(stair_id=stair_id):
+                manager = self.manager()
+                manager.enter_scene("library-1f")
+                for n in range(1, 6):
+                    curr, nxt = f"library-{n}f", f"library-{n+1}f"
+                    zone = self.interiors[curr].stair_transitions[stair_id]
+                    start_pos = zone.world_point(-zone.half_width * 0.55, -zone.half_depth - 14.0)
+                    self.assertTrue(self.interiors[curr].can_stand(start_pos, self.radius))
+                    manager.player.position.update(start_pos)
+                    manager._stair_approach = None
+                    entered, _ = walk_until(manager, zone.into_axis,
+                                            lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+                    self.assertTrue(entered)
+                    # Exterior dims to full opacity at turning landing.
+                    self.assertEqual(zone.dim_factor(manager.player.position), 1.0)
+                    switched, pre_switch = walk_until(manager, zone.side_axis, lambda: manager.scene == nxt)
+                    self.assertTrue(switched)
+                    if stair_id == "central-stairs":
+                        self.assertAlmostEqual(manager.player.position.distance_to(pre_switch), 0.0, places=5)
+                for n in range(6, 1, -1):
+                    curr, prev = f"library-{n}f", f"library-{n-1}f"
+                    zone = self.interiors[curr].stair_transitions[stair_id]
+                    start_pos = zone.world_point(zone.half_width * 0.55, -zone.half_depth - 14.0)
+                    manager.player.position.update(start_pos)
+                    manager._stair_approach = None
+                    entered, _ = walk_until(manager, zone.into_axis,
+                                            lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+                    self.assertTrue(entered)
+                    switched, _ = walk_until(manager, -zone.side_axis, lambda: manager.scene == prev)
+                    self.assertTrue(switched)
+
+        # Verify 1F closed DOWN side and 6F closed UP side are blocked, and dimming works.
+        for stair_id in ("central-stairs", "southeast-stairs"):
+            z1 = self.interiors["library-1f"].stair_transitions[stair_id]
+            z6 = self.interiors["library-6f"].stair_transitions[stair_id]
+            self.assertFalse(self.interiors["library-1f"].can_stand(
+                z1.world_point(z1.half_width * 0.55, -z1.half_depth - 20.0), 0))
+            self.assertFalse(self.interiors["library-6f"].can_stand(
+                z6.world_point(-z6.half_width * 0.55, -z6.half_depth - 20.0), 0))
+        renderer = IndoorRenderer(self.interiors["library-2f"])
+        self.assertIsNotNone(renderer.stair_dim_state(
+            self.interiors["library-2f"].stair_transitions["central-stairs"].origin, Camera()))
+
 
 if __name__ == "__main__":
     unittest.main()

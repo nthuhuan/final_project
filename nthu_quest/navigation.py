@@ -254,11 +254,19 @@ class Navigator:
         masks.append(walkable.connected_component(point))
         return len(masks)-1
 
+    def _node_positions(self):
+        s = self.scenes
+        positions = dict(s.portal_spawns)
+        for (scene, stair_id), pos in getattr(s, "stair_spawns", {}).items():
+            positions[scene, f"stair:{stair_id}"] = pos
+        return positions
+
     def _build_graph(self):
         s = self.scenes
-        graph = {node: set() for node in s.portal_spawns}
+        positions = self._node_positions()
+        graph = {node: set() for node in positions}
         groups = {}
-        for node, position in s.portal_spawns.items():
+        for node, position in positions.items():
             scene, _ = node
             component = self.component(scene, position)
             if component is not None:
@@ -268,6 +276,11 @@ class Navigator:
                 graph[node].update(other for other in nodes if other != node)
         for source, destination in s.portal_links.items():
             graph[source].add(destination)
+        for (scene, stair_id, _direction), (target_scene, target_stair_id) in getattr(s, "stair_links", {}).items():
+            source = (scene, f"stair:{stair_id}")
+            destination = (target_scene, f"stair:{target_stair_id}")
+            if source in graph and destination in graph:
+                graph[source].add(destination)
         shafts = {}
         for scene, stops in s.elevator_stops.items():
             for name, identifier in stops.items():
@@ -293,9 +306,10 @@ class Navigator:
             return self._guide((scene, position, label))
         if self.graph is None:
             self._build_graph()
+        positions = self._node_positions()
         distances = {}
         queue = deque()
-        for node, point in s.portal_spawns.items():
+        for node, point in positions.items():
             if node[0] == scene and self.component(scene, point) == target_component:
                 distances[node] = 0
                 queue.append(node)
@@ -306,7 +320,7 @@ class Navigator:
                     distances[other] = distances[node]+1
                     queue.append(other)
         candidates = [node for node in distances if node[0] == s.scene and
-                      self.component(s.scene, s.portal_spawns[node]) == current_component]
+                      self.component(s.scene, positions[node]) == current_component]
         if not candidates:
             return self._guide(None)
         hops = min(distances[node] for node in candidates)
@@ -316,11 +330,16 @@ class Navigator:
         network = getattr(s.maps[s.scene], "road_network", None) if s.scene == "campus" else None
         if network is not None and self.mode != "traditional":
             start = network.project(s.player.position, level=getattr(s.campus, "elevation", "ground"))
+<<<<<<< HEAD
             routes = {node: self._plan_road(network, start, s.portal_spawns[node]) for node in candidates}
+=======
+            routes = {node: self._plan_road(network, start, positions[node]) for node in candidates}
+>>>>>>> improvement
 
         def cost(node):
             route = routes.get(node)
             if route is not None:
+<<<<<<< HEAD
                 return route.length+route.end.point.distance_to(s.portal_spawns[node])
             if routes and any(item is not None for item in routes.values()):
                 return float("inf")
@@ -329,3 +348,16 @@ class Navigator:
         node = min(candidates, key=cost)
         point = s.maps[s.scene].checkpoints[node[1]]
         return self._guide((s.scene, s.portal_spawns[node], f"{point.name} → {label}"), routes.get(node), start)
+=======
+                return route.length+route.end.point.distance_to(positions[node])
+            if routes and any(item is not None for item in routes.values()):
+                return float("inf")
+            return s.player.position.distance_to(positions[node])
+
+        node = min(candidates, key=cost)
+        if node[1].startswith("stair:"):
+            hop_name = "樓梯"
+        else:
+            hop_name = s.maps[s.scene].checkpoints[node[1]].name
+        return self._guide((s.scene, positions[node], f"{hop_name} → {label}"), routes.get(node), start)
+>>>>>>> improvement

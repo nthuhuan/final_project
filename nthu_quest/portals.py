@@ -30,6 +30,89 @@ class Checkpoint:
         return False
 
 
+@dataclass
+class StairTransition:
+    id: str
+    stair_id: str
+    role: str
+    origin: pygame.Vector2
+    side_axis: pygame.Vector2
+    into_axis: pygame.Vector2
+    half_width: float
+    half_depth: float
+    flight_length: float = 70.0
+    entry_depth: float = 22.0
+
+    @property
+    def can_up(self):
+        return self.role != "top"
+
+    @property
+    def can_down(self):
+        return self.role != "bottom"
+
+    def local_coords(self, position):
+        delta = pygame.Vector2(position) - self.origin
+        return delta.dot(self.side_axis), delta.dot(self.into_axis)
+
+    def world_point(self, u, v):
+        return self.origin + self.side_axis * u + self.into_axis * v
+
+    def stairwell_bounds(self):
+        """World-space bounding rectangle covering the full stairwell outer walls."""
+        u_max = self.half_width + 2.0
+        v_min = -(self.half_depth + self.flight_length + self.entry_depth + 1.0)
+        v_max = self.half_depth + 2.0
+        corners = (
+            self.world_point(-u_max, v_min),
+            self.world_point(u_max, v_min),
+            self.world_point(u_max, v_max),
+            self.world_point(-u_max, v_max),
+        )
+        xs = [p.x for p in corners]
+        ys = [p.y for p in corners]
+        return (min(xs), min(ys), max(xs), max(ys))
+
+    def dim_factor(self, position):
+        """Return 0..1 exterior dimming strength as the player nears the turning landing."""
+        u, v = self.local_coords(position)
+        if abs(u) > self.half_width + 1.5:
+            return 0.0
+        v_flight_start = -(self.half_depth + self.flight_length)
+        v_flight_end = -self.half_depth
+        if v <= v_flight_start or v > self.half_depth + 2.0:
+            return 0.0
+        if v >= v_flight_end:
+            return 1.0
+        span = max(1e-6, v_flight_end - v_flight_start)
+        t = max(0.0, min(1.0, (v - v_flight_start) / span))
+        return t * t * (3.0 - 2.0 * t)
+
+    def contains(self, position, margin=0.0):
+        u, v = self.local_coords(position)
+        return (abs(u) <= self.half_width + margin
+                and abs(v) <= self.half_depth + margin)
+
+    def landing_point(self, map_data, u, v, radius):
+        """Map a local turning-landing coordinate onto a verified standable point."""
+        max_u = max(0.0, self.half_width - radius - 1.0)
+        max_v = max(0.0, self.half_depth - radius - 1.0)
+        safe_u = max(-max_u, min(u, max_u))
+        safe_v = max(-max_v, min(v, max_v))
+        candidate = self.world_point(safe_u, safe_v)
+        if map_data.can_stand(candidate, radius):
+            return candidate
+        sign = 1.0 if safe_u >= 0 else -1.0
+        for du in (0.0, 1.5, 3.0, 5.0, 8.0, 11.0, -1.5):
+            test_u = max(-max_u, min(safe_u + sign * du, max_u))
+            for dv in (0.0, 2.0, -2.0, 4.0, -4.0, 6.0, -6.0):
+                test_v = max(-max_v, min(safe_v + dv, max_v))
+                point = self.world_point(test_u, test_v)
+                if map_data.can_stand(point, radius):
+                    return point
+        raise ValueError(f"樓梯換層區「{self.stair_id}」附近沒有能容納角色的落點。")
+
+
 def read_checkpoints(root, size, layer_name="互動點"):
     """Read actual SVG geometry without adding paint or traversal priority."""
     # Kept local so CampusMap and the indoor loader can share this module.
@@ -43,6 +126,8 @@ def read_checkpoints(root, size, layer_name="互動點"):
             continue
         for element, style, matrix, _ in _elements(
                 layer, inherited, root.get("transform", ""), _opacity(root_style.get("opacity", "1"))):
+            if element.get("data-trigger") == "stair":
+                continue
             fills, strokes, _ = _geometry(element, style, matrix)
             polygons = fills + strokes
             if not polygons:
@@ -65,6 +150,59 @@ def read_checkpoints(root, size, layer_name="互動點"):
             name = element.get(LABEL, identifier).strip()
             checkpoints[identifier] = Checkpoint(identifier, name, mask, bounds)
     return checkpoints
+
+
+def read_stair_transitions(root, size, layer_name="互動點"):
+    """Read walk-through stair turning-landing triggers from the interaction layer."""
+    from .map_manager import DEFAULT_STYLE, LABEL, _elements, _geometry, _opacity, _style
+
+    transitions = {}
+    root_style = _style(root, DEFAULT_STYLE)
+    inherited = {key: root_style[key] for key in DEFAULT_STYLE}
+    for layer in root.findall("{*}g"):
+        if layer.get(LABEL) != layer_name:
+            continue
+        for element, style, matrix, _ in _elements(
+                layer, inherited, root.get("transform", ""), _opacity(root_style.get("opacity", "1"))):
+            if element.get("data-trigger") != "stair":
+                continue
+            stair_id = (element.get("data-stair-id") or "").strip()
+            role = (element.get("data-stair-role") or "middle").strip()
+            if not stair_id:
+                raise ValueError("樓梯換層區缺少 data-stair-id。")
+            if stair_id in transitions:
+                raise ValueError(f"樓梯換層區 ID 重複：{stair_id}")
+            if role not in {"bottom", "middle", "top"}:
+                raise ValueError(f"樓梯換層區「{stair_id}」的 role 無效：{role}")
+            fills, strokes, _ = _geometry(element, style, matrix)
+            polygons = fills or strokes
+            if not polygons or len(polygons[0]) < 4:
+                raise ValueError(f"樓梯換層區「{stair_id}」必須是四頂點多邊形。")
+            v0, v1, v2, v3 = (pygame.Vector2(point) for point in polygons[0][:4])
+            origin = (v0 + v1 + v2 + v3) / 4
+            side_vec = ((v1 - v0) + (v2 - v3)) / 2
+            into_vec = ((v3 - v0) + (v2 - v1)) / 2
+            width, depth = side_vec.length(), into_vec.length()
+            if width <= 1e-6 or depth <= 1e-6:
+                raise ValueError(f"樓梯換層區「{stair_id}」幾何退化。")
+            if not (0 <= origin.x <= size[0] and 0 <= origin.y <= size[1]):
+                raise ValueError(f"樓梯換層區「{stair_id}」超出畫布範圍。")
+            identifier = element.get("id") or f"stair-{stair_id}"
+            flight_length = float(element.get("data-flight-length", "70"))
+            entry_depth = float(element.get("data-entry-depth", "22"))
+            transitions[stair_id] = StairTransition(
+                id=identifier,
+                stair_id=stair_id,
+                role=role,
+                origin=origin,
+                side_axis=side_vec / width,
+                into_axis=into_vec / depth,
+                half_width=width / 2,
+                half_depth=depth / 2,
+                flight_length=flight_length,
+                entry_depth=entry_depth,
+            )
+    return transitions
 
 
 def pair_checkpoints(campus_points, indoor_points):

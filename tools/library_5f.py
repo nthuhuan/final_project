@@ -30,7 +30,7 @@ def architecture(t):
              'northwest-staff', '西北封閉區')
     t.blocked('西北封閉區', 475, 142)
     t.block(340, 210, 105, 105, 'west-staff')
-    t.block(947, 175, 132, 142, 'central-staff')
+    t.block(946, 175, 133, 140, 'central-staff')
     t.room(263, 32, 57, 49, 'discussion-north', '討論室',
            side='bottom', gap=18, color='#e5dcd0')
     t.desk(285, 55, 'discussion-north-table', w=16, h=14)
@@ -38,9 +38,9 @@ def architecture(t):
            side='bottom', position=301, gap=17, color='#e5dcd0')
     t.desk(290, 151, 'discussion-south-table', w=20, h=26)
     t.northwest_toilets(338, 85, 105, 104)
-    t.core(819, 175, 886, 317, 945)
+    t.core(819, 175, 886, 315, 946)
     t.room(1318, 112, 52, 93, 'east-small-room', side='left', gap=19)
-    t.south_core(1200, 816, 62, 14, 58, 139)
+    t.south_core(1200, 816, 60, 16, 58, 136)
 
     for y, xs in (
         (55, (310, 563, 690, 816, 944, 1072, 1201, 1334)),
@@ -247,7 +247,7 @@ def facade(t):
 
 
 def build():
-    t = Trace('library-5f', '國立清華大學圖書館｜5樓', 1200, 1180, (-220, 30))
+    t = Trace('library-5f', '國立清華大學圖書館｜5樓', 1420, 1400, (-86, 145))
     architecture(t)
     study_rooms(t)
     bookcases(t)

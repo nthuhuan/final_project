@@ -39,16 +39,16 @@ class CardPhoneTests(unittest.TestCase):
         for label in ('校內其他系統', '校園電子票證掛失／補發／密碼變更系統', '個人資料', '掛失退費'):
             self.choose(phone, label)
         option_labels = [o.label for o in phone.view().options]
-        self.assertEqual(option_labels, ['填寫遺失原因：學生證遺失', '核對主角基本資料', '立即送出', '預覽掛失資料'])
-        # Missing "立即送出" fails and offers guide link.
-        for label in ('填寫遺失原因：學生證遺失', '核對主角基本資料', '預覽掛失資料'):
+        self.assertEqual(option_labels, ['填寫遺失原因：學生證遺失', '核對個人基本資料', '掛失方式：立即送出', '預覽掛失資料'])
+        # Missing "掛失方式：立即送出" fails and offers guide link.
+        for label in ('填寫遺失原因：學生證遺失', '核對個人基本資料', '預覽掛失資料'):
             self.choose(phone, label)
         self.assertIn('不退費', phone.view().body)
         self.choose(phone, '確認掛失並停用原卡')
         self.assertFalse(p.card.reported)
         self.assertIn('查看相關辦理說明', [o.label for o in phone.view().options])
         phone.back(); phone.back()
-        for label in ('立即送出', '預覽掛失資料'):
+        for label in ('掛失方式：立即送出', '預覽掛失資料'):
             self.choose(phone, label)
         self.assertFalse(p.card.reported)
         self.choose(phone, '確認掛失並停用原卡')

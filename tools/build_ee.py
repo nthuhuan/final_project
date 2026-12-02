@@ -1,15 +1,43 @@
 """Build EE-building floor SVGs; preserve existing user-edited maps by default."""
 import argparse
+import copy
 import importlib
 import json
 from pathlib import Path
 import sys
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from indoor_art import INK
 from nthu_quest.map_assets import BUILDING_DIRS
 AVAILABLE = (8,7,6,5,4,3,2,1)
+LABEL_ATTR = f'{{{INK}}}label'
+
+
+def _preserve_existing_checkpoints(existing_svg, art, cases, existing_validation):
+    if not existing_svg.exists():
+        return 0
+    old_root = ET.parse(existing_svg).getroot()
+    preserved = []
+    for layer in old_root.findall('{*}g'):
+        if layer.get(LABEL_ATTR) != '互動點':
+            continue
+        for child in list(layer):
+            if child.get('data-trigger') == 'stair':
+                continue
+            preserved.append(copy.deepcopy(child))
+    if preserved:
+        target_layer = art.layers['互動點']
+        for child in preserved:
+            target_layer.append(child)
+        cases['no_checkpoints'] = False
+        if existing_validation.exists():
+            old_cases = json.loads(existing_validation.read_text(encoding='utf8'))
+            if 'required_checkpoint_names' in old_cases:
+                cases['required_checkpoint_names'] = old_cases['required_checkpoint_names']
+    return len(preserved)
 
 
 def main():
@@ -27,10 +55,14 @@ def main():
     results = [(n, *importlib.import_module(f'ee_{n}f').build()) for n in floors]
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for n, art, cases in results:
-        art.write(args.output_dir/f'ee-{n}f.svg')
-        (args.output_dir/f'ee-{n}f.validation.json').write_text(
+        svg_path = args.output_dir/f'ee-{n}f.svg'
+        val_path = args.output_dir/f'ee-{n}f.validation.json'
+        kept = _preserve_existing_checkpoints(svg_path, art, cases, val_path)
+        art.write(svg_path)
+        val_path.write_text(
             json.dumps(cases,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
-        print(f'ee-{n}f: {dict(art.inventory)}；互動點留空')
+        note = f'保留 {kept} 個既有互動點' if kept else '僅含樓梯換層區'
+        print(f'ee-{n}f: {dict(art.inventory)}；{note}')
 
 
 if __name__ == '__main__':

@@ -29,7 +29,7 @@ class InteriorMap(CampusMap):
     """The five SVG layers share CampusMap's swept collision implementation."""
 
     def __init__(self, filename=None):
-        from .portals import read_checkpoints
+        from .portals import read_checkpoints, read_stair_transitions
 
         filename = filename or indoor_map_path("foodcourt-1f")
         self.root = ET.parse(filename).getroot()
@@ -55,6 +55,7 @@ class InteriorMap(CampusMap):
         self.rooms = {}
         self.geometry_bounds = []
         self.checkpoints = read_checkpoints(self.root, self.size, "互動點")
+        self.stair_transitions = read_stair_transitions(self.root, self.size, "互動點")
         self.interactions = list(self.checkpoints.values())
         root_style = _style(self.root, DEFAULT_STYLE)
         inherited = {key: root_style[key] for key in DEFAULT_STYLE}
@@ -137,6 +138,8 @@ class InteriorMap(CampusMap):
 
 class IndoorRenderer:
     """Two-art-pixel floor rendering with screen-readable Chinese labels."""
+
+    STAIR_DIM_COLOR = (25, 43, 37)
 
     def __init__(self, interior):
         self.interior = interior
@@ -222,6 +225,52 @@ class IndoorRenderer:
             for face, rect in zip(faces, rects):
                 screen.blit(face, rect)
 
+    def stair_dim_state(self, position, camera):
+        """Return (world_bounds, dim_strength) while ascending/descending a stairwell."""
+        transitions = getattr(self.interior, "stair_transitions", None)
+        if not transitions:
+            return None
+        blend = getattr(camera, "blend", 0.0)
+        if blend >= 1.0:
+            return None
+        best_zone, best_dim = None, 0.0
+        for zone in transitions.values():
+            dim = zone.dim_factor(position)
+            if dim > best_dim:
+                best_zone, best_dim = zone, dim
+        dim = best_dim * (1.0 - blend)
+        if dim <= 1e-4:
+            return None
+        return best_zone.stairwell_bounds(), dim
+
+    def _draw_stair_dim(self, screen, bounds, dim, zoom, origin, viewport):
+        alpha = max(0, min(255, round(dim * 255)))
+        if alpha <= 0:
+            return
+        left, top, right, bottom = bounds
+        x1 = round(left * zoom + origin.x)
+        y1 = round(top * zoom + origin.y)
+        x2 = round(right * zoom + origin.x)
+        y2 = round(bottom * zoom + origin.y)
+        cut = pygame.Rect(x1, y1, max(0, x2 - x1), max(0, y2 - y1)).clip(viewport)
+        strips = (
+            pygame.Rect(viewport.left, viewport.top, viewport.w, max(0, cut.top - viewport.top)),
+            pygame.Rect(viewport.left, cut.bottom, viewport.w, max(0, viewport.bottom - cut.bottom)),
+            pygame.Rect(viewport.left, cut.top, max(0, cut.left - viewport.left), cut.h),
+            pygame.Rect(cut.right, cut.top, max(0, viewport.right - cut.right), cut.h),
+        )
+        if alpha >= 255:
+            for rect in strips:
+                if rect.w and rect.h:
+                    screen.fill(self.STAIR_DIM_COLOR, rect)
+            return
+        for rect in strips:
+            if rect.w and rect.h:
+                veil = pygame.Surface(rect.size)
+                veil.fill(self.STAIR_DIM_COLOR)
+                veil.set_alpha(alpha)
+                screen.blit(veil, rect.topleft)
+
     def draw(self, screen, camera, position, viewport, player_image=None):
         zoom, origin = camera.transform(self.interior.size, position, viewport,
                                         overview_bounds=self.interior.overview_bounds)
@@ -240,6 +289,9 @@ class IndoorRenderer:
             target = origin+pygame.Vector2(source.topleft)*factor
             screen.blit(image, (round(target.x), round(target.y)))
         self._draw_labels(screen, zoom, origin, viewport)
+        dim_state = self.stair_dim_state(position, camera)
+        if dim_state is not None:
+            self._draw_stair_dim(screen, dim_state[0], dim_state[1], zoom, origin, viewport)
         actors = list(self.npcs)
         if player_image is not None:
             actors.append((position, player_image))

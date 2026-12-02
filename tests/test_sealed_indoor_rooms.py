@@ -115,7 +115,7 @@ class SealedIndoorRoomsTests(unittest.TestCase):
         ):
             self.assert_solid_color("fengyun-1f", point, INTERACTIVE, label)
         # Entrance hall, bookshop portal landing, elevator and stairs remain walkable.
-        for point in ((788, 338), (848, 422), (799, 213), (845, 199)):
+        for point in ((818, 338), (878, 422), (829, 213), (875, 199)):
             self.assertTrue(self.floors["fengyun-1f"].can_stand(point, 1), point)
 
 

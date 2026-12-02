@@ -1,5 +1,6 @@
 """Offline phone rendition of the dorm repair application and tracking forms."""
 from .dorm import CAPTCHA, DESCRIPTION
+from .profile import PROTAGONIST
 
 
 def repair_page(phone):
@@ -18,15 +19,21 @@ def repair_page(phone):
         return "／".join(location) if location else "尚未填寫"
 
     if page == "repair_home":
-        return PhoneView("宿舍修繕系統", "住宿服務", "修繕申請不強制登入。\n\n主角住宿：禮齋一樓 103 室 2 床，自己的書桌在左下角。", [
-            Option("提出修繕申請", lambda: phone.go("repair_form"), "填妥資料、同意條款並確認送出"),
-            Option("修繕進度查詢", lambda: phone.go("repair_track"), "學號或案件編號任填一項"),
-        ])
+        return PhoneView(
+            "宿舍修繕系統",
+            "住宿服務",
+            f"修繕申請不強制登入。\n\n申請人：{PROTAGONIST.summary_line}\n"
+            f"住宿：{PROTAGONIST.dorm_full}（左下角書桌）\n學校地址：{PROTAGONIST.school_address}",
+            [
+                Option("提出修繕申請", lambda: phone.go("repair_form"), "填妥資料、同意條款並確認送出"),
+                Option("修繕進度查詢", lambda: phone.go("repair_track"), f"學號 {PROTAGONIST.student_id} 或案件編號任填一項"),
+            ],
+        )
     if page == "repair_track":
-        return PhoneView("修繕進度查詢", "學號、案件編號任填一項", "兩項皆填時，以案件編號為準。", [
-            Option("以主角學號查詢", lambda: phone.go("repair_record")),
+        return PhoneView("修繕進度查詢", "學號或案件編號查詢", "選擇查詢方式（尚未送出報修前查無紀錄）。", [
+            Option("以我的學號查詢", lambda: phone.go("repair_record"), f"查詢學號 {PROTAGONIST.student_id}"),
             Option("以保存的案件編號查詢", lambda: phone.go("repair_record")),
-            Option("查詢其他案件編號", lambda: phone.show_result("查詢結果", "查無此案件，請核對學號或修繕案件編號。")),
+            Option("查詢其他案件編號（測試查無資料）", lambda: phone.show_result("查詢結果", "查無此案件，請核對學號或修繕案件編號。")),
         ])
     if page == "repair_record":
         return PhoneView("修繕案件紀錄", "已受理 · 等待派工" if repair.completed else "尚無案件",
@@ -47,9 +54,16 @@ def repair_page(phone):
             Option("預覽修繕申請", lambda: phone.go("repair_preview"), "最後確認後才會送出"),
         ])
     if page == "repair_applicant":
-        return PhoneView("申請人基本資料", "學號、姓名、E-mail 必填", "使用主角的學籍與校內信箱資料。", [
-            Option("填入主角學號、姓名與 Email", lambda: change("applicant", True), "已填寫" if draft.applicant else "尚未填寫"),
-        ])
+        return PhoneView(
+            "申請人基本資料",
+            "學號、姓名、E-mail 必填",
+            f"姓名：{PROTAGONIST.name}（{PROTAGONIST.gender}）\n學號：{PROTAGONIST.student_id}\n"
+            f"系級：{PROTAGONIST.department_grade}\nEmail：{PROTAGONIST.email}\n學校地址：{PROTAGONIST.school_address}",
+            [
+                Option("填入我的學號、姓名與 Email", lambda: change("applicant", True),
+                       f"已填寫（{PROTAGONIST.name} · {PROTAGONIST.student_id}）" if draft.applicant else "尚未填寫"),
+            ],
+        )
     if page == "repair_residence":
         return PhoneView("申請人住宿地點", "全部必填", "禮齋位於一二區，房間 103，床位 2。", [
             Option(label+"："+(getattr(draft, field) or "尚未選擇"), lambda field=field: phone.go("repair_field", field))
@@ -95,7 +109,7 @@ def repair_page(phone):
             Option("輸入 0000", lambda: change("captcha", "0000")),
         ])
     if page == "repair_preview":
-        body = ("申請人："+("主角學號、姓名、Email" if draft.applicant else "未填寫")+
+        body = ("申請人：" + (f"{PROTAGONIST.name}（{PROTAGONIST.student_id} · {PROTAGONIST.email}）" if draft.applicant else "未填寫") +
                 "\n住宿："+location_text(draft.residence)+"\n修繕："+location_text(draft.location)+
                 "\n項目："+(draft.category or "未選")+"／"+(draft.equipment or "未選")+
                 "\n描述："+(draft.description or "未填")+"\n照片：略過（選填）\n同意條款："+

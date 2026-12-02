@@ -15,15 +15,15 @@ def footprint():
 
 def architecture(t):
     t.floor(footprint())
-    t.closed([(241,10),(1290,7),(1289,282),(905,282),(905,146),(842,146),
+    t.closed([(241,10),(1290,7),(1289,282),(902,282),(902,142),(842,142),
               (842,196),(777,196),(777,190),(460,190),(460,158),(416,158),(416,60),(241,60)],'north-staff')
     t.blocked('北側公務區',1050,100)
     t.block(318,178,100,102,'west-staff')
     t.room(243,60,71,53,'discussion-north','討論室',gap=19,color='#e5dcd0')
     t.desk(278,85,'discussion-table',w=23,h=14)
     t.northwest_toilets(315,60,100,99)
-    t.core(777,146,842,282,905)
-    t.south_core(1140,746,53,11,65,131)
+    t.core(777,142,842,282,902)
+    t.south_core(1133,746,60,11,65,136)
     t.room(1194,976,86,47,'southeast-small-room',side='top',gap=20,position=1210)
     for y,xs in ((151,(289,409)),(273,(289,531,773,895)),
                  (392,(289,410,773,895,1017,1141,1266)),(512,(773,895,1017,1141,1266)),
@@ -45,7 +45,7 @@ def shelves(t):
             sx=x+26 if y==389 and col==0 else x
             t.shelf(sx,y,91-(sx-x),7,f'east-stack-{col}-{row}')
     for i,y in enumerate((771,796,820,844)):
-        t.shelf(1015,y,112,7,'south-stack-'+str(i))
+        t.shelf(1015,y,105,7,'south-stack-'+str(i))
     for i,x in enumerate((897,1015)):
         t.shelf(x,866,91,7,'bottom-cross-stack-'+str(i))
     for i,y in enumerate((415,438)):
@@ -154,7 +154,7 @@ def night_reading(t):
 
 
 def build():
-    t=Trace('library-4f','國立清華大學圖書館｜4樓',1380,1280,(30,40))
+    t=Trace('library-4f','國立清華大學圖書館｜4樓',1420,1400,(-42,178))
     architecture(t);shelves(t);west_reading(t);middle_reading(t);lower_reading(t)
     t.a.info_island(*t.p(752,390),'information',rx=64,ry=39,angle=40)
     for name,point in [('梯廳前走道',(864,299)),('書架中間主走道',(1125,600)),

@@ -771,6 +771,77 @@ class FengyunPortalTests(unittest.TestCase):
             self.assertTrue(notebook.has_notebook)
             self.assertEqual(notebook.completed, name == "櫃檯")
 
+    def test_fengyun_walk_on_stairs_are_aligned_and_climb_1f_to_3f_and_back(self):
+        from nthu_quest.interior import IndoorRenderer
+
+        ref_size = self.floors["fengyun-1f"].size
+        ref_stair = self.floors["fengyun-1f"].stair_transitions["core-stairs"]
+        for floor_num, role in ((1, "bottom"), (2, "middle"), (3, "top")):
+            scene = f"fengyun-{floor_num}f"
+            floor = self.floors[scene]
+            self.assertEqual(floor.size, ref_size, scene)
+            self.assertEqual(set(floor.stair_transitions), {"core-stairs"}, scene)
+            stair = floor.stair_transitions["core-stairs"]
+            self.assertEqual(stair.role, role, scene)
+            self.assertEqual(tuple(stair.origin), tuple(ref_stair.origin), scene)
+            self.assertEqual((stair.half_width, stair.half_depth, stair.flight_length),
+                             (ref_stair.half_width, ref_stair.half_depth, ref_stair.flight_length), scene)
+            self.assertEqual(stair.stairwell_bounds(), ref_stair.stairwell_bounds(), scene)
+
+        def walk_until(manager, direction, predicate, max_steps=180):
+            last_before_switch = manager.player.position.copy()
+            for _ in range(max_steps):
+                manager.begin_frame()
+                before = manager.player.position.copy()
+                manager.player.move(direction, 1 / 60, manager.active_map)
+                last_before_switch = manager.player.position.copy()
+                manager.check_stair_transition(before)
+                if predicate():
+                    return True, last_before_switch
+            return False, last_before_switch
+
+        manager = self.manager()
+        manager.enter_scene("fengyun-1f")
+        for n in (1, 2):
+            curr, nxt = f"fengyun-{n}f", f"fengyun-{n+1}f"
+            zone = self.floors[curr].stair_transitions["core-stairs"]
+            start_pos = zone.world_point(-zone.half_width * 0.55, -zone.half_depth - 14.0)
+            self.assertTrue(self.floors[curr].can_stand(start_pos, self.radius))
+            manager.player.position.update(start_pos)
+            manager._stair_approach = None
+            entered, _ = walk_until(manager, zone.into_axis,
+                                    lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+            self.assertTrue(entered, curr)
+            self.assertEqual(zone.dim_factor(manager.player.position), 1.0)
+            switched, pre_switch = walk_until(manager, zone.side_axis, lambda: manager.scene == nxt)
+            self.assertTrue(switched, f"{curr} -> {nxt}")
+            self.assertAlmostEqual(manager.player.position.distance_to(pre_switch), 0.0, places=5)
+
+        for n in (3, 2):
+            curr, prev = f"fengyun-{n}f", f"fengyun-{n-1}f"
+            zone = self.floors[curr].stair_transitions["core-stairs"]
+            start_pos = zone.world_point(zone.half_width * 0.55, -zone.half_depth - 14.0)
+            self.assertTrue(self.floors[curr].can_stand(start_pos, self.radius))
+            manager.player.position.update(start_pos)
+            manager._stair_approach = None
+            entered, _ = walk_until(manager, zone.into_axis,
+                                    lambda: zone.local_coords(manager.player.position)[1] >= 0.0)
+            self.assertTrue(entered, curr)
+            switched, pre_switch = walk_until(manager, -zone.side_axis, lambda: manager.scene == prev)
+            self.assertTrue(switched, f"{curr} -> {prev}")
+            self.assertAlmostEqual(manager.player.position.distance_to(pre_switch), 0.0, places=5)
+
+        # 1F closed DOWN side and 3F closed UP side are blocked, and dimming activates in stairwell.
+        z1 = self.floors["fengyun-1f"].stair_transitions["core-stairs"]
+        z3 = self.floors["fengyun-3f"].stair_transitions["core-stairs"]
+        self.assertFalse(self.floors["fengyun-1f"].can_stand(
+            z1.world_point(z1.half_width * 0.55, -z1.half_depth - 20.0), 0))
+        self.assertFalse(self.floors["fengyun-3f"].can_stand(
+            z3.world_point(-z3.half_width * 0.55, -z3.half_depth - 20.0), 0))
+        renderer = IndoorRenderer(self.floors["fengyun-2f"])
+        self.assertIsNotNone(renderer.stair_dim_state(
+            self.floors["fengyun-2f"].stair_transitions["core-stairs"].origin, Camera()))
+
 
 if __name__ == "__main__":
     unittest.main()

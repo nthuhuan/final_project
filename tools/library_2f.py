@@ -15,8 +15,8 @@ def footprint():
 
 def architecture(t):
     t.floor(footprint())
-    t.closed([(681, 27), (1343, 25), (1342, 310), (940, 310),
-              (940, 169), (874, 169), (874, 230), (811, 230),
+    t.closed([(681, 27), (1343, 25), (1342, 310), (934, 310),
+              (934, 169), (874, 169), (874, 230), (811, 230),
               (811, 170), (681, 170)], 'northeast-staff')
     t.blocked('東北公務區', 1130, 170)
     t.closed([(852, 805), (1183, 805), (1183, 943), (1336, 943),
@@ -30,8 +30,8 @@ def architecture(t):
     t.toilet_room(381, 44, 50, 96, 'nw-women', '女洗手間', side='bottom')
     t.toilet_room(329, 171, 50, 32, 'nw-accessible', '無障礙', side='right')
     t.room(392, 171, 39, 32, 'nw-washroom', '洗手間', side='left', gap=15)
-    t.core(811, 169, 874, 310, 940)
-    t.south_core(1183, 806, 59, 20, 74, 137)
+    t.core(811, 169, 874, 309, 934)
+    t.south_core(1183, 806, 60, 19, 74, 136)
     for y, xs in ((49, (551, 674)), (178, (425, 551, 674, 803)),
                   (304, (803,)), (430, (425, 930, 1058, 1187, 1318)),
                   (556, (803, 930, 1058, 1187, 1318)),
@@ -74,7 +74,7 @@ def discussions(t):
     room(t, [(329, 307), (399, 307), (399, 405), (329, 405)],
          'discussion-west', {1: [(399, 356, 20)], 2: [(366, 405, 19)]},
          title='討論室', label_at=(364, 355))
-    for i, y in enumerate((326, 386)):
+    for i, y in enumerate((326, 382)):
         t.desk(359, y, 'west-discussion-table-'+str(i), w=27, h=12)
         if i == 0:
             t.a.walk_points[-1]['point'] = list(t.p(383, y))
@@ -144,7 +144,7 @@ def central_steps(t):
 
 
 def build():
-    t = Trace('library-2f', '國立清華大學圖書館｜2樓', 1120, 1190, (-280, 25))
+    t = Trace('library-2f', '國立清華大學圖書館｜2樓', 1420, 1400, (-74, 151))
     architecture(t); computer_areas(t); discussions(t); bookcases(t); reading(t); central_steps(t)
     island(t, 782, 425)
     for name, point in (('西北公共走道', (415, 155)), ('共學區西側', (439, 352)),

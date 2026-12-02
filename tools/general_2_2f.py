@@ -42,9 +42,9 @@ def detailed_wing():
     # The central island retains the 1F core and confirmed room 200 tea room.
     room(t,[(250,380),(535,380),(535,695),(250,695)],'2f-room-205','205',
          {3:[(250,400,34),(250,675,34)]},(395,540),size=15)
-    central_core(t,tea_title='200\n茶水間')
+    central_core(t,tea_title='200\n茶水間',role='top')
     rectangle(t,535,620,208,75,'2f-room-213','213','right',665,gap=32,size=14)
-    south_core(t,exterior_exit=False)
+    south_core(t,exterior_exit=False,role='top')
 
     for name,x,y in [('北側環形走廊',560,300),('西北轉角',210,250),
                       ('西側環形走廊',210,550),('西南轉角',210,750),
@@ -83,7 +83,8 @@ def build():
     text(t,'電梯',1018,188,8)
     t.walk('左側電梯前',1018,215)
     t.walk('左側獨立梯廳',1030,305)
-    t.stairs(956,390,126,114,'2f-west-stairs',door='top',at=1018)
+    t.stairs(956,390,126,114,'2f-west-stairs',door='top',at=1018,
+             entry_end='top',role='top',key='west-stairs',entry_depth=28.0,turn_depth=24.0)
     a.inventory['stairs'] += 1
     a.inventory['shafts'] += 2
     left_points = list(a.walk_points)

@@ -1,15 +1,18 @@
 """Chinese-class story and the separate Email / formal enrollment workflow."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pygame
 
 from .player_art import npc_sprite
+from .profile import PROTAGONIST
 
 
 COURSE_ID = "chinese"
 COURSE_NAME = "中文"
 TEACHER = "中文課授課教師"
 CLASS_SCENE = "ee-125"
+ENROLLMENT_INFO_FIELDS = ("年級", "科系", "學號", "姓名", "理由")
+IMPOLITE_REPLY = "我不需要你這種態度的學生"
 SEAT_ID = "ee-125-r06-g02-chair-1"
 CLASSMATE_CHAIRS = (
     ("ee-125-r08-g01-chair-2", 0),
@@ -94,7 +97,7 @@ AFTER_CLASS_STORY = (
 MAIL_FIELDS = {
     "recipient": ("收件人", (("teacher", TEACHER), ("office", "英文免修承辦人"))),
     "subject": ("主旨", (("clear", "中文課加簽申請"), ("vague", "老師你好"))),
-    "introduction": ("自我介紹", (("full", "老師您好，我是想選修中文的新生，附上我的姓名與學號。"),
+    "introduction": ("自我介紹", (("full", f"老師您好，我是{PROTAGONIST.department_grade}的{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}），希望能選修老師的中文課。"),
                                     ("missing", "老師，我有事情想問。"))),
     "course": ("課程資料", (("chinese", "我希望加簽中文課（劉炯朗館 125 教室）。"),
                               ("unspecified", "我想上你的課。"))),
@@ -115,12 +118,23 @@ class MailDraft:
     motivation: str = ""
     request: str = ""
     closing: str = ""
+    free_subject: str = ""
+    free_body: str = ""
+
+    @property
+    def is_freeform(self):
+        return bool(self.free_body.strip())
 
     def text(self, field):
+        if field == "subject" and self.free_subject.strip():
+            return self.free_subject.strip()
         return dict(MAIL_FIELDS[field][1]).get(getattr(self, field), "（尚未填寫）")
 
     def render(self):
-        return (f"收件人：{self.text('recipient')}\n主旨：{self.text('subject')}\n\n"+
+        header = f"寄件人：{PROTAGONIST.email_sender}\n收件人：{self.text('recipient')}\n主旨：{self.text('subject')}"
+        if self.is_freeform:
+            return f"{header}\n\n{self.free_body.strip()}"
+        return (header + "\n\n" +
                 "\n\n".join(self.text(field) for field in ("introduction", "course", "motivation", "request", "closing")))
 
 
@@ -129,6 +143,11 @@ class SentMail:
     time: int
     draft: MailDraft
     missing: tuple
+    llm_approved: object = None
+    llm_verdict: str = ""
+    llm_newly_provided: tuple = ()
+    llm_reply: str = ""
+    llm_pending: bool = False
 
 
 @dataclass
@@ -138,6 +157,7 @@ class TeacherReply:
     approved: bool
     body: str
     read: bool = False
+    verdict: str = ""
 
 
 class EnrollmentMission:
@@ -145,6 +165,7 @@ class EnrollmentMission:
         self.course_known = False
         self.sent = []
         self.replies = []
+        self.provided_info = set()
         self.pending_mail = None
         self.reply_at = None
         self.consent = False
@@ -154,6 +175,9 @@ class EnrollmentMission:
         self.review_at = None
         self.approved = False
         self.confirmed = False
+
+    def missing_info(self):
+        return tuple(field for field in ENROLLMENT_INFO_FIELDS if field not in self.provided_info)
 
     def send_mail(self, progress, draft):
         if not progress.first.completed or "enrollment" not in progress.started:
@@ -173,21 +197,138 @@ class EnrollmentMission:
         progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
         return "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
 
+    def send_free_mail(self, progress, subject, body, *, wait_for_llm=True):
+        """Send a player-written free-text enrollment email for LLM review."""
+        if not progress.first.completed or "enrollment" not in progress.started:
+            return None, "先到劉炯朗館 125 教室聽完中文課說明，再向授課教師提出加簽。"
+        if self.consent:
+            return None, "老師已同意加簽，請閱讀回信並前往加簽系統正式申請。"
+        if self.pending_mail is not None:
+            return None, "已有一封信等待老師回覆，這次沒有重複寄出。"
+        clean_body = str(body or "").strip()
+        if not clean_body:
+            return None, "信件內容不能為空，請先寫下你的加簽說明。"
+        clean_subject = str(subject or "").strip() or "中文課加簽申請"
+        draft = MailDraft(recipient="teacher", free_subject=clean_subject, free_body=clean_body)
+        self.sent.append(SentMail(progress.minutes, draft, (), llm_pending=bool(wait_for_llm)))
+        mail_index = len(self.sent) - 1
+        self.pending_mail = mail_index
+        self.reply_at = progress.minutes + 30
+        progress.advance(5)
+        progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
+        return mail_index, "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
+
+    def apply_llm_review(self, progress, mail_index, approved, reply_body, missing=(), *, verdict="", newly_provided=()):
+        """Attach an asynchronous 3-state LLM review result to a sent email."""
+        if not (0 <= mail_index < len(self.sent)):
+            return
+        mail = self.sent[mail_index]
+        clean_verdict = str(verdict or "").strip()
+        clean_new = tuple(f for f in newly_provided if f in ENROLLMENT_INFO_FIELDS)
+        clean_reply = str(reply_body or "").strip()
+        clean_missing = tuple(missing)
+
+        if clean_verdict == "impolite":
+            approved = False
+            clean_new = ()
+            clean_reply = IMPOLITE_REPLY
+            clean_missing = self.missing_info()
+        elif clean_verdict in ("approved", "incomplete"):
+            if clean_new:
+                combined = set(self.provided_info) | set(clean_new)
+                remaining = tuple(f for f in ENROLLMENT_INFO_FIELDS if f not in combined)
+                if not remaining:
+                    clean_verdict = "approved"
+                    approved = True
+                    clean_missing = ()
+                    if not clean_reply:
+                        clean_reply = (
+                            "同學你好，謝謝你補齊完整資訊。我同意你加簽中文課，"
+                            "請再到加簽系統選擇「中文」，填寫理由並正式送出，審核通過後記得確認課表。"
+                        )
+                else:
+                    clean_verdict = "incomplete"
+                    approved = False
+                    clean_missing = remaining
+                    if not clean_reply:
+                        clean_reply = (
+                            f"同學你好，謝謝來信！請再補充以下缺少的資訊：{'、'.join(remaining)}"
+                            "（之前已提供的資料不用重複填寫）。"
+                        )
+            elif clean_verdict == "approved":
+                approved = True
+                clean_new = ENROLLMENT_INFO_FIELDS
+                clean_missing = ()
+            else:
+                approved = False
+                clean_missing = tuple(f for f in clean_missing if f not in self.provided_info) or self.missing_info()
+        elif approved is not None:
+            clean_verdict = "approved" if approved else "incomplete"
+            if approved:
+                clean_new = ENROLLMENT_INFO_FIELDS
+
+        self.sent[mail_index] = replace(
+            mail,
+            missing=clean_missing,
+            llm_approved=approved,
+            llm_verdict=clean_verdict,
+            llm_newly_provided=clean_new,
+            llm_reply=clean_reply,
+            llm_pending=False,
+        )
+        self.tick(progress)
+
     def tick(self, progress):
         if self.pending_mail is not None and progress.minutes >= self.reply_at:
             index = self.pending_mail
             mail = self.sent[index]
-            approved = not mail.missing
-            if approved:
-                body = ("同學你好，謝謝你完整說明。我同意你加簽中文課。"
-                        "\n\n請再到加簽系統選擇「中文」，填寫理由並正式送出。審核完成後，記得確認課程已加入課表。")
-                self.consent = True
+            if mail.llm_pending:
+                return
+            verdict = ""
+            if mail.llm_approved is not None:
+                verdict = mail.llm_verdict or ("approved" if mail.llm_approved else "incomplete")
+                approved = (verdict == "approved")
+                if verdict == "impolite":
+                    body = IMPOLITE_REPLY
+                else:
+                    if mail.llm_newly_provided:
+                        self.provided_info.update(f for f in mail.llm_newly_provided if f in ENROLLMENT_INFO_FIELDS)
+                    if approved:
+                        self.provided_info.update(ENROLLMENT_INFO_FIELDS)
+                    body = mail.llm_reply or (
+                        "同學你好，謝謝你來信說明。我同意你加簽中文課，請再到加簽系統送出正式申請並確認課表。"
+                        if approved else
+                        f"同學你好，請補充以下缺少的資訊：{'、'.join(self.missing_info())}（已提供過的不用重複寫）。"
+                    )
+            elif mail.draft.is_freeform:
+                text = f"{mail.draft.free_subject}\n{mail.draft.free_body}"
+                approved = ("中文" in text) and ("加簽" in text) and (len(mail.draft.free_body.strip()) >= 20)
+                verdict = "approved" if approved else "incomplete"
+                if approved:
+                    self.provided_info.update(ENROLLMENT_INFO_FIELDS)
+                    body = ("同學你好，謝謝你完整說明。我同意你加簽中文課。"
+                            "\n\n請再到加簽系統選擇「中文」，填寫理由並正式送出。審核完成後，記得確認課程已加入課表。")
+                else:
+                    body = "同學你好，目前無法連線至 AI 審核，且信件內容較簡短。請補充年級、科系、學號、姓名與修課理由後再寄一次，或使用選單模式撰寫。"
             else:
-                body = "同學你好，請補充或調整以下資料後再寄一次："+"、".join(mail.missing)+"。\n\n我需要完整的課程與個人資料，以及清楚、禮貌的加簽請求。"
-            self.replies.append(TeacherReply(progress.minutes, index, approved, body))
+                approved = not mail.missing
+                verdict = "approved" if approved else "incomplete"
+                if approved:
+                    body = ("同學你好，謝謝你完整說明。我同意你加簽中文課。"
+                            "\n\n請再到加簽系統選擇「中文」，填寫理由並正式送出。審核完成後，記得確認課程已加入課表。")
+                else:
+                    body = "同學你好，請補充或調整以下資料後再寄一次："+"、".join(mail.missing)+"。\n\n我需要完整的課程與個人資料，以及清楚、禮貌的加簽請求。"
+            if approved:
+                self.consent = True
+            self.replies.append(TeacherReply(progress.minutes, index, approved, body, verdict=verdict))
             self.pending_mail = None
             self.reply_at = None
-            progress.notify("中文課老師回覆", "請打開 Email 閱讀老師的同意回信。" if approved else "信件需要補充資料，請打開 Email 查看回覆。")
+            note_body = (
+                "請打開 Email 閱讀老師的同意回信。" if approved else
+                "中文課老師已回覆你的信件，請打開 Email 查看。" if verdict == "impolite" else
+                "信件需要補充資料，請打開 Email 查看回覆。"
+            )
+            progress.notify("中文課老師回覆", note_body)
         if self.submitted and not self.approved and progress.minutes >= self.review_at:
             self.approved = True
             progress.notify("中文課加簽審核完成", "請打開加簽系統，查看結果並確認中文課已加入課表。")

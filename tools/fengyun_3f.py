@@ -2,6 +2,7 @@
 import math
 
 from indoor_art import Art, quadratic, arc, FLOOR, EDGE, WALL
+from stair_art import draw_switchback_stairs
 
 
 VERTICAL_TABLES = (
@@ -20,7 +21,7 @@ def public_outline():
     points += [(266, 244), (282, 236), (282, 170)]
     points += [(345, 170)]
     points += [(345, 325), (490, 310), (482, 65), (674, 58),
-               (682, 205), (725, 205), (725, 163), (994, 158)]
+               (682, 205), (725, 205), (725, 163), (813, 163), (813, 161), (994, 158)]
     points += quadratic((994, 158), (1047, 159), (1049, 220))[1:]
     points += quadratic((1049, 220), (1063, 355), (1043, 460))[1:]
     points += quadratic((1043, 460), (1030, 535), (989, 534))[1:]
@@ -82,11 +83,13 @@ def build():
     a.rect("牆面", 610, 210, 65, 115, EDGE, "f3-toolroom", "封閉工具間", EDGE, 1.6)
     a.rect("裝飾", 612, 212, 61, 111, "#b2b6a5", name="工具間實體牆內色")
     a.label("工具間", 642, 286, 7)
-    a.stairs(728, 181, 24, 55, "f3-core-stair-left", label=False)
-    a.stairs(775, 181, 30, 55, "f3-core-stair-right", label=False)
-    a.polygon("牆面", [(754, 183), (772, 183), (772, 234), (754, 227)],
-              "#b1b9a9", "f3-core-stair-center-well", "樓梯中央井", EDGE, 1.2)
-    a.label("樓梯", 766, 250, 7)
+    a.wall(725, 163, 725, 233, "f3-core-stair-left-wall")
+    a.wall(813, 163, 813, 233, "f3-core-stair-right-wall")
+    draw_switchback_stairs(
+        a, 725, 163, 88, 88,
+        entry_end="bottom", key="core-stairs", role="top",
+        identifier="f3-core-stairs", entry_depth=18.0, turn_depth=20.0,
+    )
 
     # Yellow lower foyer edge: preserve its shallow recess and one door group.
     # It separates the public elevator/stair lobby from the dining tables.
@@ -95,12 +98,12 @@ def build():
     a.wall(704, 343, 722, 343, "f3-foyer-door-wall-left")
     a.wall(772, 343, 786, 343, "f3-foyer-door-wall-right")
     a.wall(786, 343, 786, 325, "f3-foyer-east-recess")
-    a.wall(786, 325, 812, 325, "f3-foyer-east-step")
+    a.wall(786, 325, 813, 325, "f3-foyer-east-step")
     a.door(747, 343, width=50, flip=True)
     a.label("電梯廳", 750, 287, 8)
 
     # Three upper-right stalls, rear kitchens in gray and blank front counters.
-    a.stall(812, 165, 75, 160, "f3-stall-1", facing="down")
+    a.stall(813, 165, 74, 160, "f3-stall-1", facing="down")
     a.stall(887, 165, 76, 160, "f3-stall-2", facing="down")
     final_stall = [(963, 165), (993, 162)]
     final_stall += quadratic((993, 162), (1043, 165), (1045, 221))[1:]
@@ -171,8 +174,9 @@ def validation_cases():
         {"name": "公共電梯前", "point": [696, 258]},
         {"name": "電梯前廳", "point": [750, 287]},
         {"name": "前廳門組", "point": [747, 343]},
-        {"name": "東北梯左踏階", "point": [740, 208]},
-        {"name": "東北梯右踏階", "point": [787, 208]},
+        {"name": "東北梯左踏階", "point": [746, 208]},
+        {"name": "東北梯轉折平台", "point": [746, 173]},
+        {"name": "東北梯入口平台", "point": [769, 242]},
         {"name": "下段分隔牆北側", "point": [690, 513]},
         {"name": "下段分隔牆南側", "point": [690, 540]},
     ]
@@ -186,7 +190,8 @@ def validation_cases():
         {"name": "北側電梯井", "point": [696, 228]},
         {"name": "封閉工具間原大X區", "point": [654, 273]},
         {"name": "封閉工具間下段", "point": [650, 315]},
-        {"name": "東北樓梯中央井", "point": [762, 208]},
+        {"name": "東北樓梯中隔", "point": [769, 208]},
+        {"name": "東北樓梯頂樓封閉上樓側", "point": [791, 208]},
         {"name": "第一後廚", "point": [850, 190]},
         {"name": "第二後廚", "point": [925, 190]},
         {"name": "第三後廚", "point": [1000, 200]},

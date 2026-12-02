@@ -4,6 +4,7 @@ from library_trace import Trace
 from library_media import (
     INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR, room as polygon_room, sealed_room,
 )
+from stair_art import NUMBER_RE, draw_switchback_stairs
 
 
 SLUG = 'general-2-1f'
@@ -73,20 +74,32 @@ def toilet(t, x, y, w, h, identifier, side='top', accessible=False):
     t.a.inventory['toilet_cubicles'] += 1
 
 
-def central_core(t, tea_title='茶水間'):
+def central_core(t, tea_title='茶水間', role='bottom'):
     """Shared 1/2F stair, shaft and tea-room geometry in detail coordinates."""
     a = t.a
     room(t,[(535,380),(743,380),(743,545),(535,545)],'detail-central-stairs','',
          {0:[(565,380,40),(715,380,40)]},(640,400),color='#e0e4da',sealed=False)
-    a.stairs(*t.p(550,420),40,70,'detail-central-flight-west',True,False)
-    a.stairs(*t.p(685,420),40,70,'detail-central-flight-east',True,False)
-    a.stairs(*t.p(575,490),110,40,'detail-central-return-flight',False,False)
-    a.lift(*t.p(600,415),75,75,'detail-central-shaft')
-    text(t,'井道',637,453,8)
-    text(t,'樓梯',640,517,8)
-    t.blocked('中央井道',637,453)
-    for name,x,y in [('中央左梯段',570,455),('中央右梯段',705,455),('中央迴轉平台',640,515)]:
-        t.walk(name,x,y)
+    draw_switchback_stairs(
+        a, *t.p(535, 380), 208, 165,
+        entry_end='top',
+        key='central-stairs',
+        role=role,
+        through=True,
+        identifier='detail-central-stairs',
+        walk_fn=t.walk,
+        blocked_fn=t.blocked,
+        text_fn=lambda label, px, py, size: t.label(label, px, py, size, kind='stair-dir'),
+        wall_inset=1.2,
+        div_half=37.0,
+        entry_depth=40.0,
+        turn_depth=51.0,
+        draw_floor=False,
+        draw_divider=False,
+        label_size=8.5,
+    )
+    a.lift(*t.p(602,420),74,74,'detail-central-shaft')
+    text(t,'井道',639,457,8)
+    t.blocked('中央井道',639,457)
     a.inventory['stairs'] += 1
     a.inventory['shafts'] += 1
 
@@ -96,18 +109,30 @@ def central_core(t, tea_title='茶水間'):
          {},(573,583),color=SEALED_ROOM_COLOR)
 
 
-def south_core(t, exterior_exit=True):
+def south_core(t, exterior_exit=True, role='bottom'):
     """Shared south stair/restroom positions; the exterior exit flight is 1F only."""
     a = t.a
     rectangle(t,535,905,155,53,'detail-south-store','', 'right',930,gap=24,
               color=SEALED_ROOM_COLOR)
     room(t,[(535,958),(690,958),(690,905),(743,905),(743,1040),(535,1040)],
          'detail-south-stairs','',{3:[(743,930,36)]},(715,990),color='#e0e4da',sealed=False)
-    a.stairs(*t.p(550,980),130,20,'detail-south-flight-a',False,False)
-    a.stairs(*t.p(550,1010),130,20,'detail-south-flight-b',False,False)
-    t.rect('牆面',560,1002,120,3,EDGE,'detail-south-stair-rail','樓梯中隔')
-    t.blocked('南側樓梯中隔',620,1003)
-    text(t,'樓梯',715,1016,8)
+    draw_switchback_stairs(
+        a, *t.p(535, 958), 208, 82,
+        entry_end='right',
+        key='south-stairs',
+        role=role,
+        through=True,
+        identifier='detail-south-stairs',
+        walk_fn=t.walk,
+        blocked_fn=t.blocked,
+        text_fn=lambda label, px, py, size: t.label(label, px, py, size, kind='stair-dir'),
+        wall_inset=1.2,
+        div_half=2.2,
+        entry_depth=62.0,
+        turn_depth=42.0,
+        draw_floor=False,
+        label_size=8.0,
+    )
     t.walk('南側樓梯入口平台',715,935)
     a.inventory['stairs'] += 1
     if exterior_exit:
@@ -221,6 +246,17 @@ def adopt_scaled(parent, child, origin=DETAIL_ORIGIN, scale=DETAIL_SCALE):
         group = parent.a.add(layer_name,'g',identifier='general-2-east-detail-'+str(i),
                              transform=f'translate({origin[0]:g},{origin[1]:g}) scale({scale:g})')
         group.extend(list(child.a.layers[layer_name]))
+    for el in list(child.a.layers['互動點']):
+        if el.get('data-trigger') != 'stair':
+            continue
+        nums = [float(n) for n in NUMBER_RE.findall(el.get('points', ''))]
+        pairs = [f'{round(origin[0]+nums[k]*scale,3):g},{round(origin[1]+nums[k+1]*scale,3):g}'
+                 for k in range(0, len(nums), 2)]
+        el.set('points', ' '.join(pairs))
+        for attr in ('data-flight-length', 'data-entry-depth'):
+            if attr in el.attrib:
+                el.set(attr, f'{round(float(el.attrib[attr])*scale,3):g}')
+        parent.a.layers['互動點'].append(el)
     for source, destination in ((child.a.walk_points,parent.a.walk_points),
                                  (child.a.blocked_points,parent.a.blocked_points)):
         for item in source:
@@ -269,7 +305,8 @@ def build():
         t.blocked('藝術中心電梯井'+str(i),x+25,149)
     text(t,'電梯',1018,188,8)
     t.walk('入口電梯前',1018,215)
-    t.stairs(956,390,126,114,'general-2-entrance-stairs',door='top',at=1018)
+    t.stairs(956,390,126,114,'general-2-entrance-stairs',door='top',at=1018,
+             entry_end='top',role='bottom',key='west-stairs',entry_depth=28.0,turn_depth=24.0)
     a.inventory['stairs'] += 1
     a.inventory['shafts'] += 2
     text(t,'大廳',1260,300,18,kind='area')
