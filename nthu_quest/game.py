@@ -7,11 +7,7 @@ import sys
 
 import pygame
 
-<<<<<<< HEAD
-from .audio import start_background_music, toggle_music_mute
-=======
 from .audio import set_music_volume_percent, start_background_music, toggle_music_mute
->>>>>>> improvement
 from .map_assets import indoor_map_path
 from .map_manager import CampusMap
 from .player import Player
@@ -533,9 +529,6 @@ def main():
         except OSError:
             pass
 
-<<<<<<< HEAD
-    music_available = not args.smoke_test and start_background_music()
-=======
     music_available = not args.smoke_test and start_background_music(user_settings.bgm_volume_percent)
     text_input_enabled = False
 
@@ -551,7 +544,6 @@ def main():
                 pygame.key.stop_text_input()
                 pygame.key.set_repeat(0)
 
->>>>>>> improvement
     while running:
         dt = clock.tick(60)/1000
         autosave_timer += dt
@@ -612,12 +604,9 @@ def main():
                 scenes.release_space()
             elif event.type == pygame.KEYDOWN:
                 key = event.key
-<<<<<<< HEAD
-=======
                 if ui.text_input_active:
                     ui.key(key, getattr(event, "mod", 0))
                     continue
->>>>>>> improvement
                 if key == pygame.K_F8:
                     if music_available and not getattr(event, "repeat", False):
                         toggle_music_mute()

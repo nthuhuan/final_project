@@ -330,25 +330,11 @@ class Navigator:
         network = getattr(s.maps[s.scene], "road_network", None) if s.scene == "campus" else None
         if network is not None and self.mode != "traditional":
             start = network.project(s.player.position, level=getattr(s.campus, "elevation", "ground"))
-<<<<<<< HEAD
-            routes = {node: self._plan_road(network, start, s.portal_spawns[node]) for node in candidates}
-=======
             routes = {node: self._plan_road(network, start, positions[node]) for node in candidates}
->>>>>>> improvement
 
         def cost(node):
             route = routes.get(node)
             if route is not None:
-<<<<<<< HEAD
-                return route.length+route.end.point.distance_to(s.portal_spawns[node])
-            if routes and any(item is not None for item in routes.values()):
-                return float("inf")
-            return s.player.position.distance_to(s.portal_spawns[node])
-
-        node = min(candidates, key=cost)
-        point = s.maps[s.scene].checkpoints[node[1]]
-        return self._guide((s.scene, s.portal_spawns[node], f"{point.name} → {label}"), routes.get(node), start)
-=======
                 return route.length+route.end.point.distance_to(positions[node])
             if routes and any(item is not None for item in routes.values()):
                 return float("inf")
@@ -360,4 +346,3 @@ class Navigator:
         else:
             hop_name = s.maps[s.scene].checkpoints[node[1]].name
         return self._guide((s.scene, positions[node], f"{hop_name} → {label}"), routes.get(node), start)
->>>>>>> improvement

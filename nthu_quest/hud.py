@@ -194,9 +194,6 @@ class HUD:
         self._mouse_pos = None
         self._dragging_scroll = None
         self._phone_body_max = 0
-<<<<<<< HEAD
-        self.navigation_position = None
-=======
         self._hud_phone_btn = None
         self._hud_bag_btn = None
         self._hud_profile_btn = None
@@ -464,7 +461,6 @@ class HUD:
             and self.user_settings.llm_enabled
         )
         return self.composer.text_input_active or self.settings_modal.text_input_active or inline_chat
->>>>>>> improvement
 
     def trigger_alarm(self):
         self._alarm_time = 0.85
@@ -1026,8 +1022,6 @@ class HUD:
 
     def draw(self, screen, scene_title, target, player_position, prompt, floor_menu=False,
              *, navigation_position=None):
-<<<<<<< HEAD
-=======
         layer = self._begin_ui_layer(screen)
         self._draw_ui(layer, scene_title, target, player_position, prompt, floor_menu,
                       navigation_position=navigation_position)
@@ -1035,7 +1029,6 @@ class HUD:
 
     def _draw_ui(self, screen, scene_title, target, player_position, prompt, floor_menu=False,
                  *, navigation_position=None):
->>>>>>> improvement
         p, t = self.progress, self.type
         if p.finished:
             self.draw_ending(screen)
@@ -1089,11 +1082,7 @@ class HUD:
                 direction_point = self.navigation_position if navigation_position is None else navigation_position
                 if direction_point is not None:
                     position = direction_point
-<<<<<<< HEAD
-                vector = pygame.Vector2(position)-player_position
-=======
                 vector = pygame.Vector2(position) - player_position
->>>>>>> improvement
                 if vector.length_squared() > 1:
                     heading = vector.normalize()
                     center = pygame.Vector2(width - 53, profile_card.bottom + 36)
@@ -1125,13 +1114,8 @@ class HUD:
             hint_right = 190 if not self.phone.opened else 116
             rect = pygame.Rect(18, height - 46, max(120, width - hint_right), 30)
             self._panel(screen, rect, PANEL, radius=8)
-<<<<<<< HEAD
-            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   M 地圖   F8 音樂   H 說明", max(80, rect.w-24), 14)
-            t.draw(screen, hint, (30, height-41), 14, MUTED)
-=======
             hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
             t.draw(screen, hint, (30, height - 41), 14, MUTED)
->>>>>>> improvement
         if not self.phone.opened and not self.bag_open:
             bag_badge = pygame.Rect(width - 160, height - 67, 68, 51)
             self._hud_bag_btn = bag_badge
