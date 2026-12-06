@@ -18,7 +18,20 @@ from nthu_quest.game import draw_loading_screen, enable_windows_dpi_awareness, i
 from nthu_quest.hud import HUD
 from nthu_quest.llm import ROOM_PERSONAS
 from nthu_quest.progress import Progress
-from nthu_quest.settings import DEFAULT_UI_SCALE, MAX_UI_SCALE, MIN_UI_SCALE, load_ui_scale
+from nthu_quest.settings import (
+    DEFAULT_PLAYER_SCALE,
+    DEFAULT_TEXT_SCALE,
+    DEFAULT_UI_SCALE,
+    MAX_PLAYER_SCALE,
+    MAX_TEXT_SCALE,
+    MAX_UI_SCALE,
+    MIN_PLAYER_SCALE,
+    MIN_TEXT_SCALE,
+    MIN_UI_SCALE,
+    load_player_scale,
+    load_text_scale,
+    load_ui_scale,
+)
 from nthu_quest.text_input import reset_ime_rect_cache, set_ime_input_rect, set_ime_scale
 from nthu_quest.user_settings import UserSettings
 
@@ -333,6 +346,84 @@ class UIScaleTests(unittest.TestCase):
         font = pygame.font.Font(None, 31)
         small = pygame.font.Font(None, 22)
         draw_loading_screen(surf, font, small, "正在載入校園地圖", 0.5, detail="測試", step_index=1, ui_scale=1.4)
+
+    def test_text_scale_and_player_scale_settings_and_rendering(self):
+        from nthu_quest.campus_renderer import CampusRenderer
+        from nthu_quest.interior import IndoorRenderer, InteriorMap
+        from nthu_quest.map_manager import CampusMap
+        from nthu_quest.player_art import PlayerArt
+
+        configured_text = load_text_scale()
+        configured_player = load_player_scale()
+        self.assertGreaterEqual(configured_text, MIN_TEXT_SCALE)
+        self.assertLessEqual(configured_text, MAX_TEXT_SCALE)
+        self.assertGreaterEqual(configured_player, MIN_PLAYER_SCALE)
+        self.assertLessEqual(configured_player, MAX_PLAYER_SCALE)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "map-settings.json"
+            path.write_text(json.dumps({"follow_zoom": 6.0}), encoding="utf-8")
+            self.assertEqual(load_text_scale(path), DEFAULT_TEXT_SCALE)
+            self.assertEqual(load_player_scale(path), DEFAULT_PLAYER_SCALE)
+
+            for val in (0.5, 1.0, 1.5, 2.5):
+                path.write_text("\ufeff" + json.dumps({"text_scale": val, "player_scale": val}), encoding="utf-8")
+                self.assertAlmostEqual(load_text_scale(path), float(val))
+                self.assertAlmostEqual(load_player_scale(path), float(val))
+
+            for bad in (0, -1, 0.2, 5.0, True, "1.2", None):
+                path.write_text(json.dumps({"text_scale": bad}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_text_scale(path)
+                path.write_text(json.dumps({"player_scale": bad}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_player_scale(path)
+
+        # HUD Type scales rendered text dimensions according to text_scale
+        p = Progress()
+        ui_normal = HUD(p, text_scale=1.0)
+        ui_large = HUD(p, text_scale=1.5)
+        img_normal = ui_normal.type.image("清大冒險島", 18)
+        img_large = ui_large.type.image("清大冒險島", 18)
+        self.assertGreater(img_large.get_height(), img_normal.get_height())
+        surf = pygame.Surface((1200, 820))
+        ui_large.draw(surf, "校園", None, pygame.Vector2(100, 100), "空白鍵：互動")
+        ui_large.phone.opened = True
+        ui_large.draw(surf, "校園", None, pygame.Vector2(100, 100), None)
+
+        # CampusRenderer scales player sprite visually by player_scale
+        with tempfile.TemporaryDirectory() as tmp:
+            svg_path = Path(tmp) / "tiny.svg"
+            svg_path.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" '
+                'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+                'viewBox="0 0 400 400"><g inkscape:label="terrain">'
+                '<rect x="0" y="0" width="400" height="400"/></g></svg>',
+                encoding="utf-8",
+            )
+            cmap = CampusMap(svg_path)
+            r1 = CampusRenderer(cmap, player_scale=1.0)
+            r2 = CampusRenderer(cmap, player_scale=2.0)
+            sprite = PlayerArt().render()
+            self.assertEqual(r1._scale_actor(sprite).get_size(), sprite.get_size())
+            self.assertEqual(r2._scale_actor(sprite).get_size(), (sprite.get_width() * 2, sprite.get_height() * 2))
+
+            # IndoorRenderer stores text_scale and player_scale cleanly
+            indoor_svg = Path(tmp) / "room.svg"
+            indoor_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" '
+                'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+                'viewBox="0 0 400 400">'
+                '<g inkscape:label="地板"><rect x="40" y="40" width="320" height="320" fill="#eee"/></g>'
+                '<g inkscape:label="牆面"/><g inkscape:label="裝飾"/>'
+                '<g inkscape:label="文字"><text x="200" y="200" font-size="10">教室</text></g>'
+                '<g inkscape:label="互動點"/></svg>',
+                encoding="utf-8",
+            )
+            imap = InteriorMap(indoor_svg)
+            ir = IndoorRenderer(imap, text_scale=1.5, player_scale=1.8)
+            self.assertAlmostEqual(ir.text_scale, 1.5)
+            self.assertAlmostEqual(ir.player_scale, 1.8)
 
 
 if __name__ == "__main__":

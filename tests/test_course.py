@@ -131,6 +131,77 @@ class CourseTests(unittest.TestCase):
         self.assertFalse(p.enrollment.course_known)
         self.assertEqual(p.started, {"campus", "english"})
 
+    def test_any_unoccupied_ee125_seat_allows_sitting_and_occupied_chairs_do_not(self):
+        import os
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        os.environ["SDL_AUDIODRIVER"] = "dummy"
+        import pygame
+        from nthu_quest.course import CLASSMATE_CHAIRS, SEAT_ID, classroom_seats
+        from nthu_quest.hud import HUD
+        from nthu_quest.interactions import WorldActions
+        from nthu_quest.interior import InteriorMap
+        from nthu_quest.map_assets import indoor_map_path
+        from nthu_quest.player import Player
+
+        pygame.init()
+        try:
+            ee125 = InteriorMap(indoor_map_path(CLASS_SCENE))
+
+            class StubScenes:
+                def __init__(self):
+                    self.scene = CLASS_SCENE
+                    self.indoors = True
+                    self.active_scale = 2.5
+                    self.maps = {CLASS_SCENE: ee125}
+                    self.active_map = ee125
+                    self.player = Player((620, 82), radius=1, speed=45.0)
+                    self.action_points = {}
+                    self.action_positions = {}
+                    self.checkpoints = []
+                    self.portal_links = {}
+                    self.portal_spawns = {}
+
+                def nearby_checkpoint(self):
+                    return None
+
+                def nearby_service_point(self):
+                    return None
+
+            scenes = StubScenes()
+            seats = classroom_seats(scenes)
+            occupied_ids = {cid for cid, _ in CLASSMATE_CHAIRS}
+            self.assertEqual(len(seats), 48 - len(occupied_ids))
+            self.assertTrue(all(seat.chair_id not in occupied_ids for seat in seats))
+
+            p = Progress()
+            ui = HUD(p)
+            world = WorldActions(scenes, p, ui.present)
+
+            # Pick two different empty seats that are NOT the legacy SEAT_ID
+            other_seats = [seat for seat in seats if seat.chair_id != SEAT_ID]
+            for chosen in (other_seats[0], other_seats[-1]):
+                scenes.player.position.update(chosen.approach)
+                action = world.nearby()
+                self.assertIsNotNone(action)
+                self.assertEqual(action.id, "class")
+                self.assertTrue(world.interact())
+                self.assertTrue(world.seated_in_class)
+                self.assertEqual(world.seat_chair, chosen.chair_pos)
+                ui.dismiss()
+                world.seated_in_class = False
+
+            # Standing right behind an occupied classmate chair (e.g. r08-g01-chair-2)
+            # must not trigger sitting unless standing at an empty seat
+            bounds_by_id = dict(ee125.geometry_bounds)
+            occ_id = "ee-125-r08-g01-chair-2"
+            x0, y0, x1, y1 = bounds_by_id[occ_id]
+            behind_occ = pygame.Vector2(x0 - 5, (y0 + y1) / 2)
+            self.assertTrue(ee125.can_stand(behind_occ, scenes.player.radius))
+            scenes.player.position.update(behind_occ)
+            self.assertIsNone(world.nearby())
+        finally:
+            pygame.quit()
+
 
 if __name__ == "__main__":
     unittest.main()

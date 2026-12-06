@@ -307,13 +307,14 @@ def special_props(shape):
 
         # Narrow columns follow the ground line even when the wall is rotated.
         whole = _object(shape, [a, b, a+up, b+up], wall, (a.y+b.y)/2, "memorial-wall")
+        wall_occluder = ("special-wall", shape.id)
         for x in range(0, whole.rect.width, 6):
             box = pygame.Rect(x, 0, min(6, whole.rect.width-x), whole.rect.height)
             strip = whole.image.subsurface(box).copy()
             world_x = whole.rect.x+x+box.width/2-shape.bounds.x*ART_SCALE
             fraction = max(0, min(1, (world_x-a.x)/(b.x-a.x))) if abs(b.x-a.x) > .1 else .5
             depth = shape.bounds.y+a.lerp(b, fraction).y/ART_SCALE
-            props.append(Prop(strip, box.move(whole.rect.topleft), depth, "memorial-wall"))
+            props.append(Prop(strip, box.move(whole.rect.topleft), depth, "memorial-wall", occluder_id=wall_occluder))
         for u in (.12, .88):
             for v in (.35, .53, .71, .88):
                 root = p(u, v)

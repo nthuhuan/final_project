@@ -6,6 +6,8 @@ class Player:
     SPEED = 135 * 0.65
     RADIUS = 5
     HEAD_ON_DEAD_ZONE = 3  # Degrees away from the inward wall normal.
+    SIDESTEP_DURATION = 0.24
+    SIDESTEP_DISTANCE_SECONDS = 0.34
 
     def __init__(self, position, radius=RADIUS, speed=SPEED):
         self.position = pygame.Vector2(position)
@@ -16,6 +18,63 @@ class Player:
         self._contact_normal = None
         self._contact_map = None
         self.elevation = "ground"
+        self._sidestep_dir = pygame.Vector2()
+        self._sidestep_elapsed = 0.0
+        self._sidestep_duration = 0.0
+        self._sidestep_stationary = False
+        self._next_sidestep_side = -1
+
+    @property
+    def sidestepping(self):
+        return self._sidestep_duration > 0.0 and self._sidestep_elapsed < self._sidestep_duration
+
+    @property
+    def sidestep_progress(self):
+        if not self.sidestepping:
+            return 0.0
+        return min(1.0, self._sidestep_elapsed / self._sidestep_duration)
+
+    def start_sidestep(self, direction=(0, 0)):
+        """Start or immediately re-trigger a sidestep (moving dir, or alternating left/right)."""
+        vec = pygame.Vector2(direction)
+        if vec.length_squared() > 0:
+            self._sidestep_dir = vec.normalize()
+            self._sidestep_stationary = False
+        else:
+            side = self._next_sidestep_side
+            self._next_sidestep_side = -side
+            self._sidestep_dir = pygame.Vector2(side, 0)
+            self._sidestep_stationary = True
+        self._sidestep_elapsed = 0.0
+        self._sidestep_duration = self.SIDESTEP_DURATION
+        return self._sidestep_dir.copy(), self._sidestep_stationary
+
+    def cancel_sidestep(self):
+        self._sidestep_dir.update(0, 0)
+        self._sidestep_elapsed = 0.0
+        self._sidestep_duration = 0.0
+        self._sidestep_stationary = False
+
+    def update_sidestep(self, dt, campus, *, speed_scale=1.0):
+        """Advance an active sidestep with ease-out speed through the collision solver."""
+        if not self.sidestepping:
+            return False
+        self.elevation = getattr(campus, "elevation", "ground")
+        step_dt = min(max(float(dt), 0.0), 0.1)
+        u0 = min(1.0, self._sidestep_elapsed / self._sidestep_duration)
+        self._sidestep_elapsed += step_dt
+        u1 = min(1.0, self._sidestep_elapsed / self._sidestep_duration)
+        ease0 = 1.0 - (1.0 - u0) ** 3
+        ease1 = 1.0 - (1.0 - u1) ** 3
+        distance = self.speed * max(0.05, float(speed_scale)) * self.SIDESTEP_DISTANCE_SECONDS * (ease1 - ease0)
+        if distance > 0:
+            self._move_delta(self._sidestep_dir * distance, campus)
+        if self._sidestep_elapsed >= self._sidestep_duration:
+            self._sidestep_elapsed = 0.0
+            self._sidestep_duration = 0.0
+            self._sidestep_dir.update(0, 0)
+            self._sidestep_stationary = False
+        return True
 
     def _wall_normal(self, contact, campus, direction=None):
         """Estimate the local collision boundary, including oblique SVG edges.
@@ -62,12 +121,19 @@ class Player:
             return None
         return normal
 
-    def move(self, direction, dt, campus, sprint=False):
+    def move(self, direction, dt, campus, sprint=False, *, speed_scale=1.0):
         self.elevation = getattr(campus, "elevation", "ground")
         direction = pygame.Vector2(direction)
         if not direction.length_squared():
             return
-        delta = direction.normalize() * self.speed * (1.65 if sprint else 1) * min(max(dt, 0), 0.1)
+        delta = (direction.normalize() * self.speed * max(0.05, float(speed_scale))
+                 * (1.65 if sprint else 1) * min(max(dt, 0), 0.1))
+        self._move_delta(delta, campus)
+
+    def _move_delta(self, delta, campus):
+        delta = pygame.Vector2(delta)
+        if not delta.length_squared():
+            return
         # Small steps prevent tunneling. Project the remaining movement onto the
         # local wall tangent; do not redirect the entire speed along the wall.
         steps = max(1, math.ceil(delta.length() / 2))

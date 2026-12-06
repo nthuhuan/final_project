@@ -5,11 +5,23 @@ from pathlib import Path
 
 SETTINGS_PATH = Path(__file__).resolve().parents[1] / "map-settings.json"
 DEFAULT_FOLLOW_ZOOM = 6.0
+DEFAULT_INDOOR_SCALE = 2.5
+MIN_INDOOR_SCALE = 0.5
+MAX_INDOOR_SCALE = 6.0
 DEFAULT_MOVE_SPEED = 87.75
 DEFAULT_FOREST_COVERAGE = 0.65
 DEFAULT_UI_SCALE = 1.4
 MIN_UI_SCALE = 0.5
 MAX_UI_SCALE = 3.0
+DEFAULT_TEXT_SCALE = 1.2
+MIN_TEXT_SCALE = 0.5
+MAX_TEXT_SCALE = 2.5
+DEFAULT_PLAYER_SCALE = 1.4
+MIN_PLAYER_SCALE = 0.5
+MAX_PLAYER_SCALE = 3.0
+DEFAULT_OCCLUDER_OPACITY = 0.35
+MIN_OCCLUDER_OPACITY = 0.0
+MAX_OCCLUDER_OPACITY = 1.0
 
 
 def _load_value(key, default, filename):
@@ -34,6 +46,17 @@ def load_follow_zoom(filename=SETTINGS_PATH):
     return _load_positive_number("follow_zoom", DEFAULT_FOLLOW_ZOOM, filename)
 
 
+def load_indoor_scale(filename=SETTINGS_PATH):
+    """Unified indoor magnification factor relative to outdoor map.svg scale."""
+    value = _load_value("indoor_scale", DEFAULT_INDOOR_SCALE, filename)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not MIN_INDOOR_SCALE <= value <= MAX_INDOOR_SCALE):
+        raise ValueError(
+            f"地圖設定 {filename} 的 indoor_scale 必須是 {MIN_INDOOR_SCALE} 到 {MAX_INDOOR_SCALE} 之間的有限數字。"
+        )
+    return float(value)
+
+
 def load_move_speed(filename=SETTINGS_PATH):
     """World units per second; legacy settings keep their original speed."""
     return _load_positive_number("move_speed", DEFAULT_MOVE_SPEED, filename)
@@ -55,5 +78,38 @@ def load_ui_scale(filename=SETTINGS_PATH):
             or not math.isfinite(value) or not MIN_UI_SCALE <= value <= MAX_UI_SCALE):
         raise ValueError(
             f"地圖設定 {filename} 的 ui_scale 必須是 {MIN_UI_SCALE} 到 {MAX_UI_SCALE} 之間的有限數字。"
+        )
+    return float(value)
+
+
+def load_text_scale(filename=SETTINGS_PATH):
+    """Font size multiplier for HUD, dialogs, phone, and map labels."""
+    value = _load_value("text_scale", DEFAULT_TEXT_SCALE, filename)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not MIN_TEXT_SCALE <= value <= MAX_TEXT_SCALE):
+        raise ValueError(
+            f"地圖設定 {filename} 的 text_scale 必須是 {MIN_TEXT_SCALE} 到 {MAX_TEXT_SCALE} 之間的有限數字。"
+        )
+    return float(value)
+
+
+def load_player_scale(filename=SETTINGS_PATH):
+    """Visual scale multiplier for character sprites without changing collision."""
+    value = _load_value("player_scale", DEFAULT_PLAYER_SCALE, filename)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not MIN_PLAYER_SCALE <= value <= MAX_PLAYER_SCALE):
+        raise ValueError(
+            f"地圖設定 {filename} 的 player_scale 必須是 {MIN_PLAYER_SCALE} 到 {MAX_PLAYER_SCALE} 之間的有限數字。"
+        )
+    return float(value)
+
+
+def load_occluder_opacity(filename=SETTINGS_PATH):
+    """Opacity (0..1) applied to a single building or tree occluding the player."""
+    value = _load_value("occluder_opacity", DEFAULT_OCCLUDER_OPACITY, filename)
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or not MIN_OCCLUDER_OPACITY <= value <= MAX_OCCLUDER_OPACITY):
+        raise ValueError(
+            f"地圖設定 {filename} 的 occluder_opacity 必須是 {MIN_OCCLUDER_OPACITY} 到 {MAX_OCCLUDER_OPACITY} 之間的有限數字。"
         )
     return float(value)

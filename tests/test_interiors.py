@@ -515,8 +515,9 @@ class FoodCourtSceneTests(unittest.TestCase):
         for point in group:
             identifier, x, y = expected[point.get(label)]
             self.assertEqual(point.get("id"), identifier)
-            self.assertAlmostEqual(float(point.get("cx")), x)
-            self.assertAlmostEqual(float(point.get("cy")), y)
+            self.assertTrue(point.get("d"))
+            center = self.indoor.checkpoints[identifier].center
+            self.assertLess(center.distance_to((x, y)), 20)
 
     def run_game(self, arguments, events, pressed=None, first=None, atm=None):
         """Run real SDL event handling; rendering itself has a separate test."""

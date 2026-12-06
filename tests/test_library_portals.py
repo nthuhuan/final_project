@@ -27,14 +27,6 @@ from nthu_quest.scenes import ACTION_POINTS, INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 
 LIBRARY = tuple(f"library-{n}f" for n in range(1, 7))
-STAIRS = (
-    ("library-1f", "圖書館2樓", "library-2f", "圖書館1樓"),
-    ("library-2f", "圖書館3樓", "library-3f", "圖書館2樓"),
-    ("library-3f", "圖書館4樓", "library-4f", "圖書館3樓"),
-    ("library-4f", "圖書館5樓", "library-5f", "圖書館4樓"),
-    ("library-5f", "圖書館6樓1", "library-6f", "圖書館5樓1"),
-    ("library-5f", "圖書館6樓2", "library-6f", "圖書館5樓2"),
-)
 
 
 class LibraryPortalTests(unittest.TestCase):
@@ -90,7 +82,7 @@ class LibraryPortalTests(unittest.TestCase):
         while manager.selected_floor != desired:
             manager.move_floor_selection(1)
 
-    def test_all_22_indoor_markers_have_safe_scene_qualified_landings(self):
+    def test_all_10_indoor_markers_have_safe_scene_qualified_landings(self):
         manager = self.manager()
         count = 0
         for scene in ("learning-center-1f", *LIBRARY):
@@ -105,7 +97,7 @@ class LibraryPortalTests(unittest.TestCase):
                     self.assertTrue(self.maps[scene].can_stand(spawn, self.radius))
                     self.assertTrue(point.touches(spawn, self.radius))
                     count += 1
-        self.assertEqual(count, 22)
+        self.assertEqual(count, 10)
         shared = set.intersection(*(set(self.maps[scene].checkpoints) for scene in LIBRARY))
         self.assertTrue(shared)
         for identifier in shared:
@@ -126,23 +118,6 @@ class LibraryPortalTests(unittest.TestCase):
             self.place(manager, "learning-center-1f", other)
             self.assertTrue(self.press(manager)); self.landed(manager, "campus", other)
             self.assertFalse(p.touches(manager.player.position, self.radius))
-
-    def test_each_stair_returns_at_its_reciprocal_marker(self):
-        manager = self.manager()
-        for source, marker, destination, reciprocal in STAIRS:
-            for first, name, last, arrival in ((source, marker, destination, reciprocal),
-                                               (destination, reciprocal, source, marker)):
-                with self.subTest(source=first, marker=name):
-                    self.place(manager, first, name)
-                    self.assertTrue(self.press(manager)); self.landed(manager, last, arrival)
-
-    def test_the_two_5f_6f_routes_have_distinct_landings(self):
-        manager = self.manager(); landings = []
-        for suffix in ("1", "2"):
-            self.place(manager, "library-5f", "圖書館6樓"+suffix)
-            self.assertTrue(self.press(manager)); self.landed(manager, "library-6f", "圖書館5樓"+suffix)
-            landings.append(manager.player.position.copy())
-        self.assertGreater(landings[0].distance_to(landings[1]), 500)
 
     def test_library_elevators_connect_all_30_directions_without_fengyun(self):
         manager = self.manager()
@@ -196,7 +171,7 @@ class LibraryPortalTests(unittest.TestCase):
         missing = {s: m for s, m in self.interiors.items() if s != "library-6f"}
         with self.assertRaisesRegex(ValueError, "缺少樓層地圖"):
             self.manager(missing)
-        for scene, name in (("library-5f", "圖書館6樓2"), ("learning-center-1f", "圖書館")):
+        for scene, name in (("library-5f", "選擇樓層"), ("learning-center-1f", "圖書館")):
             broken = copy.copy(self.maps[scene]); point = self.point(broken, name)
             broken.checkpoints = {**broken.checkpoints, "duplicate":
                                   Checkpoint("duplicate", name, point.mask, point.bounds.copy())}
@@ -253,8 +228,9 @@ class LibraryPortalTests(unittest.TestCase):
 
     def test_travel_preserves_all_authored_svgs_and_settings(self):
         manager = self.manager()
-        for source, marker, _, _ in STAIRS:
-            self.place(manager, source, marker); self.assertTrue(self.press(manager))
+        self.place(manager, "learning-center-1f", "圖書館"); self.assertTrue(self.press(manager))
+        self.place(manager, "library-1f", "選擇樓層"); self.assertTrue(self.press(manager))
+        self.choose(manager, "library-6f"); self.assertTrue(self.press(manager))
         self.assertEqual({p:hashlib.sha256(p.read_bytes()).hexdigest() for p in self.assets}, self.hashes)
 
     def test_library_walk_on_stairs_are_aligned_and_climb_1f_to_6f_and_back(self):

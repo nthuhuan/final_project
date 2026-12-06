@@ -15,6 +15,12 @@ class Camera:
     def toggle(self):
         self.overview = not self.overview
 
+    def toggle_instant(self):
+        """Switch immediately between follow and overview without zoom animation."""
+        self.overview = not self.overview
+        self.blend = float(self.overview)
+        self.velocity = 0.0
+
     def update(self, dt):
         # Exact critically damped spring: smooth reversals, no overshoot and
         # consistent animation timing at different frame rates.

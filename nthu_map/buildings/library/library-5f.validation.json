@@ -6565,9 +6565,6 @@
     "information_islands": 1
   },
   "required_checkpoint_names": [
-    "圖書館4樓",
-    "圖書館6樓1",
-    "圖書館6樓2",
     "選擇樓層"
   ]
 }

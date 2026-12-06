@@ -5,7 +5,8 @@ import pygame
 
 from .scenes import SERVICE_POINTS
 from .navigation import Navigator
-from .course import CLASS_SCENE, LECTURE, AFTER_CLASS_STORY, classroom_seat
+from .portals import box_touches, make_interaction_box
+from .course import CLASS_SCENE, LECTURE, AFTER_CLASS_STORY, classroom_seat, classroom_seats
 from .payment_kiosk import PaymentKiosk
 from .dorm import ROOM_SCENE, desk_position
 
@@ -16,6 +17,8 @@ class Interaction:
     name: str
     position: pygame.Vector2
     point: object = None
+    box: tuple = None
+    data: object = None
 
 
 class WorldActions:
@@ -28,8 +31,15 @@ class WorldActions:
         self.navigator = Navigator(scenes)
         self.kiosk = PaymentKiosk(self)
         self.desk = desk_position(scenes)
+        self.seats = classroom_seats(scenes)
         self.seat, self.seat_chair = classroom_seat(scenes)
         self.seated_in_class = False
+
+    def nearest_seat(self, position=None):
+        if not self.seats:
+            return None
+        origin = self.scenes.player.position if position is None else pygame.Vector2(position)
+        return min(self.seats, key=lambda seat: origin.distance_squared_to(seat.approach))
 
     def _navigation_target(self):
         p, s, e = self.progress, self.scenes, self.progress.english
@@ -39,6 +49,9 @@ class WorldActions:
             return ROOM_SCENE, self.desk, "禮齋 103 · 左下角 2 床書桌"
         if p.tracked == "campus" and not p.first.completed:
             if s.scene == CLASS_SCENE:
+                nearest = self.nearest_seat()
+                if nearest is not None:
+                    return CLASS_SCENE, nearest.approach, "空座位 · 坐下聽課"
                 return (CLASS_SCENE, self.seat, "空座位 · 坐下聽課") if self.seat is not None else None
             points = s.maps.get(CLASS_SCENE)
             if points is None:
@@ -82,10 +95,17 @@ class WorldActions:
 
     def candidates(self):
         s, p = self.scenes, self.progress
+        scale = max(0.5, getattr(s, "active_visual_scale", getattr(s, "active_scale", 1.0))) if s.indoors else 1.0
         if s.scene == ROOM_SCENE and self.desk is not None:
-            yield Interaction("desk", "我的書桌（左下角・2 床）", self.desk)
-        if s.scene == CLASS_SCENE and not p.first.completed and self.seat is not None:
-            yield Interaction("class", "空座位", self.seat)
+            yield Interaction("desk", "我的書桌（左下角・2 床）", self.desk,
+                              box=make_interaction_box(self.desk, scale=scale))
+        if s.scene == CLASS_SCENE and not p.first.completed:
+            if self.seats:
+                for seat in self.seats:
+                    yield Interaction("class", "空座位", seat.approach, box=seat.box, data=seat)
+            elif self.seat is not None:
+                yield Interaction("class", "空座位", self.seat,
+                                  box=make_interaction_box(self.seat, width=16.0, height=12.0, scale=scale))
         names = {
             "li-dorm-1f": {"二區服務中心": "parcel"},
             "library-1f": {"影印機": "printer"},
@@ -101,17 +121,24 @@ class WorldActions:
             if point is not None:
                 yield Interaction(code, name, s.action_positions[s.scene, name], point)
         if s.scene == "campus" and "atm" in p.started:
-            yield Interaction("atm", "郵局 ATM", s.campus.atms["郵局"].entrance)
+            atm_pos = s.campus.atms["郵局"].entrance
+            yield Interaction("atm", "郵局 ATM", atm_pos, box=make_interaction_box(atm_pos, scale=1.0))
 
     def nearby(self):
         s = self.scenes
         if not s.active_map.can_stand(s.player.position, s.player.radius):
             return None
         matches = []
+        scale = max(1.0, getattr(s, "active_scale", 1.0)) if s.indoors else 1.0
         for action in self.candidates():
-            reach = 14 if action.id == "class" else 8
-            touching = (action.point.touches(s.player.position, s.player.radius) if action.point is not None else
-                        s.player.position.distance_to(action.position) <= reach)
+            reach = (14 if action.id == "class" else 8) * scale
+            if action.box is not None:
+                touching = (box_touches(action.box, s.player.position, s.player.radius)
+                            or (action.point is not None and action.point.touches(s.player.position, s.player.radius)))
+            elif action.point is not None:
+                touching = action.point.touches(s.player.position, s.player.radius)
+            else:
+                touching = s.player.position.distance_to(action.position) <= reach
             if touching and s.active_map.can_move(s.player.position, action.position, s.player.radius):
                 matches.append(action)
         return min(matches, key=lambda action: s.player.position.distance_squared_to(action.position), default=None)
@@ -208,7 +235,7 @@ class WorldActions:
                      "這裡是學生證發卡中心，完成掛失、繳費並等製卡完成後，可以憑收據來領取新卡。",
                      "發卡中心人員", "security_staff")
         elif action.id == "class":
-            self.show_class()
+            self.show_class(action.data)
         elif action.id == "notebook_pickup":
             self.present("水木書苑", p.pickup_notebook())
         elif action.id == "notebook_return":
@@ -249,12 +276,33 @@ class WorldActions:
         self.seated_in_class = False
         self.progress.repair.transition(self.progress, origin, self.scenes.scene)
 
-    def show_class(self):
+    def _matching_seat(self, preferred=None):
+        s = self.scenes
+        if not self.seats:
+            if self.seat is None:
+                return None
+            seat_reach = 14 * max(1.0, getattr(s, "active_scale", 1.0))
+            return self.seat_chair if s.player.position.distance_to(self.seat) <= seat_reach else None
+        candidates = [preferred] if preferred is not None else []
+        candidates.extend(seat for seat in self.seats if seat is not preferred)
+        matched = [
+            seat for seat in candidates
+            if box_touches(seat.box, s.player.position, s.player.radius)
+            and s.active_map.can_move(s.player.position, seat.approach, s.player.radius)
+        ]
+        if not matched:
+            return None
+        return min(matched, key=lambda seat: s.player.position.distance_squared_to(seat.approach))
+
+    def show_class(self, seat=None):
         s, p = self.scenes, self.progress
         if s.scene != CLASS_SCENE or p.first.completed or not s.active_map.can_stand(s.player.position, s.player.radius):
             return False
-        if self.seat is not None and s.player.position.distance_to(self.seat) > 14:
+        chosen = self._matching_seat(seat)
+        if chosen is None:
             return False
+        if hasattr(chosen, "chair_pos"):
+            self.seat_chair = chosen.chair_pos
         self.seated_in_class = True
         if self.on_sit is not None:
             self.on_sit()
@@ -264,16 +312,16 @@ class WorldActions:
 
         def acknowledge():
             if (not s.active_map.can_stand(s.player.position, s.player.radius) or
-                    (self.seat is not None and s.player.position.distance_to(self.seat) > 14) or
+                    self._matching_seat(chosen if hasattr(chosen, "box") else None) is None or
                     not p.acknowledge_class(s.scene, index)):
                 self.seated_in_class = False
-                self.say("中文課", "先回劉炯朗館 125 教室的空座位坐下繼續聽課吧，剛剛聽完的部分都有記下來。",
+                self.say("中文課", "先回劉炯朗館 125 教室的任意空座位坐下繼續聽課吧，剛剛聽完的部分都有記下來。",
                          "我（內心）", "protagonist")
             elif p.first.completed:
                 self.seated_in_class = False
                 self.say("下課後的打算", AFTER_CLASS_STORY, "我（內心）", "protagonist")
             else:
-                self.show_class()
+                self.show_class(chosen if hasattr(chosen, "box") else None)
 
         label = "聽完說明，準備下課" if index == len(LECTURE)-1 else "聽完這段，繼續上課"
         self.say(

@@ -84,9 +84,9 @@ class General2PortalTests(unittest.TestCase):
                     mask = mask.overlap_mask(floor.walkable, (-dx, -dy))
         return mask
 
-    def test_all_fifteen_active_indoor_points_have_safe_landings(self):
+    def test_all_nine_active_indoor_points_have_safe_landings(self):
         manager = self.manager()
-        for scene, count in zip(FLOORS, (9, 6)):
+        for scene, count in zip(FLOORS, (6, 3)):
             self.assertEqual(sum(s == scene for s, _ in manager.portal_spawns), count)
             for name in (p.name for p in self.interiors[scene].checkpoints.values()
                          if p.name not in ACTION_POINTS.get(scene, set())):
@@ -106,15 +106,6 @@ class General2PortalTests(unittest.TestCase):
                 self.assertFalse(manager.press_space())
                 self.assertTrue(self.press(manager))
                 self.landed(manager, "campus", name)
-
-    def test_all_three_stairs_pair_by_suffix_in_both_directions(self):
-        for number in (1, 2, 3):
-            manager = self.manager()
-            self.place(manager, FLOORS[0], f"第二綜合大樓2樓{number}")
-            self.assertTrue(self.press(manager))
-            self.landed(manager, FLOORS[1], f"第二綜合大樓1樓{number}")
-            self.assertTrue(self.press(manager))
-            self.landed(manager, FLOORS[0], f"第二綜合大樓2樓{number}")
 
     def test_elevators_keep_the_same_shaft_in_all_six_directions(self):
         for source, destination in (FLOORS, FLOORS[::-1]):
@@ -167,10 +158,10 @@ class General2PortalTests(unittest.TestCase):
         second = self.eligible(self.interiors[FLOORS[1]])
         left = second.connected_component(position(FLOORS[1], "選擇樓層2"))
         right = second.connected_component(position(FLOORS[1], "選擇樓層1"))
-        for name in ("選擇樓層2", "選擇樓層3", "第二綜合大樓1樓3"):
+        for name in ("選擇樓層2", "選擇樓層3"):
             self.assertTrue(left.get_at(position(FLOORS[1], name)), name)
             self.assertFalse(right.get_at(position(FLOORS[1], name)), name)
-        for name in ("選擇樓層1", "第二綜合大樓1樓1", "第二綜合大樓1樓2"):
+        for name in ("選擇樓層1",):
             self.assertTrue(right.get_at(position(FLOORS[1], name)), name)
             self.assertFalse(left.get_at(position(FLOORS[1], name)), name)
 
@@ -199,7 +190,7 @@ class General2PortalTests(unittest.TestCase):
                 self.manager({scene: floor})
 
     def test_missing_duplicate_and_unknown_active_points_are_rejected(self):
-        for name in ("選擇樓層3", "第二綜合大樓1樓3"):
+        for name in ("選擇樓層3", "選擇樓層1"):
             broken = copy.copy(self.interiors[FLOORS[1]])
             broken.checkpoints = {key: p for key, p in broken.checkpoints.items() if p.name != name}
             with self.subTest(missing=name), self.assertRaisesRegex(ValueError, "缺少互動點"):
@@ -380,7 +371,9 @@ class General2PortalTests(unittest.TestCase):
     def test_travel_never_changes_authored_maps_or_settings(self):
         manager = self.manager()
         for number in (1, 2, 3):
-            self.place(manager, FLOORS[0], f"第二綜合大樓2樓{number}")
+            self.place(manager, FLOORS[0], f"選擇樓層{number}")
+            self.press(manager)
+            manager.move_floor_selection(1)
             self.press(manager)
         self.assertEqual({p: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.assets}, self.hashes)
 

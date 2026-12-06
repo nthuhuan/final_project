@@ -108,9 +108,9 @@ class FengyunPortalTests(unittest.TestCase):
     def test_every_authored_fengyun_marker_has_a_safe_landing_and_qualified_identity(self):
         manager = self.manager()
         expected = {
-            "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層", "水木書苑"},
-            "fengyun-2f": {"風雲樓1樓", "風雲樓3樓", "選擇樓層"},
-            "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
+            "fengyun-1f": {"風雲樓1", "選擇樓層", "水木書苑"},
+            "fengyun-2f": {"選擇樓層"},
+            "fengyun-3f": {"風雲樓2", "選擇樓層"},
             "fengyun-bookshop": {"水木書苑"},
         }
         for scene, floor in self.floors.items():
@@ -158,30 +158,16 @@ class FengyunPortalTests(unittest.TestCase):
                 self.assertTrue(self.fresh_space(manager))
                 self.assert_landed(manager, "campus", exterior_name)
 
-    def test_stairs_arrive_at_the_reciprocal_marker_in_both_directions(self):
-        routes = (("fengyun-1f", "風雲樓2樓", "fengyun-2f", "風雲樓1樓"),
-                  ("fengyun-2f", "風雲樓1樓", "fengyun-1f", "風雲樓2樓"),
-                  ("fengyun-2f", "風雲樓3樓", "fengyun-3f", "風雲樓2樓"),
-                  ("fengyun-3f", "風雲樓2樓", "fengyun-2f", "風雲樓3樓"))
-        for source, marker, destination, reciprocal in routes:
-            with self.subTest(source=source, destination=destination):
-                manager = self.manager()
-                self.enter_floor(manager, source)
-                self.place(manager, marker)
-                self.assertTrue(self.fresh_space(manager))
-                self.assert_landed(manager, destination, reciprocal)
-
-    def test_enter_first_floor_climb_to_third_and_leave_at_external_entrance_two(self):
+    def test_enter_first_floor_take_elevator_to_third_and_leave_at_external_entrance_two(self):
         manager = self.manager()
         self.place(manager, "風雲樓1")
         self.assertTrue(self.fresh_space(manager))
         self.assert_landed(manager, "fengyun-1f", "風雲樓1")
-        self.place(manager, "風雲樓2樓")
+        self.place(manager, "選擇樓層")
         self.assertTrue(self.fresh_space(manager))
-        self.assert_landed(manager, "fengyun-2f", "風雲樓1樓")
-        self.place(manager, "風雲樓3樓")
+        self.choose(manager, "fengyun-3f")
         self.assertTrue(self.fresh_space(manager))
-        self.assert_landed(manager, "fengyun-3f", "風雲樓2樓")
+        self.assert_landed(manager, "fengyun-3f", "選擇樓層")
         self.place(manager, "風雲樓2")
         self.assertTrue(self.fresh_space(manager))
         self.assert_landed(manager, "campus", "風雲樓2")
@@ -313,10 +299,10 @@ class FengyunPortalTests(unittest.TestCase):
     def test_missing_or_duplicate_fengyun_markers_report_an_error(self):
         broken = copy.copy(self.floors["fengyun-2f"])
         broken.checkpoints = {identifier: point for identifier, point in broken.checkpoints.items()
-                              if point.name != "風雲樓1樓"}
+                              if point.name != "選擇樓層"}
         with self.assertRaises(ValueError):
             self.manager(floors={**self.floors, "fengyun-2f": broken})
-        for name in ("風雲樓2樓", "選擇樓層"):
+        for name in ("風雲樓1", "選擇樓層"):
             broken = copy.copy(self.floors["fengyun-1f"])
             original = self.point(broken, name)
             duplicate = Checkpoint("duplicate-marker", name, original.mask, original.bounds.copy())

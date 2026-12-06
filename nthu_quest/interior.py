@@ -141,8 +141,11 @@ class IndoorRenderer:
 
     STAIR_DIM_COLOR = (25, 43, 37)
 
-    def __init__(self, interior):
+    def __init__(self, interior, *, text_scale=1.0, player_scale=1.0, world_scale=1.0):
         self.interior = interior
+        self.text_scale = max(0.5, float(text_scale))
+        self.player_scale = max(0.5, float(player_scale))
+        self.world_scale = max(0.5, float(world_scale))
         self.font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
         self.fonts = {}
         self.text_images = {}
@@ -182,18 +185,21 @@ class IndoorRenderer:
             self.text_images[key] = self.fonts[pixels].render(label["text"], True, label["color"])
         return self.text_images[key]
 
-    def _draw_labels(self, screen, zoom, origin, viewport):
+    def _draw_labels(self, screen, zoom, origin, viewport, *, overview=None):
+        is_overview = (zoom < 2) if overview is None else bool(overview)
+        effective_zoom = zoom * math.sqrt(self.world_scale)
         occupied = []
         for group in self.label_groups:
             group = [label for label in group if label["text"] not in self.hidden_labels]
             if not group:
                 continue
-            pixels = max(14 if group[0]["kind"] == "area" else 10,
-                         min(28 if group[0]["kind"] == "area" else 24,
-                             round(group[0]["size"]*zoom)))
+            min_px = max(8, round((14 if group[0]["kind"] == "area" else 10) * self.text_scale))
+            max_px = max(min_px, round((28 if group[0]["kind"] == "area" else 24) * self.text_scale))
+            pixels = max(min_px, min(max_px, round(group[0]["size"]*effective_zoom*self.text_scale)))
             faces = [self._text(label, pixels) for label in group]
             center_y = sum(label["point"][1] for label in group)/len(group)
-            spacing = max(pixels+2, (group[-1]["point"][1]-group[0]["point"][1])*zoom/max(1, len(group)-1))
+            line_h = max((face.get_height() for face in faces), default=pixels)
+            spacing = max(line_h+2, (group[-1]["point"][1]-group[0]["point"][1])*zoom/max(1, len(group)-1))
             rects = []
             for index, (label, face) in enumerate(zip(group, faces)):
                 point = pygame.Vector2(label["point"][0], center_y)*zoom+origin
@@ -212,10 +218,10 @@ class IndoorRenderer:
                 continue
             # On the full map, preserve clear larger landmarks rather than
             # allowing a dense group of screen-size text to cover its neighbors.
-            if zoom < 2 and any(area.inflate(4, 2).colliderect(other) for other in occupied):
+            if is_overview and any(area.inflate(4, 2).colliderect(other) for other in occupied):
                 continue
             occupied.append(area)
-            if zoom < 2 and sum(pygame.Color(group[0]["color"])[:3]) > 600:
+            if is_overview and sum(pygame.Color(group[0]["color"])[:3]) > 600:
                 # A multi-line shop name needs more screen height than its
                 # tiny full-map sign. Extend the existing sign color behind
                 # the text instead of leaving pale lettering over floor tiles.
@@ -271,7 +277,9 @@ class IndoorRenderer:
                 veil.set_alpha(alpha)
                 screen.blit(veil, rect.topleft)
 
-    def draw(self, screen, camera, position, viewport, player_image=None):
+    def draw(self, screen, camera, position, viewport, player_image=None, *, afterimages=None):
+        if afterimages is None:
+            afterimages = getattr(self, "afterimages", None)
         zoom, origin = camera.transform(self.interior.size, position, viewport,
                                         overview_bounds=self.interior.overview_bounds)
         corner = (pygame.Vector2(viewport.topleft)-origin)/zoom*ART_SCALE
@@ -284,20 +292,27 @@ class IndoorRenderer:
         screen.fill("#253d35", viewport)
         if source.w and source.h:
             factor = zoom/ART_SCALE
-            image = pygame.transform.scale(self.interior.art_surface.subsurface(source),
-                    (max(1, round(source.w*factor)), max(1, round(source.h*factor))))
+            scaled_size = (max(1, round(source.w*factor)), max(1, round(source.h*factor)))
+            sub = self.interior.art_surface.subsurface(source)
+            image = (pygame.transform.smoothscale(sub, scaled_size) if factor < 1.0
+                     else pygame.transform.scale(sub, scaled_size))
             target = origin+pygame.Vector2(source.topleft)*factor
             screen.blit(image, (round(target.x), round(target.y)))
-        self._draw_labels(screen, zoom, origin, viewport)
+        is_overview = bool(getattr(camera, "overview", False) or getattr(camera, "blend", 0.0) > 0.5)
+        self._draw_labels(screen, zoom, origin, viewport, overview=is_overview)
         dim_state = self.stair_dim_state(position, camera)
         if dim_state is not None:
             self._draw_stair_dim(screen, dim_state[0], dim_state[1], zoom, origin, viewport)
-        actors = list(self.npcs)
+        actors = [(pos, img, 1) for pos, img in self.npcs]
+        if afterimages:
+            for ghost_pos, ghost_image in afterimages:
+                actors.append((ghost_pos, ghost_image, 0))
         if player_image is not None:
-            actors.append((position, player_image))
-        actors.sort(key=lambda item: item[0][1])
-        for actor_pos, actor_image in actors:
-            factor = max(zoom/ART_SCALE, 12/actor_image.get_height())
+            actors.append((position, player_image, 2))
+        actors.sort(key=lambda item: (item[0][1], item[2]))
+        for actor_pos, actor_image, _ in actors:
+            factor = max(zoom*self.world_scale/ART_SCALE*self.player_scale,
+                         12*self.player_scale/actor_image.get_height())
             actor = pygame.transform.scale(actor_image, (max(1, round(actor_image.get_width()*factor)),
                                                          max(1, round(actor_image.get_height()*factor))))
             feet = pygame.Vector2(actor_pos)*zoom+origin

@@ -5,6 +5,37 @@ import math
 
 import pygame
 
+INTERACTION_BOX_WIDTH = 14.0
+INTERACTION_BOX_HEIGHT = 10.0
+
+
+def make_interaction_box(center, *, width=INTERACTION_BOX_WIDTH, height=INTERACTION_BOX_HEIGHT,
+                         scale=1.0, min_bounds=None):
+    """Build a world-space rectangular trigger box centered on an interaction point."""
+    s = max(0.5, float(scale))
+    w = max(1.0, float(width) * s)
+    h = max(1.0, float(height) * s)
+    cx, cy = float(center[0]), float(center[1])
+    left, top = cx - w / 2.0, cy - h / 2.0
+    right, bottom = cx + w / 2.0, cy + h / 2.0
+    if min_bounds is not None:
+        left = min(left, float(min_bounds.left))
+        top = min(top, float(min_bounds.top))
+        right = max(right, float(min_bounds.right))
+        bottom = max(bottom, float(min_bounds.bottom))
+    return (left, top, right - left, bottom - top)
+
+
+def box_touches(box, position, radius=0.0):
+    """Return True when the player's collision disk overlaps a world-space box."""
+    left, top, width, height = box
+    px, py = float(position[0]), float(position[1])
+    cx = max(left, min(px, left + width))
+    cy = max(top, min(py, top + height))
+    dx, dy = px - cx, py - cy
+    r = max(0.0, float(radius))
+    return dx * dx + dy * dy <= r * r + 1e-9
+
 
 @dataclass
 class Checkpoint:

@@ -7,7 +7,6 @@
   "no_checkpoints": false,
   "required_checkpoint_names": [
     "風雲樓1",
-    "風雲樓2樓",
     "選擇樓層",
     "水木書苑"
   ],

@@ -4270,8 +4270,6 @@
     "information_islands": 1
   },
   "required_checkpoint_names": [
-    "圖書館2樓",
-    "圖書館4樓",
     "選擇樓層"
   ]
 }

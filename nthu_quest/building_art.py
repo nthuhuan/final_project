@@ -451,6 +451,7 @@ def building_props(shape):
     props = []
     mask = _native_mask(shape.mask)
     roof = _roof(mask, rings, profile, shape.id)
+    occluder = ("building", shape.id)
     # Short edge panels vary their depth with the supporting ground edge.
     for edge_index, (a, b, normal) in enumerate(_front_edges(rings, height)):
         length = a.distance_to(b)
@@ -470,7 +471,7 @@ def building_props(shape):
                        special_flags=pygame.BLEND_RGBA_MULT)
             rect.move_ip(round(origin.x), round(origin.y))
             depth = shape.bounds.y+(first.y+last.y)/(2*ART_SCALE)
-            props.append(Prop(image, rect, depth, "building-wall"))
+            props.append(Prop(image, rect, depth, "building-wall", occluder_id=occluder))
     # A strip's depth belongs to its unraised footprint row, not its screen Y.
     for y in range(0, roof.get_height(), 3):
         region = pygame.Rect(0, y, roof.get_width(), min(3, roof.get_height()-y))
@@ -479,5 +480,5 @@ def building_props(shape):
             continue
         rect = strip.get_rect(topleft=(round(origin.x)-2, round(origin.y)+y-height))
         props.append(Prop(strip, rect, shape.bounds.y+(y+region.height)/ART_SCALE,
-                          "building-roof"))
+                          "building-roof", occluder_id=occluder))
     return props

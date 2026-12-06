@@ -5,3 +5,4 @@ __pycache__/
 artifacts/
 savegame.json
 user-settings.json
+live_state.json

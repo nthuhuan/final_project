@@ -6280,8 +6280,6 @@
     "information_islands": 1
   },
   "required_checkpoint_names": [
-    "圖書館5樓1",
-    "圖書館5樓2",
     "選擇樓層"
   ]
 }

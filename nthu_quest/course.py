@@ -35,17 +35,18 @@ CLASSMATE_CHAIRS = (
 )
 
 
-def classroom_seat(scenes):
-    """Return (standable_approach, chair_visual_pos) for the protagonist's empty seat."""
-    room = scenes.maps.get(CLASS_SCENE)
-    if room is None:
-        return None, None
-    bounds = next((b for identifier, b in room.geometry_bounds if identifier == SEAT_ID), None)
-    if bounds is None:
-        raise ValueError("劉炯朗館 125 室找不到上課空座位。")
+@dataclass(frozen=True)
+class ClassroomSeat:
+    chair_id: str
+    approach: pygame.Vector2
+    chair_pos: pygame.Vector2
+    bounds: tuple
+    box: tuple
+
+
+def _seat_from_bounds(room, chair_id, bounds, radius):
     x0, y0, x1, y1 = bounds
     chair_pos = pygame.Vector2((x0 + x1) / 2 + 1, y1 + 1)
-    radius = scenes.player.radius
     candidates = [
         pygame.Vector2(x0 - radius - 4, (y0 + y1) / 2),
         pygame.Vector2((x0 + x1) / 2, y0 - radius - 4),
@@ -53,10 +54,57 @@ def classroom_seat(scenes):
     for offset in range(18):
         candidates.append(pygame.Vector2(x0 - radius - 4 - offset, (y0 + y1) / 2))
         candidates.append(pygame.Vector2((x0 + x1) / 2, y0 - radius - 4 - offset))
-    for point in candidates:
-        if room.can_stand(point, radius):
-            return point, chair_pos
-    raise ValueError("劉炯朗館 125 室空座位旁沒有安全站立位置。")
+    approach = next((point for point in candidates if room.can_stand(point, radius)), None)
+    if approach is None:
+        return None
+    # Rectangular trigger box covers both the chair and the aisle directly behind it
+    # without overlapping neighboring rows or the paired seat beside it.
+    left = min(x0 - 18.0, approach.x - 6.0)
+    top = y0 - 4.0
+    right = x1 + 4.0
+    bottom = y1 + 4.0
+    box = (left, top, right - left, bottom - top)
+    return ClassroomSeat(chair_id, approach, chair_pos, bounds, box)
+
+
+def classroom_seats(scenes):
+    """Return all unoccupied student chairs in R125 that have a standable approach."""
+    room = scenes.maps.get(CLASS_SCENE)
+    if room is None:
+        return []
+    occupied = {chair_id for chair_id, _ in CLASSMATE_CHAIRS}
+    bounds_by_id = dict(room.geometry_bounds)
+    chair_ids = [
+        el.get("id") for el in room.root.iter()
+        if el.get("data-kind") == "student-chair" and el.get("id") and el.get("id") not in occupied
+    ]
+    if not chair_ids:
+        chair_ids = [
+            identifier for identifier, _ in room.geometry_bounds
+            if identifier.endswith(("-chair-1", "-chair-2")) and identifier not in occupied
+        ]
+    radius = scenes.player.radius
+    seats = []
+    for chair_id in chair_ids:
+        bounds = bounds_by_id.get(chair_id)
+        if bounds is None:
+            continue
+        seat = _seat_from_bounds(room, chair_id, bounds, radius)
+        if seat is not None:
+            seats.append(seat)
+    return seats
+
+
+def classroom_seat(scenes):
+    """Return (standable_approach, chair_visual_pos) for the default empty seat."""
+    room = scenes.maps.get(CLASS_SCENE)
+    if room is None:
+        return None, None
+    seats = classroom_seats(scenes)
+    chosen = next((seat for seat in seats if seat.chair_id == SEAT_ID), seats[0] if seats else None)
+    if chosen is None:
+        raise ValueError("劉炯朗館 125 室找不到可用的上課空座位。")
+    return chosen.approach, chosen.chair_pos
 
 
 def classroom_npcs(scenes):

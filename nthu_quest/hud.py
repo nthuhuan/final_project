@@ -33,8 +33,8 @@ GUIDE_PAGES = (
         "第 1 / 2 頁 · 移動、互動與校園導航",
         (
             ("WASD / 方向鍵", "移動角色", "在校園與建築室內自由走動，探索各館舍與教室。"),
-            ("空白鍵", "互動 / 按住加速", "靠近出入口、櫃檯或機器時按一下互動；移動時按住空白鍵可加速奔跑。"),
-            ("M / F8", "地圖視角 / 背景音樂", "M 切換全圖與跟隨視角，金色箭頭指引目標；F8 靜音或恢復背景音樂。"),
+            ("空白鍵", "互動 / 閃身步", "靠近出入口、櫃檯或機器時按一下互動；平常按空白鍵使出閃身步（移動中往移動方向快閃，靜止時左右交替閃身）。"),
+            ("M / F8", "地圖 / 背景音樂", "M 立即切換校園簡圖（含道路、館舍與導航路線）或室內樓層平面圖；F8 靜音或恢復背景音樂。"),
         ),
     ),
     (
@@ -55,18 +55,31 @@ _NO_LINE_END = set("「『（【《(")
 
 
 class Type:
-    def __init__(self):
+    def __init__(self, text_scale=1.0):
         self.name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
+        self.text_scale = max(0.5, float(text_scale))
         self.fonts = {}
         self.images = {}
 
+    def set_text_scale(self, scale):
+        scale = max(0.5, float(scale))
+        if abs(scale - self.text_scale) > 1e-4:
+            self.text_scale = scale
+            self.fonts.clear()
+            self.images.clear()
+
+    def scaled_size(self, size):
+        return max(8, round(size * self.text_scale))
+
     def font(self, size):
-        if size not in self.fonts:
-            self.fonts[size] = pygame.font.Font(self.name, size)
-        return self.fonts[size]
+        actual = self.scaled_size(size)
+        if actual not in self.fonts:
+            self.fonts[actual] = pygame.font.Font(self.name, actual)
+        return self.fonts[actual]
 
     def image(self, text, size=18, color=PAPER):
-        key = (str(text), size, color)
+        actual = self.scaled_size(size)
+        key = (str(text), actual, color)
         if key not in self.images:
             if len(self.images) > 1500:
                 self.images.clear()
@@ -135,7 +148,7 @@ class Type:
 
     def paragraph(self, screen, text, rect, size=18, color=PAPER, scroll=0):
         lines = self.wrap(text, rect.w, size)
-        height = size+7
+        height = self.scaled_size(size) + max(5, round(7 * self.text_scale))
         visible = max(1, rect.h//height)
         maximum = max(0, len(lines)-visible)
         scroll = min(maximum, max(0, scroll))
@@ -161,7 +174,7 @@ class Dialog:
 
 class HUD:
     def __init__(self, progress, *, user_settings=None, llm=None, on_volume_change=None,
-                 on_save_settings=None, on_use_item=None, ui_scale=1.0):
+                 on_save_settings=None, on_use_item=None, ui_scale=1.0, text_scale=1.0):
         self.progress = progress
         self.user_settings = user_settings if user_settings is not None else UserSettings()
         self.llm = llm if llm is not None else LLMManager()
@@ -171,7 +184,7 @@ class HUD:
         self.ui_scale = max(0.5, float(ui_scale))
         self._active_ui_scale = 1.0
         self._ui_surface = None
-        self.type = Type()
+        self.type = Type(text_scale=text_scale)
         self.settings_modal = SettingsModal(
             self.user_settings,
             on_volume_change=on_volume_change,
@@ -238,6 +251,9 @@ class HUD:
     def set_ui_scale(self, scale):
         self.ui_scale = max(0.5, float(scale))
         self._ui_surface = None
+
+    def set_text_scale(self, scale):
+        self.type.set_text_scale(scale)
 
     def effective_ui_scale(self, screen_size):
         """Return the active UI scale clamped so logical HUD dimensions stay usable."""
@@ -1040,11 +1056,15 @@ class HUD:
         elif p.ready_to_return_home:
             task = TaskView("return_home", "回宿舍休息整理", Status.ACTIVE, "校內待辦都完成了！回禮齋 103 室左下角 2 床書桌整理校園生活紀錄。")
         location_w = min(258, max(184, width // 4))
-        location = pygame.Rect(width - location_w - 18, 18, location_w, 68)
+        loc_line_gap = max(28, t.scaled_size(18) + 10)
+        loc_h = max(68, 10 + loc_line_gap + t.scaled_size(15) + 15)
+        location = pygame.Rect(width - location_w - 18, 18, location_w, loc_h)
         tracker_w = min(418, max(240, location.left - 36))
         objective_w = max(120, tracker_w - 48)
         lines = t.wrap(task.objective, objective_w, 17)
-        tracker = pygame.Rect(18, 18, tracker_w, 91 + min(3, len(lines)) * 24)
+        obj_line_h = t.scaled_size(17) + max(5, round(7 * t.text_scale))
+        tracker_body_y = max(89, 54 + t.scaled_size(23) + 12)
+        tracker = pygame.Rect(18, 18, tracker_w, (tracker_body_y + 2) + min(3, len(lines)) * obj_line_h)
         speech_active = self.dialog is not None and self.dialog.kind == "speech"
         self._hud_profile_btn = None
         if not speech_active:
@@ -1056,26 +1076,28 @@ class HUD:
             title_w = max(80, tracker.w - 48 - status_image.get_width())
             t.draw(screen, t.fit(task.title, title_w, 23), (36, 54), 23)
             screen.blit(status_image, (tracker.right - 18 - status_image.get_width(), 60))
-            t.paragraph(screen, task.objective, pygame.Rect(36, 89, objective_w, tracker.h - 87), 17, MUTED)
+            t.paragraph(screen, task.objective, pygame.Rect(36, tracker_body_y, objective_w, tracker.bottom - tracker_body_y - 12), 17, MUTED)
 
             self._panel(screen, location)
             t.draw(screen, t.fit(scene_title, location.w - 32, 18), (location.x + 16, location.y + 10))
-            t.draw(screen, t.fit(p.time_label, location.w - 32, 15), (location.x + 16, location.y + 38), 15, MUTED)
+            t.draw(screen, t.fit(p.time_label, location.w - 32, 15), (location.x + 16, location.y + 10 + loc_line_gap), 15, MUTED)
 
-            profile_card = pygame.Rect(location.x, location.bottom + 8, location.w, 56)
+            prof_line2_y = max(32, 8 + t.scaled_size(14) + 10)
+            prof_h = max(56, prof_line2_y + t.scaled_size(13) + 11)
+            profile_card = pygame.Rect(location.x, location.bottom + 8, location.w, prof_h)
             self._hud_profile_btn = profile_card
             p_hover = self._is_hovered(profile_card)
             self._panel(screen, profile_card, "#2d5347" if p_hover else PANEL, GOLD if p_hover else "#789d86", 10)
             tag_img = t.image("P 個資", 11, INK)
             tag_rect = pygame.Rect(profile_card.right - tag_img.get_width() - 18, profile_card.y + 8,
-                                   tag_img.get_width() + 10, 18)
+                                   tag_img.get_width() + 10, max(18, tag_img.get_height() + 4))
             self._panel(screen, tag_rect, "#f8db92" if p_hover else GOLD, radius=5)
             screen.blit(tag_img, tag_img.get_rect(center=tag_rect.center))
             name_w = max(60, tag_rect.left - (profile_card.x + 12) - 6)
             t.draw(screen, t.fit(f"{PROTAGONIST.name} · {PROTAGONIST.department_grade}", name_w, 14),
                    (profile_card.x + 12, profile_card.y + 8), 14, PAPER)
             t.draw(screen, t.fit(f"學號 {PROTAGONIST.student_id} · 禮齋{PROTAGONIST.dorm_room}", profile_card.w - 24, 13),
-                   (profile_card.x + 12, profile_card.y + 32), 13, GOLD)
+                   (profile_card.x + 12, profile_card.y + prof_line2_y), 13, GOLD)
 
             if target is not None:
                 _, position, _ = target
@@ -1094,13 +1116,16 @@ class HUD:
             if self._toast_time and p.notifications and not (self.phone.opened and self.phone.page == "notifications"):
                 note = p.notifications[-1]
                 toast_w = location.left - tracker.right - 36
+                toast_body_y = max(37, 10 + t.scaled_size(17) + 10)
+                toast_line_h = t.scaled_size(14) + max(5, round(7 * t.text_scale))
+                toast_h = max(88, toast_body_y + toast_line_h * 2 + 12)
                 if not self.phone.opened and toast_w >= 200:
-                    rect = pygame.Rect(tracker.right + 18, 18, toast_w, 93)
+                    rect = pygame.Rect(tracker.right + 18, 18, toast_w, max(93, toast_h))
                 else:
-                    rect = pygame.Rect(18, tracker.bottom + 12, tracker.w, 88)
+                    rect = pygame.Rect(18, tracker.bottom + 12, tracker.w, toast_h)
                 self._panel(screen, rect, "#e8ecdc", "#91ad97")
                 t.draw(screen, t.fit(note.title, rect.w - 30, 17), (rect.x + 15, rect.y + 10), 17, INK)
-                t.paragraph(screen, note.body, pygame.Rect(rect.x + 15, rect.y + 37, rect.w - 30, rect.h - 50), 14, INK)
+                t.paragraph(screen, note.body, pygame.Rect(rect.x + 15, rect.y + toast_body_y, rect.w - 30, rect.h - toast_body_y - 10), 14, INK)
 
         if prompt and not self.modal and not floor_menu:
             label = t.image(t.fit(prompt, max(160, width - 80), 18), 18, GOLD)
@@ -1112,10 +1137,12 @@ class HUD:
         self._hud_bag_btn = None
         if not self.bag_open:
             hint_right = 190 if not self.phone.opened else 116
-            rect = pygame.Rect(18, height - 46, max(120, width - hint_right), 30)
+            hint_h = max(30, t.scaled_size(14) + 12)
+            rect = pygame.Rect(18, height - hint_h - 16, max(120, width - hint_right), hint_h)
             self._panel(screen, rect, PANEL, radius=8)
-            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 按住加速   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
-            t.draw(screen, hint, (30, height - 41), 14, MUTED)
+            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 閃身步   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
+            hint_img = t.image(hint, 14, MUTED)
+            screen.blit(hint_img, hint_img.get_rect(midleft=(30, rect.centery)))
         if not self.phone.opened and not self.bag_open:
             bag_badge = pygame.Rect(width - 160, height - 67, 68, 51)
             self._hud_bag_btn = bag_badge
@@ -1572,12 +1599,13 @@ class HUD:
         elif option.unread:
             pygame.draw.circle(screen, "#d14d3a", (rect.right - 16, rect.centery), 5)
             right_pad = 28
+        opt_line_h = t.scaled_size(16) + 5
         for line_index, line in enumerate(lines):
-            t.draw(screen, t.fit(line, max(20, rect.right - x - right_pad), 16), (x, rect.y + 7 + line_index * 21), 16, INK)
+            t.draw(screen, t.fit(line, max(20, rect.right - x - right_pad), 16), (x, rect.y + 7 + line_index * opt_line_h), 16, INK)
         if option.detail:
             detail_color = "#a83c2b" if (option.unread or option.badge > 0) else "#657c69"
             t.draw(screen, t.fit(option.detail, max(20, rect.right - x - right_pad), 12),
-                   (x, rect.y + 9 + len(lines) * 21), 12, detail_color)
+                   (x, rect.y + 9 + len(lines) * opt_line_h), 12, detail_color)
 
     def draw_phone(self, screen):
         phone, t = self.phone, self.type
@@ -1644,16 +1672,20 @@ class HUD:
         content = pygame.Rect(inner.x + 16, inner.y + 106, inner.w - 32, max(120, inner.h - 140))
         options = view.options
 
+        opt_line_h = t.scaled_size(16) + 5
+        opt_detail_h = t.scaled_size(12) + 5
+        body_line_h = t.scaled_size(16) + max(5, round(7 * t.text_scale))
+
         def measure_options(card_width):
             wrapped = [t.wrap(option.label, max(80, card_width - 24 - (43 if option.icon else 0)), 16)[:3]
                        for option in options]
-            height_each = max([47, *[max(47, len(lines) * 21 + 16 + (17 if option.detail else 0))
+            height_each = max([47, *[max(47, len(lines) * opt_line_h + 16 + (opt_detail_h if option.detail else 0))
                                      for option, lines in zip(options, wrapped)]])
             return wrapped, height_each
 
         body_wrap_w = max(80, content.w - 14)
         body_lines = len(t.wrap(view.body, body_wrap_w, 16)) if view.body else 0
-        full_body_h = body_lines * 23
+        full_body_h = body_lines * body_line_h
         gap = 10 if (body_lines and options) else 0
 
         labels, option_height = measure_options(content.w)
@@ -1686,7 +1718,7 @@ class HUD:
             text_rect = pygame.Rect(content.x, content.y, body_wrap_w if body_overflow else content.w, body_height - hint_h)
             phone.scroll, maximum = t.paragraph(screen, view.body, text_rect, 16, INK, phone.scroll)
             if maximum:
-                visible_lines = max(1, text_rect.h // 23)
+                visible_lines = max(1, text_rect.h // body_line_h)
                 track = pygame.Rect(content.right - 5, text_rect.y, 5, text_rect.h)
                 self._phone_body_scrollbar = track
                 self._draw_scrollbar(screen, track, phone.scroll, visible_lines, visible_lines + maximum)
@@ -1835,25 +1867,30 @@ class HUD:
         screen.blit(shade, (0, 0))
         dialog_w = min(568, max(320, width - 40))
         lines = t.wrap(dialog.body, dialog_w - 60, 19)
-        rect = pygame.Rect(0, 0, dialog_w, 138 + len(lines) * 26 + len(dialog.choices) * 49)
+        dlg_line_h = t.scaled_size(19) + max(5, round(7 * t.text_scale))
+        opt_h = max(40, t.scaled_size(18) + 18)
+        opt_step = opt_h + 9
+        rect = pygame.Rect(0, 0, dialog_w, 138 + len(lines) * dlg_line_h + len(dialog.choices) * opt_step)
         rect.h = min(rect.h, max(220, height - 48))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 16)
         t.draw(screen, t.fit(dialog.title, rect.w - 56, 23), (rect.x + 28, rect.y + 23), 23, INK)
-        body_h = max(26, rect.h - 129 - len(dialog.choices) * 49)
-        body = pygame.Rect(rect.x + 28, rect.y + 74, rect.w - 56, body_h)
+        body_top = max(74, 23 + t.scaled_size(23) + 18)
+        body_h = max(dlg_line_h, rect.h - (body_top + 55) - len(dialog.choices) * opt_step)
+        body = pygame.Rect(rect.x + 28, rect.y + body_top, rect.w - 56, body_h)
         t.paragraph(screen, dialog.body, body, 19, INK)
-        top = rect.bottom - 49 - len(dialog.choices) * 49
+        top = rect.bottom - 49 - len(dialog.choices) * opt_step
         self._dialog_option_hitboxes = []
         for index, (label, _) in enumerate(dialog.choices):
-            option = pygame.Rect(rect.x + 28, top + index * 49, rect.w - 56, 40)
+            option = pygame.Rect(rect.x + 28, top + index * opt_step, rect.w - 56, opt_h)
             self._dialog_option_hitboxes.append((option, index))
             selected = index == dialog.index
             hovered = self._is_hovered(option)
             bg = "#cddfc6" if selected else ("#dce7d6" if hovered else "#e4e8da")
             border = "#91ad97" if (selected or hovered) else None
             self._panel(screen, option, bg, border, 6)
-            t.draw(screen, t.fit(label, option.w - 28, 18), (option.x + 14, option.y + 9), 18, INK)
+            lbl_img = t.image(t.fit(label, option.w - 28, 18), 18, INK)
+            screen.blit(lbl_img, lbl_img.get_rect(midleft=(option.x + 14, option.centery)))
         t.draw(screen, t.fit("點擊或 W / S 選擇 · 空白確認 · Esc 返回", rect.w - 56, 13), (rect.x + 28, rect.bottom - 29), 13, "#657c69")
 
     def draw_floor_menu(self, screen, scenes):

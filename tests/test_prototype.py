@@ -279,28 +279,44 @@ class PrototypeTests(unittest.TestCase):
             if blend == 1:
                 self.assertEqual(pygame.Vector2(self.campus.size)/2*zoom+origin, viewport.center)
 
-    def test_space_sprint_ignores_shift_recovers_focus_and_exits_in_game_loop(self):
-        distances = []
-        sprint_states = []
+    def test_space_sidestep_ignores_shift_recovers_focus_and_exits_in_game_loop(self):
+        deltas = []
+        sidestep_triggers = []
 
         class RecordingPlayer(Player):
+            def start_sidestep(self, direction=(0, 0)):
+                result = super().start_sidestep(direction)
+                sidestep_triggers.append((tuple(result[0]), result[1]))
+                return result
+
             def move(self, *args, **kwargs):
                 before = self.position.copy()
                 super().move(*args, **kwargs)
-                distances.append(self.position.distance_to(before))
-                sprint_states.append(args[3] if len(args) > 3 else kwargs.get("sprint", False))
+                deltas.append(self.position - before)
+
+            def update_sidestep(self, dt, campus):
+                before = self.position.copy()
+                active = super().update_sidestep(dt, campus)
+                deltas.append(self.position - before)
+                return active
 
         class FixedClock:
             def tick(self, rate):
                 return 20
 
-        # Space alone stays put; Space+D sprints. Both Shift keys leave D at
-        # normal speed. Focus recovery and window close use the real loop.
-        # Native Chinese IME behavior cannot be exercised by dummy SDL.
+        # Space alone sidesteps left then right; Space+A sidesteps left faster
+        # than walking; walking back with D + Shift stays at normal speed.
+        # Focus recovery and window close use the real loop.
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a)],
+            *([[]] * 12),
+            [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
+             pygame.event.Event(pygame.KEYUP, key=pygame.K_a),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_LSHIFT)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_LSHIFT),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RSHIFT)],
@@ -309,7 +325,9 @@ class PrototypeTests(unittest.TestCase):
         ]
         states = [
             {pygame.K_SPACE: True},
-            {pygame.K_SPACE: True, pygame.K_d: True},
+            {pygame.K_SPACE: True},
+            {pygame.K_SPACE: True, pygame.K_a: True},
+            *([{pygame.K_a: True}] * 12),
             {pygame.K_LSHIFT: True, pygame.K_d: True},
             {pygame.K_RSHIFT: True, pygame.K_d: True},
             {pygame.K_d: True},
@@ -318,6 +336,7 @@ class PrototypeTests(unittest.TestCase):
         with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(game, "play_sidestep_sfx") as play_sfx, \
              patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, s) for s in states]), \
@@ -325,13 +344,19 @@ class PrototypeTests(unittest.TestCase):
              patch.object(pygame.key, "stop_text_input", wraps=pygame.key.stop_text_input) as stop_text:
             game.main()
             self.assertEqual(stop_text.call_count, 2)
-        self.assertEqual(distances[0], 0)
-        self.assertTrue(all(d > 0 for d in distances[1:5]))
-        self.assertEqual(sprint_states, [True, True, False, False, False, False])
-        self.assertAlmostEqual(distances[1]/distances[2], 1.65)
-        self.assertAlmostEqual(distances[2], distances[3])
-        self.assertAlmostEqual(distances[3], distances[4])
-        self.assertEqual(distances[5], 0)
+        self.assertEqual(
+            sidestep_triggers,
+            [((-1.0, 0.0), True), ((1.0, 0.0), True), ((-1.0, 0.0), False)],
+        )
+        self.assertEqual(play_sfx.call_count, 3)
+        self.assertLess(deltas[0].x, 0)
+        self.assertGreater(deltas[1].x, 0)
+        self.assertGreater(abs(deltas[2].x), deltas[15].x)
+        # Shift keys do not alter normal walking speed once sidestep finishes.
+        self.assertGreater(deltas[15].x, 0)
+        self.assertAlmostEqual(deltas[15].x, deltas[16].x)
+        self.assertAlmostEqual(deltas[16].x, deltas[17].x)
+        self.assertEqual(deltas[18].length(), 0)
 
     def test_walk_from_start_to_destination(self):
         self.walk_route(self.campus.landmarks["第四綜合大樓"].entrance, Quest())

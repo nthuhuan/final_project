@@ -22,6 +22,7 @@ class Prop:
     rect: pygame.Rect  # Native art-pixel coordinates, not world coordinates.
     depth: float       # Ground / footpoint Y in world coordinates.
     kind: str = "prop"
+    occluder_id: object = None
 
 
 def seed_for(value):

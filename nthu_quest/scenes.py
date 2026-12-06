@@ -1,8 +1,10 @@
 """Scene-qualified portals, explicit stairs and fresh-press elevator travel."""
+import math
 import pygame
 
 from .camera import Camera
 from .portals import pair_checkpoints, safe_spawn
+from .settings import load_indoor_scale
 
 SCENE_TITLES = {
     "campus": "校園", "foodcourt-1f": "小吃部 1F",
@@ -20,9 +22,9 @@ SCENE_TITLES = {
 }
 FENGYUN_FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
 FENGYUN_POINTS = {
-    "fengyun-1f": {"風雲樓1", "風雲樓2樓", "選擇樓層", "水木書苑"},
-    "fengyun-2f": {"風雲樓1樓", "風雲樓3樓", "選擇樓層"},
-    "fengyun-3f": {"風雲樓2", "風雲樓2樓", "選擇樓層"},
+    "fengyun-1f": {"風雲樓1", "選擇樓層", "水木書苑"},
+    "fengyun-2f": {"選擇樓層"},
+    "fengyun-3f": {"風雲樓2", "選擇樓層"},
     "fengyun-bookshop": {"水木書苑"},
 }
 SERVICE_POINTS = {"li-dorm-1f": {"二區服務中心": "二區服務中心 · 禮齋一樓服務櫃檯"}}
@@ -38,29 +40,17 @@ FENGYUN_LINKS = (
     (("campus", "風雲樓1"), ("fengyun-1f", "風雲樓1")),
     (("campus", "風雲樓2"), ("fengyun-3f", "風雲樓2")),
     (("fengyun-1f", "水木書苑"), ("fengyun-bookshop", "水木書苑")),
-    (("fengyun-1f", "風雲樓2樓"), ("fengyun-2f", "風雲樓1樓")),
-    (("fengyun-2f", "風雲樓3樓"), ("fengyun-3f", "風雲樓2樓")),
 )
 LIBRARY_FLOORS = tuple(f"library-{number}f" for number in range(1, 7))
 LIBRARY_POINTS = {
     "learning-center-1f": {"學習資源中心1", "學習資源中心2", "圖書館"},
-    "library-1f": {"圖書館", "圖書館2樓", "選擇樓層"},
-    "library-2f": {"圖書館1樓", "圖書館3樓", "選擇樓層"},
-    "library-3f": {"圖書館2樓", "圖書館4樓", "選擇樓層"},
-    "library-4f": {"圖書館3樓", "圖書館5樓", "選擇樓層"},
-    "library-5f": {"圖書館4樓", "圖書館6樓1", "圖書館6樓2", "選擇樓層"},
-    "library-6f": {"圖書館5樓1", "圖書館5樓2", "選擇樓層"},
+    "library-1f": {"圖書館", "選擇樓層"},
+    **{f"library-{number}f": {"選擇樓層"} for number in range(2, 7)},
 }
 LIBRARY_LINKS = (
     (("campus", "學習資源中心1"), ("learning-center-1f", "學習資源中心1")),
     (("campus", "學習資源中心2"), ("learning-center-1f", "學習資源中心2")),
     (("learning-center-1f", "圖書館"), ("library-1f", "圖書館")),
-    (("library-1f", "圖書館2樓"), ("library-2f", "圖書館1樓")),
-    (("library-2f", "圖書館3樓"), ("library-3f", "圖書館2樓")),
-    (("library-3f", "圖書館4樓"), ("library-4f", "圖書館3樓")),
-    (("library-4f", "圖書館5樓"), ("library-5f", "圖書館4樓")),
-    (("library-5f", "圖書館6樓1"), ("library-6f", "圖書館5樓1")),
-    (("library-5f", "圖書館6樓2"), ("library-6f", "圖書館5樓2")),
 )
 LI_DORM_POINTS = {"li-dorm-1f": {"禮齋1", "禮齋2", "103"},
                   "li-dorm-103": {"103"}}
@@ -71,16 +61,12 @@ LI_DORM_LINKS = (
 )
 GENERAL_2_POINTS = {
     "general-2-1f": {*(f"第二綜合大樓{n}" for n in range(1, 4)),
-                     *(f"第二綜合大樓2樓{n}" for n in range(1, 4)),
                      *(f"選擇樓層{n}" for n in range(1, 4))},
-    "general-2-2f": {*(f"第二綜合大樓1樓{n}" for n in range(1, 4)),
-                     *(f"選擇樓層{n}" for n in range(1, 4))},
+    "general-2-2f": {*(f"選擇樓層{n}" for n in range(1, 4))},
 }
-GENERAL_2_LINKS = (
-    *((("campus", f"第二綜合大樓{n}"), ("general-2-1f", f"第二綜合大樓{n}"))
-      for n in range(1, 4)),
-    *((("general-2-1f", f"第二綜合大樓2樓{n}"), ("general-2-2f", f"第二綜合大樓1樓{n}"))
-      for n in range(1, 4)),
+GENERAL_2_LINKS = tuple(
+    (("campus", f"第二綜合大樓{n}"), ("general-2-1f", f"第二綜合大樓{n}"))
+    for n in range(1, 4)
 )
 ELEVATOR_GROUPS = {"風雲樓": FENGYUN_FLOORS, "圖書館": LIBRARY_FLOORS,
                    "第二綜合大樓": tuple(GENERAL_2_POINTS)}
@@ -108,13 +94,147 @@ ADMINISTRATION_LINKS = tuple((("campus", f"第一綜合大樓{n}"), ("administra
 INDOOR_SCENES = (*FENGYUN_POINTS, *LIBRARY_POINTS, *LI_DORM_POINTS, *GENERAL_2_POINTS,
                  *EE_POINTS, *CAMPUS_SECURITY_POINTS, *ADMINISTRATION_POINTS)
 
+# Map each whole-floor indoor scene to (outdoor_landmark_name, reference_floor, mode).
+# mode="area" compares floor_mask area against the outdoor building footprint;
+# mode="long_side" is used for partial-wing maps (administration-1f-main).
+SCENE_SCALE_SOURCES = {
+    "foodcourt-1f": ("小吃部", "foodcourt-1f", "area"),
+    "fengyun-1f": ("風雲樓", "fengyun-1f", "area"),
+    "fengyun-2f": ("風雲樓", "fengyun-1f", "area"),
+    "fengyun-3f": ("風雲樓", "fengyun-1f", "area"),
+    "fengyun-bookshop": ("風雲樓", "fengyun-1f", "area"),
+    "learning-center-1f": ("學習資源中心", "learning-center-1f", "area"),
+    "li-dorm-1f": ("禮齋", "li-dorm-1f", "area"),
+    "general-2-1f": ("第二綜合大樓", "general-2-1f", "area"),
+    "general-2-2f": ("第二綜合大樓", "general-2-1f", "area"),
+    **{scene: ("劉炯朗館", "ee-1f", "area") for scene in EE_FLOORS},
+    "campus-security-1f": ("駐警隊", "campus-security-1f", "area"),
+    "administration-1f-main": ("第一綜合大樓", "administration-1f-main", "long_side"),
+}
+# Two-layer hall -> sub-building maps multiply parent scale by the child-to-envelope ratio.
+NESTED_BUILDING_SOURCES = {
+    scene: ("learning-center-1f", "library-envelope", "library-1f")
+    for scene in LIBRARY_FLOORS
+}
+# Single-room detail maps calibrate against actual chair/furniture dimensions so every
+# room and whole-floor building shares the same human/furniture scale on screen.
+DETAIL_ROOM_CHAIR_IDS = {
+    "ee-125": "ee-125-r01-g01-chair-1",
+    "li-dorm-103": "li-dorm-103-bed-1-chair",
+}
+REF_CHAIR_SCENE = ("campus-security-1f", "campus-security-1f-station-1-chair")
+DEFAULT_CHAIR_OUTDOOR_UNITS = 2.24
+
+
+def _oriented_long_side(mask):
+    outline = mask.outline()
+    if len(outline) < 3:
+        rects = mask.get_bounding_rects()
+        return max(rects[0].w, rects[0].h) if rects else 0.0
+    pts = [pygame.Vector2(p) for p in outline]
+    best = None
+    for deg in range(0, 180, 3):
+        rad = math.radians(deg)
+        u = pygame.Vector2(math.cos(rad), math.sin(rad))
+        v = pygame.Vector2(-u.y, u.x)
+        us = [p.dot(u) for p in pts]
+        vs = [p.dot(v) for p in pts]
+        w, h = max(us) - min(us), max(vs) - min(vs)
+        area = w * h
+        if best is None or area < best[0]:
+            best = (area, max(w, h))
+    return best[1] if best is not None else 0.0
+
+
+def _bounds_geom_size(floor, element_id):
+    for gid, (x0, y0, x1, y1) in getattr(floor, "geometry_bounds", ()):
+        if gid == element_id:
+            w, h = x1 - x0, y1 - y0
+            if w > 0 and h > 0:
+                return math.sqrt(w * h)
+    return 0.0
+
+
+def compute_indoor_scales(campus, interiors):
+    """Compare indoor floor pixels against outdoor map.svg building footprints.
+
+    Whole-building floors calibrate against their outdoor landmark (or oriented
+    long side for partial wings). Two-layer sub-buildings (library inside
+    learning-center) chain parent * (child / envelope). Single-room detail maps
+    (ee-125, li-dorm-103) calibrate against chair geometry so furniture and
+    player proportions match across every indoor scene.
+    """
+    scales = {"campus": 1.0}
+    landmarks = getattr(campus, "landmarks", {})
+
+    # Pass 1: Whole-building floors directly anchored to map.svg landmarks.
+    for scene_id, floor in interiors.items():
+        source = SCENE_SCALE_SOURCES.get(scene_id)
+        if source is None:
+            continue
+        landmark_name, ref_scene, mode = source
+        landmark = landmarks.get(landmark_name)
+        ref_floor = interiors.get(ref_scene, floor)
+        if landmark is None or not hasattr(ref_floor, "floor_mask"):
+            scales[scene_id] = 1.0
+            continue
+        if mode == "long_side":
+            out_long = _oriented_long_side(landmark.mask)
+            ob = getattr(ref_floor, "overview_bounds", None)
+            in_long = max(ob.w, ob.h) if ob is not None else 0.0
+            ratio = (in_long / out_long) if (out_long > 0 and in_long > 0) else 1.0
+        else:
+            out_area = landmark.mask.count()
+            in_area = ref_floor.floor_mask.count()
+            ratio = math.sqrt(in_area / out_area) if (out_area > 0 and in_area > 0) else 1.0
+        scales[scene_id] = max(1.0, ratio)
+
+    # Pass 2: Two-layer sub-buildings (e.g., library inside learning-center-1f).
+    for scene_id, floor in interiors.items():
+        nested = NESTED_BUILDING_SOURCES.get(scene_id)
+        if nested is None:
+            continue
+        parent_scene, envelope_id, ref_scene = nested
+        parent_floor = interiors.get(parent_scene)
+        parent_scale = scales.get(parent_scene, 1.0)
+        ref_floor = interiors.get(ref_scene, floor)
+        env_size = _bounds_geom_size(parent_floor, envelope_id) if parent_floor is not None else 0.0
+        in_area = ref_floor.floor_mask.count() if hasattr(ref_floor, "floor_mask") else 0
+        if env_size > 0 and in_area > 0 and parent_scale > 0:
+            sub_ratio = math.sqrt(in_area) / env_size
+            scales[scene_id] = max(1.0, parent_scale * sub_ratio)
+        else:
+            scales[scene_id] = max(1.0, parent_scale)
+
+    # Pass 3: Single-room detail maps calibrated to shared chair/furniture scale.
+    ref_chair_outdoor = DEFAULT_CHAIR_OUTDOOR_UNITS
+    ref_scene_id, ref_chair_id = REF_CHAIR_SCENE
+    if ref_scene_id in interiors and scales.get(ref_scene_id, 0) > 1.0:
+        ref_chair_px = _bounds_geom_size(interiors[ref_scene_id], ref_chair_id)
+        if ref_chair_px > 0:
+            ref_chair_outdoor = ref_chair_px / scales[ref_scene_id]
+
+    for scene_id, floor in interiors.items():
+        if scene_id in scales:
+            continue
+        chair_id = DETAIL_ROOM_CHAIR_IDS.get(scene_id)
+        if chair_id is not None:
+            chair_px = _bounds_geom_size(floor, chair_id)
+            if chair_px > 0 and ref_chair_outdoor > 0:
+                scales[scene_id] = max(1.0, chair_px / ref_chair_outdoor)
+                continue
+        scales[scene_id] = 1.0
+
+    return scales
+
 
 class SceneManager:
-    def __init__(self, campus, interior, player, camera, interiors=None):
+    def __init__(self, campus, interior, player, camera, interiors=None, *, indoor_scale=None):
         self.campus = campus
         self.interior = interior  # Legacy food-court API.
         self.player = player
         self.campus_camera = camera
+        self.indoor_scale = load_indoor_scale() if indoor_scale is None else max(0.5, float(indoor_scale))
         self.interior_camera = Camera(camera.follow_zoom)
         self.interiors = {"foodcourt-1f": interior}
         for scene_id, floor in (interiors or {}).items():
@@ -124,9 +244,17 @@ class SceneManager:
                 raise ValueError("小吃部場景不能同時指定兩份地圖。")
             self.interiors[scene_id] = floor
         self.maps = {"campus": campus, **self.interiors}
-        self.cameras = {scene_id: Camera(camera.follow_zoom) for scene_id in self.interiors}
+        self.scene_scales = compute_indoor_scales(campus, self.interiors)
+        self.visual_scales = {
+            "campus": 1.0,
+            **{scene_id: self.scene_scales.get(scene_id, 1.0) / self.indoor_scale for scene_id in self.interiors},
+        }
+        self.cameras = {
+            scene_id: Camera(camera.follow_zoom / self.visual_scales.get(scene_id, 1.0))
+            for scene_id in self.interiors
+        }
         self.cameras["campus"] = camera
-        self.cameras["foodcourt-1f"] = self.interior_camera
+        self.interior_camera = self.cameras["foodcourt-1f"]
         self.scene = "campus"
         campus.elevation = player.elevation = "ground"
         self.start = campus.landmarks["新齋"].entrance.copy()
@@ -270,6 +398,14 @@ class SceneManager:
         return self.cameras[self.scene]
 
     @property
+    def active_scale(self):
+        return self.scene_scales.get(self.scene, 1.0)
+
+    @property
+    def active_visual_scale(self):
+        return self.visual_scales.get(self.scene, 1.0)
+
+    @property
     def scene_title(self):
         return SCENE_TITLES[self.scene]
 
@@ -346,6 +482,8 @@ class SceneManager:
     def focus_lost(self):
         self.cancel_floor_selection()
         self.release_space()
+        if hasattr(self.player, "cancel_sidestep"):
+            self.player.cancel_sidestep()
         self._acted = True
         self._transitioned = True
 
@@ -380,8 +518,10 @@ class SceneManager:
         self.campus.elevation = self.player.elevation = level
         self.player._contact_normal = None
         self.player._contact_map = None
+        if hasattr(self.player, "cancel_sidestep"):
+            self.player.cancel_sidestep()
         if self.indoors:
-            self.cameras[scene_id] = Camera(self.campus_camera.follow_zoom)
+            self.cameras[scene_id] = Camera(self.campus_camera.follow_zoom / self.visual_scales.get(scene_id, 1.0))
             if scene_id == "foodcourt-1f":
                 self.interior_camera = self.cameras[scene_id]
         self.floor_menu_open = False
@@ -402,8 +542,10 @@ class SceneManager:
         self.campus.elevation = self.player.elevation = "ground"
         self.player._contact_normal = None
         self.player._contact_map = None
+        if hasattr(self.player, "cancel_sidestep"):
+            self.player.cancel_sidestep()
         if self.indoors:
-            next_camera = Camera(self.campus_camera.follow_zoom)
+            next_camera = Camera(self.campus_camera.follow_zoom / self.visual_scales.get(scene_id, 1.0))
             if preserve_camera:
                 next_camera.overview = previous_camera.overview
                 next_camera.blend = previous_camera.blend
