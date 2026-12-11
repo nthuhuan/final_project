@@ -2,6 +2,8 @@
 import math
 import pygame
 
+from .ui_common import cjk_font_path
+
 
 # Highlighted interactable / key campus buildings placed first during label layout.
 PRIORITY_BUILDINGS = (
@@ -78,7 +80,7 @@ class CampusSchematicMap:
         self.scenes = scenes
         self.ui_scale = max(0.5, float(ui_scale))
         self.text_scale = max(0.5, float(text_scale))
-        self.font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
+        self.font_name = cjk_font_path()
         self._fonts = {}
         self._cache_key = None
         self._base_surface = None

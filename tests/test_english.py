@@ -60,20 +60,20 @@ class EnglishTests(unittest.TestCase):
         self.assertEqual((p.transit, p.cash, p.bank), (8, 0, 1000))
         self.assertNotIn("atm", p.started)
 
-    def test_every_document_must_be_present_and_inspected_before_atomic_acceptance(self):
+    def test_every_document_must_be_present_before_one_shot_acceptance(self):
         p = Progress(); e = p.english
         e.read("english")
         e.submit(p, "student_card")
         self.assertFalse(e.checked)
+        self.assertFalse(e.accepted)
         self.prepare_documents(p)
         e.submit(p, "bank_card")
         self.assertFalse(e.checked)
-        e.submit(p, "english_form"); e.submit(p, "ielts_copy")
-        self.assertIn("english_form", p.inventory)
-        self.assertIn("ielts_copy", p.inventory)
         self.assertFalse(e.accepted)
-        e.submit(p, "ielts_original"); e.submit(p, "student_card")
+        # With every document in hand, showing any one of them hands over the whole set.
+        e.submit(p, "english_form")
         self.assertTrue(e.accepted)
+        self.assertEqual(e.checked, {"student_card", "ielts_original", "ielts_copy", "english_form"})
         self.assertEqual(p.task("english").status, Status.COMPLETE)
         self.assertIn("student_card", p.inventory)
         self.assertIn("ielts_original", p.inventory)

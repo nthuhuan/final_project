@@ -26,9 +26,9 @@ class PaymentKiosk:
         def go(next_step, c=code, b=birthday):
             self.show(next_step, source, c, b)
         if step == "category":
-            w.present("自動繳費機 · 選擇身分", f"申請人：{PROTAGONIST.summary_line}\n請選擇申請人類別。", [
+            w.present("自動繳費機 · 選擇身分", f"申請人：{PROTAGONIST.summary_line}\n請選擇申請人類別。", p.arrange("kiosk:category", [
                 ("學位生", lambda: go("identity")),
-                ("其他身分", lambda: w.present("身分類別", f"請選擇{PROTAGONIST.name}的身分類別「學位生」。尚未收費。"))])
+                ("其他身分", lambda: w.present("身分類別", f"請選擇{PROTAGONIST.name}的身分類別「學位生」。尚未收費。"))]))
         elif step == "identity":
             w.present(
                 "自動繳費機 · 驗證身分",
@@ -43,13 +43,13 @@ class PaymentKiosk:
                 ],
             )
         elif step == "service":
-            w.present("自動繳費機 · 選擇服務項目", f"申請人：{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}）\n請選擇需要辦理的項目。", [
+            w.present("自動繳費機 · 選擇服務項目", f"申請人：{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}）\n請選擇需要辦理的項目。", p.arrange("kiosk:service", [
                 ("學生證遺失補發 · 200 元 · 1 個工作天", lambda: go("quantity")),
-                ("其他證明文件", lambda: w.present("服務項目", "補辦學生證請選「學生證遺失補發」。尚未收費。"))])
+                ("其他證明文件", lambda: w.present("服務項目", "補辦學生證請選「學生證遺失補發」。尚未收費。"))]))
         elif step == "quantity":
-            w.present("自動繳費機 · 輸入參數", "請輸入申請份數。", [
+            w.present("自動繳費機 · 輸入參數", "請輸入申請份數。", p.arrange("kiosk:quantity", [
                 ("1 份", lambda: go("confirm")),
-                ("2 份", lambda: w.present("份數不符", "本次只補發一張學生證，請選 1 份。尚未收費。"))])
+                ("2 份", lambda: w.present("份數不符", "本次只補發一張學生證，請選 1 份。尚未收費。"))]))
         elif step == "confirm":
             w.present(
                 "自動繳費機 · 確認繳費",

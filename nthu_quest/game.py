@@ -7,6 +7,7 @@ import sys
 
 import pygame
 
+from .ui_common import cjk_font_path
 from .audio import play_sidestep_sfx, set_music_volume_percent, start_background_music, toggle_music_mute
 from .map_assets import indoor_map_path
 from .map_manager import CampusMap
@@ -15,7 +16,6 @@ from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .camera import Camera
 from .campus_renderer import CampusRenderer
 from .interior import InteriorMap, IndoorRenderer
-from .portals import box_touches
 from .player_art import PlayerArt
 from .scenes import INDOOR_SCENES, SceneManager
 from .schematic_map import CampusSchematicMap
@@ -27,7 +27,7 @@ from .settings import (
     load_text_scale,
     load_ui_scale,
 )
-from .marker_labels import place_marker_label
+from .markers import draw_markers
 from .progress import Progress
 from .interactions import WorldActions
 from .hud import HUD
@@ -106,137 +106,6 @@ def preview_progress(progress, stage):
     if stage == "accepted":
         for item in ("student_card", "ielts_original", "ielts_copy", "english_form"):
             e.submit(progress, item)
-
-
-def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, font, desk=None, seat=None, stair_dim=None, ui_scale=1.0, player_scale=1.0, seats=None):
-    scale = max(0.5, float(ui_scale))
-    p_scale = max(0.5, float(player_scale))
-    actor_world_scale = (
-        getattr(scenes, "active_visual_scale", getattr(scenes, "active_scale", 1.0))
-        if scenes.indoors else 1.0
-    )
-    dot_r = max(6, round(12 * scale))
-    small_r = max(3, round(6 * scale))
-    ring_w = max(1, round(3 * scale))
-    pad_x = max(6, round(12 * scale))
-    pad_y = max(3, round(6 * scale))
-    radius = max(3, round(5 * scale))
-    base_offset = round(17 * scale)
-    extra_offset = round(12 * scale)
-
-    def project(point):
-        return pygame.Vector2(point)*zoom+origin
-
-    def in_stair_cutout(point):
-        if stair_dim is None:
-            return True
-        left, top, right, bottom = stair_dim[0]
-        return left <= point[0] <= right and top <= point[1] <= bottom
-
-    nearby = scenes.nearby_checkpoint()
-    service = scenes.nearby_service_point()
-    near_thresh = 12 * actor_world_scale
-    markers = []
-    if (scenes.scene == ROOM_SCENE and desk is not None and
-            (target is None or target[0] != ROOM_SCENE or desk.distance_to(target[1]) > near_thresh)):
-        markers.append(("我的書桌 · 左下角 2 床", desk, "#ffe59a", False))
-    if scenes.scene == CLASS_SCENE and seats:
-        nearest_seat = min(seats, key=lambda item: scenes.player.position.distance_squared_to(item.approach))
-        for item in seats:
-            touching = box_touches(item.box, scenes.player.position, scenes.player.radius)
-            is_target_seat = (target is not None and target[0] == CLASS_SCENE
-                              and item.approach.distance_to(target[1]) <= 6)
-            if is_target_seat:
-                continue
-            label_text = "空座位 · 坐下聽課" if (touching or (item is nearest_seat and (target is None or target[0] != CLASS_SCENE))) else None
-            markers.append((label_text, item.approach, "#c9f5bf" if touching else "#ffe59a", False))
-    elif (scenes.scene == CLASS_SCENE and seat is not None and
-            (target is None or target[0] != CLASS_SCENE or seat.distance_to(target[1]) > near_thresh)):
-        markers.append(("空座位 · 坐下聽課", seat, "#ffe59a", False))
-    target_anchor = target[1] if (target is not None and target[0] == scenes.scene) else None
-    if target is not None and target[0] == scenes.scene:
-        # Snap target circle onto the authored checkpoint polygon centroid when targeting a portal/action.
-        for point in (*scenes.action_points.get(scenes.scene, {}).values(), *scenes.checkpoints):
-            if point.touches(target[1], scenes.player.radius) or pygame.Vector2(point.center).distance_to(target[1]) <= near_thresh:
-                target_anchor = point.center
-                break
-        markers.append((target[2], target_anchor, "#ffe59a", True))
-    for name, point in scenes.action_points.get(scenes.scene, {}).items():
-        if target_anchor is None or (not point.touches(target[1], scenes.player.radius) and pygame.Vector2(point.center).distance_to(target_anchor) > near_thresh):
-            markers.append((name, point.center, "#c9f5bf" if point is service else "#73cbb2", False))
-    for point in scenes.checkpoints:
-        if target_anchor is None or (not point.touches(target[1], scenes.player.radius) and pygame.Vector2(point.center).distance_to(target_anchor) > near_thresh):
-            markers.append((point.name if scenes.indoors or zoom >= 2 else None, point.center,
-                            "#c9f5bf" if point is nearby else "#73cbb2", False))
-    screen.set_clip(viewport)
-    occupied = []
-    if scenes.indoors and scenes.camera.blend > 0:
-        for _, point, _, _ in markers:
-            p = project(point)
-            if viewport.collidepoint(p):
-                occupied.append(pygame.Rect(round(p.x)-dot_r, round(p.y)-dot_r, dot_r*2, dot_r*2))
-        image = player_art.render()
-        factor = max(zoom/2*actor_world_scale*p_scale, 12*p_scale/image.get_height())
-        box = pygame.Rect(0, 0, max(1, round(image.get_width()*factor)), max(1, round(image.get_height()*factor)))
-        box.midbottom = tuple(map(round, project(scenes.player.position)))
-        occupied.append(box)
-    exterior_alpha = 255 if stair_dim is None else max(0, min(255, round(255 * (1.0 - stair_dim[1]))))
-    exterior_layer = None
-    exterior_draws = []
-    draws = []
-    for name, point, color, is_target in markers:
-        is_exterior = stair_dim is not None and not is_target and not in_stair_cutout(point)
-        if is_exterior and exterior_alpha <= 0:
-            continue
-        p = project(point)
-        if not viewport.inflate(400, 80).collidepoint(p):
-            continue
-        if is_exterior:
-            if exterior_layer is None:
-                exterior_layer = pygame.Surface(viewport.size, pygame.SRCALPHA)
-            canvas = exterior_layer
-            draw_p = pygame.Vector2(p.x - viewport.left, p.y - viewport.top)
-        else:
-            canvas = screen
-            draw_p = p
-        pygame.draw.circle(canvas, color, draw_p, dot_r if name else small_r, ring_w)
-        if name is None:
-            continue
-        label = font.render(name, True, "#ffffff")
-        actor = project(scenes.player.position)
-        offset = max(base_offset, player_art.render().get_height()*zoom/2*actor_world_scale*p_scale+extra_offset) if p.distance_to(actor) < 100 else base_offset
-        box = label.get_rect(midbottom=(p.x, p.y-offset)).inflate(pad_x, pad_y)
-        if scenes.indoors and scenes.camera.blend > 0 and viewport.collidepoint(p):
-            preferred = box.copy()
-            box = place_marker_label(box, viewport, occupied)
-            occupied.append(box)
-            if box != preferred:
-                endpoint = (max(box.left+4, min(p.x, box.right-4)), max(box.top+4, min(p.y, box.bottom-4)))
-                draw_end = (endpoint[0] - viewport.left, endpoint[1] - viewport.top) if is_exterior else endpoint
-                pygame.draw.line(canvas, color, draw_p, draw_end, max(1, round(scale)))
-        if is_exterior:
-            exterior_draws.append((label, box.move(-viewport.left, -viewport.top)))
-        else:
-            draws.append((label, box))
-    if exterior_layer is not None:
-        for label, box in exterior_draws:
-            pygame.draw.rect(exterior_layer, "#243c36", box, border_radius=radius)
-            exterior_layer.blit(label, label.get_rect(center=box.center))
-        exterior_layer.set_alpha(exterior_alpha)
-        screen.blit(exterior_layer, viewport.topleft)
-    for label, box in draws:
-        pygame.draw.rect(screen, "#243c36", box, border_radius=radius)
-        screen.blit(label, label.get_rect(center=box.center))
-    if not scenes.indoors:
-        if zoom < 2:
-            for title, points in scenes.campus_groups:
-                if points:
-                    center = sum((point.center for point in points), pygame.Vector2())/len(points)
-                    label = font.render(f"{title} · {len(points)}處出入口", True, "#ffffff")
-                    box = label.get_rect(midbottom=project(center)+(0, -round(18 * scale))).inflate(pad_x, pad_y)
-                    pygame.draw.rect(screen, "#243c36", box, border_radius=radius)
-                    screen.blit(label, label.get_rect(center=box.center))
-    screen.set_clip(None)
 
 
 DEFAULT_WINDOW_SIZE = (1200, 820)
@@ -374,7 +243,15 @@ def draw_loading_screen(screen, font, small_font, stage, progress, *, detail="",
     screen.blit(hint_img, (card.x + pad, card.bottom - round(34 * s)))
 
 
-def main():
+def main(argv=None):
+    """Run the game; the ending screen can ask for a fresh game, which reloads everything."""
+    argv = sys.argv[1:] if argv is None else list(argv)
+    while _run(argv) == "new-game":
+        if "--new-game" not in argv:
+            argv = [*argv, "--new-game"]
+
+
+def _run(argv):
     parser = argparse.ArgumentParser(description="清大冒險島：校園探索")
     parser.add_argument("--smoke-test", action="store_true", help="離屏繪製一幀後結束，不開啟視窗")
     parser.add_argument("--screenshot", type=Path, help="儲存 PNG 預覽")
@@ -396,7 +273,7 @@ def main():
     loss_options.add_argument("--no-card-loss", action="store_true", help="開發用：停用隨機遺失")
     parser.add_argument("--save-file", type=Path, default=None, help="指定存檔檔案路徑")
     parser.add_argument("--new-game", action="store_true", help="忽略既有紀錄，從新遊戲開始")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.card_loss_in is not None and args.card_loss_in < 0:
         parser.error("遺失時間必須為非負整數。")
     if args.smoke_test:
@@ -422,7 +299,7 @@ def main():
     screen = pygame.display.set_mode(window_size, display_flags)
     pygame.key.stop_text_input()
     pygame.display.set_caption("清大冒險島 · 校園生活")
-    font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
+    font_name = cjk_font_path()
     font = pygame.font.Font(font_name, max(12, round(22 * ui_scale * text_scale)))
     small_font = pygame.font.Font(font_name, max(10, round(16 * ui_scale * text_scale)))
     indoor_total = len(INDOOR_SCENES)
@@ -531,6 +408,9 @@ def main():
                 progress.schedule_card_loss(args.card_loss_in)
                 progress.card.tick(progress)
         schedule_loss()
+        if not preview_mode:
+            import random
+            progress.choice_seed = random.SystemRandom().randrange(1, 2**31)
         task_id = ("campus", "atm", "notebook", "english", "enrollment", "card", "repair")[args.quest-1]
         if task_id == "card" and not progress.card.lost:
             progress.card.lose(progress)
@@ -557,8 +437,10 @@ def main():
         world.on_scene_entered()
     viewport = screen.get_rect()
     running = True
+    new_game_requested = False
     clock = pygame.time.Clock()
     autosave_timer = 0.0
+    save_dirty = False
     last_saved_minutes = progress.minutes
 
     def persist_progress():
@@ -584,6 +466,14 @@ def main():
             else:
                 pygame.key.stop_text_input()
                 pygame.key.set_repeat(0)
+
+    def scene_switched(origin):
+        """Every portal, elevator or stair trip costs 15 game minutes."""
+        player_art.cancel_sidestep(clear_afterimages=True)
+        world.on_scene_changed(origin)
+        progress.advance(15)
+        if not ui.modal:
+            world.on_scene_entered()
 
     while running:
         dt = clock.tick(60)/1000
@@ -654,6 +544,9 @@ def main():
                         toggle_music_mute()
                     continue
                 if progress.finished:
+                    if key == pygame.K_n:
+                        new_game_requested = True
+                        running = False
                     continue
                 if getattr(event, "repeat", False) and (
                     key not in (pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d,
@@ -691,11 +584,7 @@ def main():
             if imm_text:
                 ui.sync_ime_composition(imm_text, imm_cursor if imm_cursor is not None else len(imm_text))
         if scenes.scene != old_scene:
-            player_art.cancel_sidestep(clear_afterimages=True)
-            world.on_scene_changed(old_scene)
-            progress.advance(15)
-            if not ui.modal:
-                world.on_scene_entered()
+            scene_switched(old_scene)
         keys = pygame.key.get_pressed()
         before = player.position.copy()
         scene_before_move = scenes.scene
@@ -728,20 +617,20 @@ def main():
                 player.move(direction, dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
             check_stairs = getattr(scenes, "check_stair_transition", None)
             if check_stairs is not None and check_stairs(before):
-                player_art.cancel_sidestep(clear_afterimages=True)
-                world.on_scene_changed(scene_before_move)
-                progress.advance(15)
-                if not ui.modal:
-                    world.on_scene_entered()
+                scene_switched(scene_before_move)
         else:
             player.cancel_sidestep()
             player_art.cancel_sidestep(clear_afterimages=True)
         moved = scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
         player_art.update(direction, dt, moving=moved, position=player.position)
         progress.check_completion()
-        if save_enabled and (scenes.scene != old_scene or ui.changed
-                             or progress.minutes != last_saved_minutes or autosave_timer >= 5.0):
+        # Menu presses mark the save dirty but are written at most every 2 s;
+        # scene changes save at once and walking is captured every 5 s.
+        save_dirty = save_dirty or ui.changed or progress.minutes != last_saved_minutes
+        if save_enabled and (scenes.scene != old_scene or autosave_timer >= 5.0
+                             or (save_dirty and autosave_timer >= 2.0)):
             persist_progress()
+            save_dirty = False
             last_saved_minutes = progress.minutes
             autosave_timer = 0.0
         if CLASS_SCENE in indoor_renderers:
@@ -794,6 +683,7 @@ def main():
         args.screenshot.parent.mkdir(parents=True, exist_ok=True)
         pygame.image.save(screen, str(args.screenshot))
     pygame.quit()
+    return "new-game" if new_game_requested else None
 
 
 if __name__ == "__main__":

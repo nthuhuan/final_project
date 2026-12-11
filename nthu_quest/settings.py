@@ -24,14 +24,40 @@ MIN_OCCLUDER_OPACITY = 0.0
 MAX_OCCLUDER_OPACITY = 1.0
 
 
-def _load_value(key, default, filename):
+_parsed = {}
+
+
+def _read_settings(filename):
+    """Parse each settings file once per content; startup asks for ~9 keys.
+
+    The small file is still read every time: mtime/size can miss a rewrite
+    made within the same clock tick, the bytes cannot.
+    """
+    path = Path(filename)
     try:
-        with Path(filename).open(encoding="utf-8-sig") as source:
-            settings = json.load(source)
+        raw = path.read_bytes()
     except FileNotFoundError:
-        return default
-    except (OSError, ValueError) as error:
+        return _MISSING
+    except OSError as error:
         raise ValueError(f"無法讀取地圖設定 {filename}：{error}") from error
+    key = (str(path), raw)
+    if key not in _parsed:
+        try:
+            settings = json.loads(raw.decode("utf-8-sig"))
+        except ValueError as error:
+            raise ValueError(f"無法讀取地圖設定 {filename}：{error}") from error
+        _parsed.clear()
+        _parsed[key] = settings
+    return _parsed[key]
+
+
+_MISSING = object()
+
+
+def _load_value(key, default, filename):
+    settings = _read_settings(filename)
+    if settings is _MISSING:
+        return default
     return settings.get(key, default) if isinstance(settings, dict) else None
 
 

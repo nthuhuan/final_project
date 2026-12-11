@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 
 import pygame
 
+from .ui_common import cjk_font_path
 from .map_assets import indoor_map_path
 from .art_types import ART_SCALE
 from .map_manager import (
@@ -146,7 +147,7 @@ class IndoorRenderer:
         self.text_scale = max(0.5, float(text_scale))
         self.player_scale = max(0.5, float(player_scale))
         self.world_scale = max(0.5, float(world_scale))
-        self.font_name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
+        self.font_name = cjk_font_path()
         self.fonts = {}
         self.text_images = {}
         self.hidden_labels = set()

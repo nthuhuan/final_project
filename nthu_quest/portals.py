@@ -46,12 +46,18 @@ class Checkpoint:
 
     @property
     def center(self):
-        return pygame.Vector2(self.bounds.topleft) + self.mask.centroid()
+        # The mask never changes after loading; centroid() scans every pixel.
+        cached = self.__dict__.get("_center")
+        if cached is None:
+            cached = self.__dict__["_center"] = pygame.Vector2(self.bounds.topleft) + self.mask.centroid()
+        return cached.copy()
 
     def touches(self, position, radius):
         """Use the same rounded collision disk as CampusMap.can_stand."""
         x, y = round(position[0])-self.bounds.x, round(position[1])-self.bounds.y
         width, height = self.mask.get_size()
+        if x < -radius or y < -radius or x >= width+radius or y >= height+radius:
+            return False
         for dy in range(-radius, radius+1):
             for dx in range(-radius, radius+1):
                 if (dx*dx+dy*dy <= radius*radius and

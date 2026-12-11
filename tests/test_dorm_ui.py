@@ -14,7 +14,7 @@ import pygame
 
 from nthu_quest import game
 from nthu_quest.camera import Camera
-from nthu_quest.dorm import ROOM_SCENE, CAPTCHA, DESCRIPTION, RESIDENCE
+from nthu_quest.dorm import ROOM_SCENE, CAPTCHA, DESCRIPTION, RESIDENCE, desk_position
 from nthu_quest.hud import HUD
 from nthu_quest.interior import InteriorMap
 from nthu_quest.interactions import WorldActions
@@ -24,6 +24,7 @@ from nthu_quest.phone import Phone
 from nthu_quest.player import Player
 from nthu_quest.progress import Progress
 from nthu_quest.scenes import SceneManager
+from shared_maps import campus_map, interior_map
 
 
 class RepairPhoneTests(unittest.TestCase):
@@ -91,9 +92,9 @@ class DormWorldTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.maps = {scene: InteriorMap(indoor_map_path(scene)) for scene in ("li-dorm-1f", ROOM_SCENE)}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.maps = {scene: interior_map(scene) for scene in ("li-dorm-1f", ROOM_SCENE)}
 
     @classmethod
     def tearDownClass(cls):
@@ -180,7 +181,8 @@ class DormWorldTests(unittest.TestCase):
              patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
-        self.assertEqual(frames[0], (ROOM_SCENE, tuple(self.w.desk), False, False))
+        # The game sizes its player from follow_zoom, so use the desk spot for that player.
+        self.assertEqual(frames[0], (ROOM_SCENE, tuple(desk_position(record['s'])), False, False))
         self.assertEqual(frames[1][2:], (True, False))
         self.assertEqual(frames[2][2:], (True, True))
         self.assertEqual(frames[4], frames[3])

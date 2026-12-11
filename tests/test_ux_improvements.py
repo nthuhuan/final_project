@@ -169,9 +169,9 @@ class ChatScrollTests(unittest.TestCase):
         ui = HUD(p)
         surf = pygame.Surface((1200, 820))
         ui.phone.opened = True
-        for page in ("browser", "card_system", "card_services", "card_personal", "card_details", "card_report"):
+        for page in ("browser", "card_system", "card_details", "card_report"):
             ui.phone.go(page)
-        self.assertEqual(len(ui.phone.path), 7)
+        self.assertEqual(len(ui.phone.path), 5)
         ui.draw_phone(surf)
         self.assertIsNotNone(ui._phone_home_btn)
         self.assertIsNotNone(ui._phone_home_bar)

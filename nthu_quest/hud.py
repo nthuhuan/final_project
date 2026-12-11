@@ -1,7 +1,6 @@
 """Compact campus HUD, lower-right phone and a horizontal item tray."""
 from dataclasses import dataclass
 import math
-import re
 
 import pygame
 
@@ -15,17 +14,15 @@ from .phone_modern_ui import (
 )
 from .portraits import portrait_image
 from .profile import PROTAGONIST
-from .progress import ITEMS, Status, TaskView
-from .llm import LLMManager, build_progress_context, build_room_context
+from .progress import CHAT_ROOM_TITLES, ITEMS, Status, TaskView
+from .hud_llm import HUDMessaging
+from .llm import LLMManager
 from .settings_ui import SettingsModal, TextComposerModal
+from .text import Type
 from .text_input import set_ime_scale
+from .ui_common import GOLD, INK, MUTED, PANEL, PAPER
 from .user_settings import UserSettings
 
-INK = "#183c34"
-PANEL = "#213f37"
-PAPER = "#f3f1e6"
-MUTED = "#a9c5b4"
-GOLD = "#f2cc77"
 
 GUIDE_PAGES = (
     (
@@ -49,117 +46,6 @@ GUIDE_PAGES = (
 )
 
 
-_WRAP_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[._@:/-][A-Za-z0-9]+)*|[ \t]+|.")
-_NO_LINE_START = set("，。！？、；：」』）】》.,!?;:）…·")
-_NO_LINE_END = set("「『（【《(")
-
-
-class Type:
-    def __init__(self, text_scale=1.0):
-        self.name = pygame.font.match_font("microsoftjhenghei,notosanscjk,arialunicode,dejavusans")
-        self.text_scale = max(0.5, float(text_scale))
-        self.fonts = {}
-        self.images = {}
-
-    def set_text_scale(self, scale):
-        scale = max(0.5, float(scale))
-        if abs(scale - self.text_scale) > 1e-4:
-            self.text_scale = scale
-            self.fonts.clear()
-            self.images.clear()
-
-    def scaled_size(self, size):
-        return max(8, round(size * self.text_scale))
-
-    def font(self, size):
-        actual = self.scaled_size(size)
-        if actual not in self.fonts:
-            self.fonts[actual] = pygame.font.Font(self.name, actual)
-        return self.fonts[actual]
-
-    def image(self, text, size=18, color=PAPER):
-        actual = self.scaled_size(size)
-        key = (str(text), actual, color)
-        if key not in self.images:
-            if len(self.images) > 1500:
-                self.images.clear()
-            self.images[key] = self.font(size).render(str(text), True, color)
-        return self.images[key]
-
-    def draw(self, screen, text, xy, size=18, color=PAPER):
-        screen.blit(self.image(text, size, color), xy)
-
-    def fit(self, text, width, size=18):
-        font = self.font(size)
-        if font.size(text)[0] <= width:
-            return text
-        while text and font.size(text+"…")[0] > width:
-            text = text[:-1]
-        return text+"…"
-
-    def wrap(self, text, width, size=18):
-        lines = []
-        font = self.font(size)
-        for paragraph in str(text).split("\n"):
-            if not paragraph:
-                lines.append("")
-                continue
-            raw_tokens = _WRAP_TOKEN_RE.findall(paragraph)
-            # Group kinsoku punctuation so closing marks stay with previous token and opening marks with next.
-            tokens = []
-            i = 0
-            while i < len(raw_tokens):
-                tok = raw_tokens[i]
-                while tok in _NO_LINE_END and i + 1 < len(raw_tokens):
-                    i += 1
-                    tok += raw_tokens[i]
-                while i + 1 < len(raw_tokens) and raw_tokens[i + 1] in _NO_LINE_START:
-                    i += 1
-                    tok += raw_tokens[i]
-                if tok in _NO_LINE_START and tokens:
-                    tokens[-1] += tok
-                else:
-                    tokens.append(tok)
-                i += 1
-            line = ""
-            for token in tokens:
-                if not line and token.isspace():
-                    continue
-                candidate = line + token
-                if not line or font.size(candidate)[0] <= width:
-                    line = candidate
-                    continue
-                if font.size(token)[0] <= width:
-                    lines.append(line.rstrip(" "))
-                    line = token.lstrip(" ")
-                else:
-                    # Single token wider than line width: flush current line if any, then char-wrap token.
-                    if line:
-                        lines.append(line.rstrip(" "))
-                        line = ""
-                    for ch in token:
-                        if line and font.size(line + ch)[0] > width:
-                            lines.append(line)
-                            line = ch
-                        else:
-                            line += ch
-            lines.append(line.rstrip(" "))
-        return lines
-
-    def paragraph(self, screen, text, rect, size=18, color=PAPER, scroll=0):
-        lines = self.wrap(text, rect.w, size)
-        height = self.scaled_size(size) + max(5, round(7 * self.text_scale))
-        visible = max(1, rect.h//height)
-        maximum = max(0, len(lines)-visible)
-        scroll = min(maximum, max(0, scroll))
-        old_clip = screen.get_clip()
-        screen.set_clip(rect.clip(old_clip))
-        for index, line in enumerate(lines[scroll:scroll+visible]):
-            self.draw(screen, line, (rect.x, rect.y+index*height), size, color)
-        screen.set_clip(old_clip)
-        return scroll, maximum
-
-
 @dataclass
 class Dialog:
     title: str
@@ -172,7 +58,7 @@ class Dialog:
     progress_badge: str = ""
 
 
-class HUD:
+class HUD(HUDMessaging):
     def __init__(self, progress, *, user_settings=None, llm=None, on_volume_change=None,
                  on_save_settings=None, on_use_item=None, ui_scale=1.0, text_scale=1.0):
         self.progress = progress
@@ -185,6 +71,7 @@ class HUD:
         self._active_ui_scale = 1.0
         self._ui_surface = None
         self.type = Type(text_scale=text_scale)
+        self._shades = {}
         self.settings_modal = SettingsModal(
             self.user_settings,
             on_volume_change=on_volume_change,
@@ -306,8 +193,31 @@ class HUD:
     def _commit_ui_layer(self, screen, layer):
         if layer is screen:
             return
-        scaled = pygame.transform.smoothscale(layer, screen.get_size())
-        screen.blit(scaled, (0, 0))
+        # The HUD layer is mostly transparent. Scale only vertical runs of
+        # bands that contain pixels; runs are separated by fully transparent
+        # bands, so padding into them never blends content twice.
+        lw, lh = layer.get_size()
+        sw, sh = screen.get_size()
+        fx, fy = sw / lw, sh / lh
+        bounds = layer.get_rect()
+        band = 48
+        regions, current = [], None
+        for top in range(0, lh, band):
+            strip = pygame.Rect(0, top, lw, min(band, lh - top))
+            content = layer.subsurface(strip).get_bounding_rect()
+            if content.w and content.h:
+                content.move_ip(0, top)
+                current = content if current is None else current.union(content)
+            elif current is not None:
+                regions.append(current)
+                current = None
+        if current is not None:
+            regions.append(current)
+        for region in regions:
+            src = region.inflate(4, 4).clip(bounds)
+            left, top = math.floor(src.x * fx), math.floor(src.y * fy)
+            size = (max(1, math.ceil(src.right * fx) - left), max(1, math.ceil(src.bottom * fy) - top))
+            screen.blit(pygame.transform.smoothscale(layer.subsurface(src), size), (left, top))
 
     def _is_hovered(self, rect):
         return self._mouse_pos is not None and rect is not None and rect.collidepoint(self._mouse_pos)
@@ -341,131 +251,10 @@ class HUD:
             is_room_busy=lambda room: room in self.llm.busy_rooms,
         )
 
-    def _test_llm_connection(self, settings):
-        def done(value, error):
-            if error is not None:
-                self.settings_modal.set_test_status(f"測試失敗：{error}", ok=False)
-            else:
-                self.settings_modal.set_test_status(value, ok=True)
-            self.changed = True
-
-        self.llm.test_connection(settings.openai_api_key, settings.openai_model, done)
-
     def open_settings(self):
         self.bag_open = False
         self.guide_open = False
         self.settings_modal.open()
-        self.changed = True
-
-    def open_chat_composer(self, room):
-        titles = {
-            "roommates": "禮齋 103 室友群",
-            "senior": "直屬學長",
-            "family": "家人",
-            "campus_group": "系上新生通知群",
-        }
-        room_title = titles.get(room, room)
-        if self.phone.opened and self.phone.path[-1] == ("chat_room", room):
-            self.modern_phone.focus_chat_input(room)
-            self.changed = True
-            return
-
-        def submit(user_text):
-            self._send_llm_chat(room, room_title, user_text)
-
-        self.composer.open_chat(room_title, submit)
-        self.changed = True
-
-    def _send_llm_chat(self, room, room_title, user_text):
-        messages = self.progress.english.messages if room == "family" else self.progress.chats.messages[room]
-        history_before = list(messages)
-        messages.append(("我", user_text))
-        self.phone.scroll = 100000
-        self.modern_phone.scroll_chat_to_bottom()
-        self.changed = True
-
-        context = build_room_context(self.progress, room)
-
-        def done(result, error):
-            if error is not None:
-                messages.append(("系統", f"（無法取得 AI 回覆：{error}。你仍可使用下方原本選項繼續流程。）"))
-            else:
-                messages.append((result["speaker"], result["reply"]))
-                if room == "family" and result.get("action") and result["action"] != "none":
-                    self.progress.english.apply_llm_action(self.progress, result["action"])
-                viewing_room = self.phone.opened and self.phone.path[-1] == ("chat_room", room)
-                if not viewing_room:
-                    self.progress.notify(f"{result['speaker']}傳來訊息", result["reply"])
-            if self.phone.path[-1] == ("chat_room", room):
-                self.phone.scroll = 100000
-                self.modern_phone.scroll_chat_to_bottom()
-            self.changed = True
-
-        self.llm.send_chat(
-            room,
-            history_before,
-            user_text,
-            context,
-            self.user_settings.openai_api_key,
-            self.user_settings.openai_model,
-            done,
-        )
-
-    def _email_history_pairs(self):
-        en = self.progress.enrollment
-        pairs = []
-        reply_by_mail = {rep.mail_index: rep.body for rep in en.replies}
-        for idx, sent in enumerate(en.sent):
-            if idx in reply_by_mail:
-                pairs.append((sent.draft.render(), reply_by_mail[idx]))
-        return pairs
-
-    def open_email_composer(self):
-        en = self.progress.enrollment
-
-        def submit(subject, body):
-            mail_index, msg = en.send_free_mail(
-                self.progress, subject, body, wait_for_llm=self.user_settings.llm_enabled
-            )
-            self.phone.show_result("Email", msg)
-            self.changed = True
-            if mail_index is not None and self.user_settings.llm_enabled:
-                context = build_progress_context(self.progress)
-                provided_snapshot = tuple(en.provided_info)
-                history_snapshot = self._email_history_pairs()
-
-                def done(result, error):
-                    if error is not None:
-                        en.apply_llm_review(self.progress, mail_index, None, "", ())
-                    else:
-                        en.apply_llm_review(
-                            self.progress,
-                            mail_index,
-                            result["approved"],
-                            result["reply"],
-                            result["missing"],
-                            verdict=result.get("verdict", ""),
-                            newly_provided=result.get("newly_provided", ()),
-                        )
-                    self.changed = True
-
-                self.llm.review_email(
-                    mail_index,
-                    subject,
-                    body,
-                    context,
-                    self.user_settings.openai_api_key,
-                    self.user_settings.openai_model,
-                    done,
-                    already_provided=provided_snapshot,
-                    history=history_snapshot,
-                )
-
-        self.composer.open_email(
-            submit,
-            provided_info=en.provided_info,
-            missing_hint=en.missing_info(),
-        )
         self.changed = True
 
     @property
@@ -726,12 +515,7 @@ class HUD:
                 self.open_profile()
                 return True
             if self.modern_phone.handles_page(self.phone.page):
-                titles = {
-                    "roommates": "禮齋 103 室友群",
-                    "senior": "直屬學長",
-                    "family": "家人",
-                    "campus_group": "系上新生通知群",
-                }
+                titles = CHAT_ROOM_TITLES
                 handled = self.modern_phone.handle_mouse_down(
                     pos, button, mod, self.phone,
                     lambda room, txt: self._send_llm_chat(room, titles.get(room, room), txt),
@@ -858,12 +642,7 @@ class HUD:
             return self.settings_modal.handle_key(key, mod)
         if self.phone.opened and self.phone.page == "chat_room" and self.modern_phone.chat_input_focused:
             _, room = self.phone.path[-1]
-            titles = {
-                "roommates": "禮齋 103 室友群",
-                "senior": "直屬學長",
-                "family": "家人",
-                "campus_group": "系上新生通知群",
-            }
+            titles = CHAT_ROOM_TITLES
             self.changed = True
             return self.modern_phone.handle_chat_key(
                 key, mod, lambda txt: self._send_llm_chat(room, titles.get(room, room), txt)
@@ -1051,10 +830,14 @@ class HUD:
             return
         width, height = screen.get_size()
         task = p.task(p.tracked)
+        hint = None
         if p.ending_available:
             task = TaskView("ending", "回宿舍整理紀錄", Status.ACTIVE, "所有待辦已完成！回禮齋 103 室左下角 2 床書桌查看校園生活紀錄。")
         elif p.ready_to_return_home:
             task = TaskView("return_home", "回宿舍休息整理", Status.ACTIVE, "校內待辦都完成了！回禮齋 103 室左下角 2 床書桌整理校園生活紀錄。")
+        else:
+            step = p.phone_step()
+            hint = f"按 T → {step}" if step else p.waiting_hint()
         location_w = min(258, max(184, width // 4))
         loc_line_gap = max(28, t.scaled_size(18) + 10)
         loc_h = max(68, 10 + loc_line_gap + t.scaled_size(15) + 15)
@@ -1064,7 +847,10 @@ class HUD:
         lines = t.wrap(task.objective, objective_w, 17)
         obj_line_h = t.scaled_size(17) + max(5, round(7 * t.text_scale))
         tracker_body_y = max(89, 54 + t.scaled_size(23) + 12)
-        tracker = pygame.Rect(18, 18, tracker_w, (tracker_body_y + 2) + min(3, len(lines)) * obj_line_h)
+        hint_lines = t.wrap(hint, objective_w, 15)[:2] if hint else []
+        hint_line_h = t.scaled_size(15) + max(4, round(5 * t.text_scale))
+        objective_h = min(3, len(lines)) * obj_line_h
+        tracker = pygame.Rect(18, 18, tracker_w, (tracker_body_y + 2) + objective_h + len(hint_lines) * hint_line_h)
         speech_active = self.dialog is not None and self.dialog.kind == "speech"
         self._hud_profile_btn = None
         if not speech_active:
@@ -1076,7 +862,9 @@ class HUD:
             title_w = max(80, tracker.w - 48 - status_image.get_width())
             t.draw(screen, t.fit(task.title, title_w, 23), (36, 54), 23)
             screen.blit(status_image, (tracker.right - 18 - status_image.get_width(), 60))
-            t.paragraph(screen, task.objective, pygame.Rect(36, tracker_body_y, objective_w, tracker.bottom - tracker_body_y - 12), 17, MUTED)
+            t.paragraph(screen, task.objective, pygame.Rect(36, tracker_body_y, objective_w, objective_h + 8), 17, MUTED)
+            for index, line in enumerate(hint_lines):
+                t.draw(screen, line, (36, tracker_body_y + objective_h + index * hint_line_h), 15, GOLD)
 
             self._panel(screen, location)
             t.draw(screen, t.fit(scene_title, location.w - 32, 18), (location.x + 16, location.y + 10))
@@ -1186,12 +974,21 @@ class HUD:
             else:
                 self.draw_dialog(screen)
 
+    def _shade(self, screen, rgba):
+        """Full-screen translucent veil, reused while the window size is unchanged."""
+        key = (screen.get_size(), rgba)
+        veil = self._shades.get(key)
+        if veil is None:
+            if len(self._shades) > 8:
+                self._shades.clear()
+            veil = self._shades[key] = pygame.Surface(key[0], pygame.SRCALPHA)
+            veil.fill(rgba)
+        screen.blit(veil, (0, 0))
+
     def draw_guide(self, screen):
         t = self.type
         width, height = screen.get_size()
-        shade = pygame.Surface((width, height), pygame.SRCALPHA)
-        shade.fill((9, 24, 19, 175))
-        screen.blit(shade, (0, 0))
+        self._shade(screen, (9, 24, 19, 175))
         rect = pygame.Rect(0, 0, min(690, max(360, width - 48)), min(520, max(340, height - 48)))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 18)
@@ -1276,9 +1073,7 @@ class HUD:
         """Prominent NTHU student profile card modal accessible anytime via P or top-right HUD badge."""
         t = self.type
         width, height = screen.get_size()
-        shade = pygame.Surface((width, height), pygame.SRCALPHA)
-        shade.fill((9, 24, 19, 175))
-        screen.blit(shade, (0, 0))
+        self._shade(screen, (9, 24, 19, 175))
 
         rect = pygame.Rect(0, 0, min(610, max(360, width - 48)), min(446, max(326, height - 48)))
         rect.center = screen.get_rect().center
@@ -1522,17 +1317,15 @@ class HUD:
     def draw_ending(self, screen):
         p, t = self.progress, self.type
         width, height = screen.get_size()
-        shade = pygame.Surface((width, height), pygame.SRCALPHA)
-        shade.fill((9, 24, 19, 210))
-        screen.blit(shade, (0, 0))
+        self._shade(screen, (9, 24, 19, 210))
         rect = pygame.Rect(0, 0, min(760, max(360, width-40)), min(660, max(320, height-48)))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 20)
         t.draw(screen, t.fit("我的清大校園生活", rect.w - 76, 30), (rect.x + 38, rect.y + 30), 30, INK)
         t.draw(screen, t.fit(f"{PROTAGONIST.summary_line} · {PROTAGONIST.dorm_full}", rect.w - 76, 17), (rect.x + 38, rect.y + 79), 17, "#657c69")
-        t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 21, INK)
+        t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 18, INK)
         t.draw(screen, t.fit("把紀錄收進書桌，準備迎接接下來的大學生活。", rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
-        t.draw(screen, t.fit("關閉視窗離開", rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
+        t.draw(screen, t.fit("按 N 開始新遊戲　·　關閉視窗離開", rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
 
     def draw_item_icon(self, screen, item, rect):
         if item in {"student_card", "bank_card", "transit_card", "cash"}:
@@ -1862,9 +1655,7 @@ class HUD:
     def draw_dialog(self, screen):
         dialog, t = self.dialog, self.type
         width, height = screen.get_size()
-        shade = pygame.Surface((width, height), pygame.SRCALPHA)
-        shade.fill((9, 24, 19, 145))
-        screen.blit(shade, (0, 0))
+        self._shade(screen, (9, 24, 19, 145))
         dialog_w = min(568, max(320, width - 40))
         lines = t.wrap(dialog.body, dialog_w - 60, 19)
         dlg_line_h = t.scaled_size(19) + max(5, round(7 * t.text_scale))
@@ -1901,9 +1692,7 @@ class HUD:
     def _draw_floor_menu_ui(self, screen, scenes):
         t = self.type
         width, height = screen.get_size()
-        shade = pygame.Surface((width, height), pygame.SRCALPHA)
-        shade.fill((13, 29, 25, 200))
-        screen.blit(shade, (0, 0))
+        self._shade(screen, (13, 29, 25, 200))
         count = max(1, len(scenes.floor_choices))
         dialog_w = min(520, max(300, width-40))
         max_h = max(220, height-48)

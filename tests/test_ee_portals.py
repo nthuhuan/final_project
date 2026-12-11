@@ -30,6 +30,7 @@ from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
 from nthu_quest.hud import HUD
 from nthu_quest.course import CLASS_SCENE, LECTURE
+from shared_maps import campus_map, interior_map
 
 
 class EEPortalTests(unittest.TestCase):
@@ -38,9 +39,9 @@ class EEPortalTests(unittest.TestCase):
         pygame.init()
         cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.interiors = {scene: interior_map(scene) for scene in INDOOR_SCENES}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
     @classmethod

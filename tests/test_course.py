@@ -7,6 +7,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/".deps"))
 from nthu_quest.course import CLASS_SCENE, COURSE_ID, GOOD_MAIL, LECTURE, MailDraft
 from nthu_quest.progress import Progress, Status
+from shared_maps import interior_map
 
 
 class CourseTests(unittest.TestCase):
@@ -145,7 +146,7 @@ class CourseTests(unittest.TestCase):
 
         pygame.init()
         try:
-            ee125 = InteriorMap(indoor_map_path(CLASS_SCENE))
+            ee125 = interior_map(CLASS_SCENE)
 
             class StubScenes:
                 def __init__(self):

@@ -1,5 +1,5 @@
 """Offline phone rendition of the dorm repair application and tracking forms."""
-from .dorm import CAPTCHA, DESCRIPTION
+from .dorm import CAPTCHA, DESCRIPTION, RESIDENCE
 from .profile import PROTAGONIST
 
 
@@ -65,9 +65,14 @@ def repair_page(phone):
             ],
         )
     if page == "repair_residence":
+        def fill_mine():
+            area, dorm, building, room, bed = RESIDENCE
+            for field, value in (("area", area), ("dorm", dorm), ("building", building), ("room", room), ("bed", bed)):
+                change(field, value)
         return PhoneView("申請人住宿地點", "全部必填", "禮齋位於一二區，房間 103，床位 2。", [
-            Option(label+"："+(getattr(draft, field) or "尚未選擇"), lambda field=field: phone.go("repair_field", field))
-            for field, label in (("area", "區域"), ("dorm", "齋舍"), ("building", "棟別"), ("room", "寢室"), ("bed", "床位"))
+            Option("帶入我的住宿資料", fill_mine, f"{PROTAGONIST.dorm_area}／{PROTAGONIST.dorm_full}"),
+            *(Option(label+"："+(getattr(draft, field) or "尚未選擇"), lambda field=field: phone.go("repair_field", field))
+              for field, label in (("area", "區域"), ("dorm", "齋舍"), ("building", "棟別"), ("room", "寢室"), ("bed", "床位"))),
         ])
     if page == "repair_field":
         choices = {
@@ -80,7 +85,8 @@ def repair_page(phone):
             "description": (DESCRIPTION, "燈壞了。", ""),
         }[key]
         return PhoneView("選擇欄位內容", "宿舍修繕申請", "請先選擇上一層區域、齋舍或設備分類。" if not choices else "選錯可以返回修改，原本其他欄位會保留。", [
-            Option(value or "暫不填寫", lambda value=value: change(key, value, True)) for value in choices])
+            Option(value or "暫不填寫", lambda value=value: change(key, value, True))
+            for value in p.arrange("repair:"+key, choices)])
     if page == "repair_location":
         def same_location():
             if not all(draft.residence):
@@ -105,8 +111,10 @@ def repair_page(phone):
         ])
     if page == "repair_captcha":
         return PhoneView("驗證碼", "遊戲內表單驗證", "畫面上的驗證碼："+CAPTCHA, [
-            Option("輸入 "+CAPTCHA, lambda: change("captcha", CAPTCHA)),
-            Option("輸入 0000", lambda: change("captcha", "0000")),
+            *p.arrange("repair:captcha", [
+                Option("輸入 "+CAPTCHA, lambda: change("captcha", CAPTCHA)),
+                Option("輸入 0000", lambda: change("captcha", "0000")),
+            ]),
         ])
     if page == "repair_preview":
         body = ("申請人：" + (f"{PROTAGONIST.name}（{PROTAGONIST.student_id} · {PROTAGONIST.email}）" if draft.applicant else "未填寫") +

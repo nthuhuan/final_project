@@ -52,10 +52,7 @@ class StudentCardMission:
         if not self.reported:
             return "請先在線上完成掛失，確認原卡停用，再繳補卡費。"
         if p.cash < 200:
-            p.activate("atm")
-            if p.tracked == "card":
-                p.resume_after_atm = "card"
-                p.tracked = "atm"
+            p.detour_to_atm("card")
             return "現金不足 200 元。已加入共用 ATM 任務，先到郵局提領現金後再回來繳費。"
         p.cash -= 200
         self.paid = True

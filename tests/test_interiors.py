@@ -25,6 +25,7 @@ from nthu_quest.quest import FirstQuest, ATMQuest
 from nthu_quest.portals import Checkpoint, pair_checkpoints, read_checkpoints, safe_spawn
 from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from shared_maps import campus_map, interior_map
 
 
 def svg(contents):
@@ -223,11 +224,11 @@ class FoodCourtSceneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
-        cls.indoor = InteriorMap()
-        cls.fengyun = {f"fengyun-{number}f": InteriorMap(indoor_map_path(f"fengyun-{number}f"))
+        cls.campus = campus_map()
+        cls.indoor = interior_map()
+        cls.fengyun = {f"fengyun-{number}f": interior_map(f"fengyun-{number}f")
                        for number in (1, 2, 3)}
-        cls.game_maps = {**cls.fengyun, **{scene: InteriorMap(indoor_map_path(scene))
+        cls.game_maps = {**cls.fengyun, **{scene: interior_map(scene)
                                          for scene in INDOOR_SCENES if scene not in cls.fengyun}}
         cls.links = pair_checkpoints(cls.campus.checkpoints, cls.indoor.checkpoints)
         cls.radius = math.ceil(Player.RADIUS / load_follow_zoom())
@@ -496,7 +497,10 @@ class FoodCourtSceneTests(unittest.TestCase):
             pygame.draw.circle(screen, "cyan", projected, 3)
             self.assertEqual(screen.get_at(tuple(map(round, projected))), pygame.Color("cyan"))
         self.assertEqual(screen.get_at((900, 400)), pygame.Color("red"))
-        self.assertEqual(screen.get_at((viewport.left+2, viewport.centery)), pygame.Color("#253d35"))
+        # The margin shows the floor background; smoothscale may round a flat colour down a level or two.
+        margin = screen.get_at((viewport.left+2, viewport.centery))
+        background = pygame.Color("#253d35")
+        self.assertTrue(all(abs(margin[i]-background[i]) <= 3 for i in range(3)), margin)
 
     def test_authoring_footers_are_removed_without_rebuilding_user_portals(self):
         label = "{http://www.inkscape.org/namespaces/inkscape}label"

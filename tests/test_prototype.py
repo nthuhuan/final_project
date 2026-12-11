@@ -17,13 +17,14 @@ from svgelements import Path as SvgPath
 from nthu_quest.camera import Camera
 from nthu_quest.settings import load_follow_zoom
 from nthu_quest import game
+from shared_maps import campus_map
 
 
 class PrototypeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
+        cls.campus = campus_map()
 
     @classmethod
     def tearDownClass(cls):
@@ -294,9 +295,9 @@ class PrototypeTests(unittest.TestCase):
                 super().move(*args, **kwargs)
                 deltas.append(self.position - before)
 
-            def update_sidestep(self, dt, campus):
+            def update_sidestep(self, dt, campus, **kwargs):
                 before = self.position.copy()
-                active = super().update_sidestep(dt, campus)
+                active = super().update_sidestep(dt, campus, **kwargs)
                 deltas.append(self.position - before)
                 return active
 

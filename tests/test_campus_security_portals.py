@@ -25,6 +25,7 @@ from nthu_quest.player import Player
 from nthu_quest.progress import Progress
 from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from shared_maps import campus_map, interior_map
 
 SCENE='campus-security-1f'
 ENTRANCE='駐警隊'
@@ -37,9 +38,9 @@ class CampusSecurityPortalTests(unittest.TestCase):
         pygame.init()
         cls.assets=[ROOT/'map-settings.json',*MAP_ROOT.rglob('*.svg')]
         cls.hashes={p:hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
-        cls.campus=CampusMap()
-        cls.foodcourt=InteriorMap()
-        cls.floor=InteriorMap(indoor_map_path(SCENE))
+        cls.campus=campus_map()
+        cls.foodcourt=interior_map()
+        cls.floor=interior_map(SCENE)
         cls.radius=math.ceil(Player.RADIUS/load_follow_zoom())
 
     @classmethod

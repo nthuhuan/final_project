@@ -32,16 +32,17 @@ from nthu_quest.settings import (
     MIN_INDOOR_SCALE,
     load_indoor_scale,
 )
+from shared_maps import campus_map, interior_map
 
 
 class IndoorScaleCalibrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
         cls.interiors = {
-            scene: InteriorMap(indoor_map_path(scene))
+            scene: interior_map(scene)
             for scene in (
                 *FENGYUN_FLOORS,
                 "fengyun-bookshop",

@@ -19,16 +19,17 @@ from nthu_quest.interior import InteriorMap
 from nthu_quest.map_assets import indoor_map_path
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.progress import Progress
+from shared_maps import campus_map, interior_map
 
 
 class DisplayResizeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
         cls.maps = {
-            scene: InteriorMap(indoor_map_path(scene))
+            scene: interior_map(scene)
             for scene in ("li-dorm-1f", "li-dorm-103")
         }
 

@@ -21,13 +21,14 @@ from nthu_quest.map_manager import CampusMap
 from nthu_quest.navigation import Navigator
 from nthu_quest.player import Player
 from nthu_quest.scenes import SceneManager
+from shared_maps import campus_map, interior_map
 
 
 class BridgeLayerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.real = CampusMap()
+        cls.real = campus_map()
 
     @classmethod
     def tearDownClass(cls):
@@ -179,10 +180,10 @@ class BridgeLayerTests(unittest.TestCase):
 
     def test_return_portal_and_reset_restore_the_right_height(self):
         campus = self.real
-        floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in
+        floors = {scene: interior_map(scene) for scene in
                   ("fengyun-1f", "fengyun-2f", "fengyun-3f", "fengyun-bookshop")}
         player = Player(campus.landmarks["新齋"].entrance, radius=2)
-        manager = SceneManager(campus, InteriorMap(), player, Camera(), floors)
+        manager = SceneManager(campus, interior_map(), player, Camera(), floors)
         portal = next(point for point in campus.checkpoints.values() if point.name == "風雲樓2")
         manager.enter_scene("campus", portal.id)
         self.assertEqual((campus.elevation, player.elevation), ("bridge", "bridge"))
@@ -196,13 +197,13 @@ class BridgeLayerTests(unittest.TestCase):
 
     def test_larger_players_get_a_bridge_safe_portal_landing(self):
         campus = self.real
-        floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in
+        floors = {scene: interior_map(scene) for scene in
                   ("fengyun-1f", "fengyun-2f", "fengyun-3f", "fengyun-bookshop")}
         portal = next(point for point in campus.checkpoints.values() if point.name == "風雲樓2")
         for radius in (3, 4):
             with self.subTest(radius=radius):
                 player = Player(campus.landmarks["新齋"].entrance, radius=radius)
-                manager = SceneManager(campus, InteriorMap(), player, Camera(), floors)
+                manager = SceneManager(campus, interior_map(), player, Camera(), floors)
                 self.assertEqual(campus.elevation, "ground")
                 manager.enter_scene("campus", portal.id)
                 self.assertEqual(campus.elevation, "bridge")

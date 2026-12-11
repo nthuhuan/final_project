@@ -13,6 +13,7 @@ import pygame
 
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_assets import indoor_map_path
+from shared_maps import interior_map
 
 BEIGE = pygame.Color("#e8e1d3")
 INTERACTIVE = pygame.Color("#c1c8b2")
@@ -23,7 +24,7 @@ class SealedIndoorRoomsTests(unittest.TestCase):
     def setUpClass(cls):
         pygame.init()
         cls.floors = {
-            name: InteriorMap(indoor_map_path(name))
+            name: interior_map(name)
             for name in (
                 "li-dorm-1f",
                 "ee-1f",

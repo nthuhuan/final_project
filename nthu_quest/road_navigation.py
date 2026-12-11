@@ -312,9 +312,7 @@ class RoadNetwork:
             self._trees.popitem(last=False)
         return distances, previous
 
-    def shortest_route(self, start, end):
-        if start is None or end is None:
-            return None
+    def _route_choices(self, start, end):
         first, last = self.edges[start.edge], self.edges[end.edge]
         choices = []
         if start.edge == end.edge:
@@ -327,6 +325,20 @@ class RoadNetwork:
                 if destination in distances:
                     choices.append((source_cost+distances[destination]+destination_cost,
                                     (source, source_t), (destination, destination_t), previous))
+        return choices
+
+    def route_length(self, start, end):
+        """Length of `shortest_route` without building its geometry."""
+        if start is None or end is None:
+            return None
+        choices = self._route_choices(start, end)
+        return min(choice[0] for choice in choices) if choices else None
+
+    def shortest_route(self, start, end):
+        if start is None or end is None:
+            return None
+        first, last = self.edges[start.edge], self.edges[end.edge]
+        choices = self._route_choices(start, end)
         if not choices:
             return None
         length, source, destination, previous = min(choices, key=lambda choice: choice[0])

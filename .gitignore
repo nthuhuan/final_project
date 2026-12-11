@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 artifacts/
 savegame.json
+savegame.unreadable.json
 user-settings.json
 live_state.json

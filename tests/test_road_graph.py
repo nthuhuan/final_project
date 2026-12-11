@@ -15,6 +15,7 @@ import pygame
 
 from nthu_quest.map_manager import CampusMap, MAP_LAYERS, _segments_intersect
 from nthu_quest.road_navigation import CurveEdge, RoadNetwork
+from shared_maps import campus_map
 
 
 def network_svg(layers, transform=""):
@@ -129,7 +130,7 @@ class RealCampusRoadTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
+        cls.campus = campus_map()
 
     @classmethod
     def tearDownClass(cls):

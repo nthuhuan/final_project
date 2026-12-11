@@ -28,6 +28,7 @@ from nthu_quest.settings import load_follow_zoom
 from nthu_quest.progress import Progress
 from nthu_quest.interactions import WorldActions
 from nthu_quest.hud import HUD
+from shared_maps import campus_map, interior_map
 
 FLOORS = ("general-2-1f", "general-2-2f")
 
@@ -38,9 +39,9 @@ class General2PortalTests(unittest.TestCase):
         pygame.init()
         cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.interiors = {scene: interior_map(scene) for scene in INDOOR_SCENES}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 
     @classmethod
@@ -280,11 +281,12 @@ class General2PortalTests(unittest.TestCase):
         read("english")
         ui.phone.go("chat")
         phone_choose("家人")
-        phone_choose("請家人寄成績單正本"); ui.phone.back()
-        phone_choose("傳送完整收件資料"); ui.phone.back()
+        # Chat quick replies stay in the conversation; no result page to close.
+        phone_choose("請家人寄成績單正本")
+        phone_choose("傳送完整收件資料")
         ui.phone.go("wait")
-        phone_choose("休息一小時"); ui.phone.back()
-        phone_choose("休息一小時"); ui.phone.back()
+        phone_choose("休息一小時")  # waiting reports on the same page
+        phone_choose("休息一小時")
         read("parcel")
         place_action("li-dorm-1f", "二區服務中心")
         hand("student_card")
@@ -307,9 +309,8 @@ class General2PortalTests(unittest.TestCase):
         self.assertNotIn("atm", p.started)
         ui.dismiss()
         place_action("general-2-2f", "第二綜合大樓206")
-        for item in ("english_form", "student_card", "ielts_copy", "ielts_original"):
-            hand(item)
-            ui.dismiss()
+        hand("english_form")  # with every document in hand, one showing hands over the set
+        ui.dismiss()
         self.assertTrue(p.english.accepted)
         self.assertIn("student_card", p.inventory)
         self.assertIn("ielts_original", p.inventory)

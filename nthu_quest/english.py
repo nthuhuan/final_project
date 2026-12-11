@@ -28,15 +28,11 @@ class EnglishMission:
             self.family = "address"
             return "家人正在等你回覆完整的宿舍收件資料。"
         if action == "send_address" and self.family == "address":
-            self.family = "packing"
-            self.dispatch_at = progress.minutes + 20
-            self.arrival_at = progress.minutes + 80
+            self._start_packing(progress)
             progress.notify("家人準備寄件", "家人已收到宿舍收件資料，整理好就會寄出 IELTS 成績單正本。")
             return "家人已開始準備寄件。"
         if action == "request_original_and_address" and self.family == "new":
-            self.family = "packing"
-            self.dispatch_at = progress.minutes + 20
-            self.arrival_at = progress.minutes + 80
+            self._start_packing(progress)
             progress.notify("家人準備寄件", "家人已收到寄件請求與宿舍收件資料，整理好就會寄出 IELTS 成績單正本。")
             return "家人已開始準備寄件。"
         return None
@@ -71,10 +67,14 @@ class EnglishMission:
             return "收件資料不完整，請重新回覆。"
         self.say("我", f"收件人：{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}，{PROTAGONIST.department_grade}）\n地址：{PROTAGONIST.shipping_address}")
         self.say("家人", "收到！已找到 IELTS 6.5 成績單正本，整理好就幫你寄出。")
-        self.family = "packing"
-        self.dispatch_at = progress.minutes+20
-        self.arrival_at = progress.minutes+80
+        self._start_packing(progress)
         return "家人開始準備寄件。你可以先做其他事，或在手機推進遊戲時間。"
+
+    def _start_packing(self, progress):
+        """Family packs for 20 game minutes; the parcel arrives 80 minutes after the address."""
+        self.family = "packing"
+        self.dispatch_at = progress.minutes + 20
+        self.arrival_at = progress.minutes + 80
 
     def tick(self, progress):
         if self.family == "packing" and progress.minutes >= self.dispatch_at:
@@ -148,18 +148,17 @@ class EnglishMission:
             return "這項物品不是免修申請文件，請出示學生證、成績單正本與影本，以及申請單（不確定可查瀏覽器「英文免修申請」說明）。"
         if item not in progress.inventory:
             return "這項物品不在道具欄。"
-        self.checked.add(item)
-        remaining = [progress.item_label(name) for name in required if name not in self.checked]
-        if remaining:
-            return f"已檢核{progress.item_label(item)}。接著請出示："+"、".join(remaining)+"。"
-        # Commit the submission as one transaction after every document is checked.
+        # Every document is already in hand (checked above), so one showing
+        # hands the whole set over instead of four separate presses.
+        self.checked.update(required)
         progress.inventory.remove("ielts_copy")
         progress.inventory.remove("english_form")
         progress.inventory.add("english_receipt")
         self.accepted = True
         progress.advance(10)
         progress.notify("英文免修正式受理", "成績單正本與學生證已歸還；申請審查中，受理回條已放入道具欄。")
-        return "申請已正式受理！已繳交影本與申請單，正本與學生證歸還。取得受理回條，目前審查中。"
+        return ("承辦人逐一檢核學生證、成績單正本與影本，以及申請單。\n"
+                "申請已正式受理！已繳交影本與申請單，正本與學生證歸還。取得受理回條，目前審查中。")
 
     @property
     def waiting(self):

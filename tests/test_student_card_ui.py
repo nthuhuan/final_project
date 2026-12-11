@@ -21,6 +21,7 @@ from nthu_quest.map_assets import indoor_map_path
 from nthu_quest.interior import InteriorMap
 from nthu_quest.scenes import SceneManager, LIBRARY_POINTS, GENERAL_2_POINTS
 from nthu_quest.interactions import WorldActions
+from shared_maps import campus_map, interior_map
 
 
 class CardPhoneTests(unittest.TestCase):
@@ -36,8 +37,9 @@ class CardPhoneTests(unittest.TestCase):
         phone.go('browser')
         self.assertFalse(p.card.known)
         self.choose(phone, '校務資訊系統')
-        for label in ('校內其他系統', '校園電子票證掛失／補發／密碼變更系統', '個人資料', '掛失退費'):
-            self.choose(phone, label)
+        # The single-choice menu levels are shown as a path; one press reaches the form.
+        self.assertIn('校園電子票證掛失／補發／密碼變更系統', phone.view().body)
+        self.choose(phone, '掛失退費')
         option_labels = [o.label for o in phone.view().options]
         self.assertEqual(option_labels, ['填寫遺失原因：學生證遺失', '核對個人基本資料', '掛失方式：立即送出', '預覽掛失資料'])
         # Missing "掛失方式：立即送出" fails and offers guide link.
@@ -64,10 +66,10 @@ class CardWorldTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
         ids = ('administration-1f-main', 'campus-security-1f', *LIBRARY_POINTS, *GENERAL_2_POINTS)
-        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in ids}
+        cls.interiors = {scene: interior_map(scene) for scene in ids}
 
     def setUp(self):
         pygame.init()

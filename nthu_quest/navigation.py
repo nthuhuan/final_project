@@ -325,24 +325,29 @@ class Navigator:
             return self._guide(None)
         hops = min(distances[node] for node in candidates)
         candidates = sorted(node for node in candidates if distances[node] == hops)
-        routes = {}
+        road_costs = {}
         start = None
         network = getattr(s.maps[s.scene], "road_network", None) if s.scene == "campus" else None
         if network is not None and self.mode != "traditional":
             start = network.project(s.player.position, level=getattr(s.campus, "elevation", "ground"))
-            routes = {node: self._plan_road(network, start, positions[node]) for node in candidates}
+            # Compare candidate doors by length only; build geometry for the winner.
+            for node in candidates:
+                end = self._road_destination(network, positions[node])
+                length = None if start is None or end is None else network.route_length(start, end)
+                if length is not None:
+                    road_costs[node] = length+end.point.distance_to(positions[node])
 
         def cost(node):
-            route = routes.get(node)
-            if route is not None:
-                return route.length+route.end.point.distance_to(positions[node])
-            if routes and any(item is not None for item in routes.values()):
+            if node in road_costs:
+                return road_costs[node]
+            if road_costs:
                 return float("inf")
             return s.player.position.distance_to(positions[node])
 
         node = min(candidates, key=cost)
+        route = self._plan_road(network, start, positions[node]) if node in road_costs else None
         if node[1].startswith("stair:"):
             hop_name = "樓梯"
         else:
             hop_name = s.maps[s.scene].checkpoints[node[1]].name
-        return self._guide((s.scene, positions[node], f"{hop_name} → {label}"), routes.get(node), start)
+        return self._guide((s.scene, positions[node], f"{hop_name} → {label}"), route, start)

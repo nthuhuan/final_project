@@ -25,6 +25,7 @@ from nthu_quest.portals import Checkpoint, safe_spawn
 from nthu_quest.quest import FirstQuest, ATMQuest
 from nthu_quest.scenes import ACTION_POINTS, INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from shared_maps import campus_map, interior_map
 
 LIBRARY = tuple(f"library-{n}f" for n in range(1, 7))
 
@@ -35,9 +36,9 @@ class LibraryPortalTests(unittest.TestCase):
         pygame.init()
         cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.interiors = {scene: interior_map(scene) for scene in INDOOR_SCENES}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.interiors}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 

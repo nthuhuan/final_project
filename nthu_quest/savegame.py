@@ -11,13 +11,13 @@ import pygame
 
 from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
-from .progress import ITEMS, Notification
+from .progress import ITEMS, TASK_IDS, Notification
 
 SAVE_PATH = Path(__file__).resolve().parents[1] / "savegame.json"
 SAVE_VERSION = 1
 # Scheme A: 1 real second offline = 1 in-game minute.
 OFFLINE_MINUTES_PER_SECOND = 1.0
-VALID_TASKS = frozenset({"campus", "atm", "notebook", "english", "enrollment", "card", "repair"})
+VALID_TASKS = frozenset(TASK_IDS)
 VALID_FACINGS = frozenset({"up", "down", "left", "right"})
 
 
@@ -97,6 +97,8 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             "return_home_notified": bool(progress.return_home_notified),
             "finished": bool(progress.finished),
             "guide_seen": bool(progress.guide_seen),
+            "choice_seed": int(progress.choice_seed),
+            "completed_at": {task: int(minute) for task, minute in progress.completed_at.items()},
             "inventory": {
                 "items": list(progress.inventory.items),
                 "index": int(progress.inventory.index),
@@ -264,6 +266,10 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
     progress.return_home_notified = bool(pdata.get("return_home_notified", False))
     progress.finished = bool(pdata.get("finished", False))
     progress.guide_seen = bool(pdata.get("guide_seen", True))
+    progress.choice_seed = max(0, int(pdata.get("choice_seed", 0)))
+    progress.completed_at = {task: max(0, int(minute))
+                             for task, minute in (pdata.get("completed_at") or {}).items()
+                             if task in VALID_TASKS}
 
     inv = pdata.get("inventory") or {}
     raw_items = [item for item in inv.get("items", ()) if item in ITEMS]
@@ -493,4 +499,14 @@ def load_game(path, scenes, progress, phone, player_art, *, now=None):
         remainder, pre_count = apply_state(data, scenes, progress, phone, player_art, now=now)
         return True, remainder, pre_count
     except (OSError, ValueError, TypeError, KeyError):
+        _keep_unreadable_save(target)
         return False, 0.0, len(progress.notifications)
+
+
+def _keep_unreadable_save(target):
+    """A new game autosaves within seconds; keep the unreadable file instead of losing it."""
+    backup = target.with_name(target.stem + ".unreadable" + target.suffix)
+    try:
+        os.replace(target, backup)
+    except OSError:
+        pass

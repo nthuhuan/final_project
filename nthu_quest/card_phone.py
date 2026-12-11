@@ -11,11 +11,14 @@ def card_page(phone):
     if not c.lost:
         return PhoneView("學生證服務", "校務資訊系統", f"{PROTAGONIST.summary_line}\n\n目前學生證可正常使用，沒有需要掛失的紀錄。")
     if page == "card_system":
-        return PhoneView("校務資訊系統", f"{PROTAGONIST.name} · 學號 {PROTAGONIST.student_id}", "選擇校內服務。", [Option("校內其他系統", lambda: phone.go("card_services"))])
-    if page == "card_services":
-        return PhoneView("校內其他系統", "校務資訊系統", "", [Option("校園電子票證掛失／補發／密碼變更系統", lambda: phone.go("card_personal"))])
-    if page == "card_personal":
-        return PhoneView("校園電子票證系統", "學生證服務", "", [Option("個人資料", lambda: phone.go("card_details"))])
+        # The real system nests these menus five levels deep; the path is shown
+        # for reference, but every hop had a single choice, so go straight there.
+        return PhoneView(
+            "校務資訊系統", f"{PROTAGONIST.name} · 學號 {PROTAGONIST.student_id}",
+            "校內其他系統 › 校園電子票證掛失／補發／密碼變更系統 › 個人資料 › 掛失退費",
+            [Option("掛失退費", lambda: phone.go("card_report"), "填寫遺失原因並停用原卡"),
+             Option("查看個人資料", lambda: phone.go("card_details"), "學籍資料與卡內餘額")],
+        )
     if page == "card_details":
         return PhoneView(
             "個人資料",

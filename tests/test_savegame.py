@@ -276,6 +276,10 @@ class SaveGameTests(unittest.TestCase):
             save_path.write_text("{corrupt", encoding="utf-8")
             loaded, _, _ = load_game(save_path, _StubScenes(), Progress(), Phone(Progress()), PlayerArt())
             self.assertFalse(loaded)
+            # The unreadable file is moved aside so the next autosave cannot overwrite it.
+            self.assertFalse(save_path.exists())
+            kept = save_path.with_name(save_path.stem + ".unreadable" + save_path.suffix)
+            self.assertEqual(kept.read_text(encoding="utf-8"), "{corrupt")
 
             # Missing file returns False.
             loaded_missing, _, _ = load_game(Path(tmp) / "missing.json", _StubScenes(), Progress(), Phone(Progress()), PlayerArt())
@@ -310,6 +314,8 @@ class SaveGameTests(unittest.TestCase):
                 self.indoors = False
                 self.scene_title = "校園"
                 self.prompt = None
+                self.visual_scales = {}
+                self.active_visual_scale = 1.0
 
             def set_home(self, scene, pos):
                 pass

@@ -350,7 +350,8 @@ class Phone:
         if page == "mail_field":
             label, choices = MAIL_FIELDS[key]
             return PhoneView(label, "加簽 Email", "選擇要放入信件的內容。", [
-                Option(text, lambda value=value: self._mail_field(key, value)) for value, text in choices])
+                Option(text, lambda value=value: self._mail_field(key, value))
+                for value, text in p.arrange("mail:"+key, choices)])
         if page == "mail_preview":
             if enrollment.consent or enrollment.pending_mail is not None:
                 return PhoneView("加簽 Email", "已寄出", "加簽信件已送出，請等待或前往收件匣查看教授回覆。")
@@ -416,7 +417,8 @@ class Phone:
         if page == "enrollment_reason":
             reasons = ("希望加強閱讀理解與中文表達，願意配合課程作業。", "想參與課堂閱讀討論，練習清楚表達自己的觀點。")
             return PhoneView("加簽理由", "中文課", "選擇符合自己修課動機的說明。", [
-                *[Option(reason, lambda reason=reason: self._application_reason(reason)) for reason in reasons],
+                *[Option(reason, lambda reason=reason: self._application_reason(reason))
+                  for reason in p.arrange("enrollment_reason", reasons)],
                 Option("先不填寫", lambda: self._application_reason("")),
             ])
         if page == "enrollment_preview":
@@ -451,16 +453,16 @@ class Phone:
                 if not e.greeted:
                     options.append(Option("報平安：已安頓好，一切順利", lambda: self._chat_quick_reply(e.greet_family)))
                 if e.family == "new":
-                    options.extend([
+                    options.extend(p.arrange("family:new", [
                         Option("請家人寄成績單正本", lambda: self._chat_quick_reply(e.request_original), "辦理英文免修使用"),
                         Option("先請家人拍照", lambda: self._chat_quick_reply(e.request_photo)),
-                    ])
+                    ]))
                 elif e.family == "address":
-                    options.extend([
+                    options.extend(p.arrange("family:address", [
                         Option("傳送完整收件資料", lambda: self._chat_quick_reply(lambda: e.send_address(p)),
                                f"{PROTAGONIST.name} · {PROTAGONIST.student_id} · {PROTAGONIST.shipping_address}"),
                         Option("只說寄到清華大學", lambda: self._chat_quick_reply(lambda: e.send_address(p, complete=False))),
-                    ])
+                    ]))
                 else:
                     states = {"packing": "家人正在整理寄件，稍後會通知。", "shipped": "成績單已寄出，等待宿舍到貨通知。",
                               "arrived": "包裹已到禮齋二區服務中心，請帶學生證領取。", "collected": "成績單已領取，原有訊息可以隨時重看。"}
@@ -514,8 +516,10 @@ class Phone:
                              f"姓名：{PROTAGONIST.name}（{PROTAGONIST.gender}）\n系級：{PROTAGONIST.department_grade}\n學號：{PROTAGONIST.student_id}\n申請項目：英文免修\n檢定類型："+
                              {None: "尚未選擇", "ielts": "IELTS 6.5", "toeic": "TOEIC 800"}[self.exam] +
                              "\n（可於個人資料或瀏覽器「英文免修申請」確認資格）", [
-                Option("選擇 IELTS 6.5", lambda: self._exam("ielts")),
-                Option("選擇 TOEIC 800", lambda: self._exam("toeic")),
+                *p.arrange("exam", [
+                    Option("選擇 IELTS 6.5", lambda: self._exam("ielts")),
+                    Option("選擇 TOEIC 800", lambda: self._exam("toeic")),
+                ]),
                 Option("確認送出申請表", submit_form),
             ])
         if page == "notifications":

@@ -26,6 +26,7 @@ from nthu_quest.portals import Checkpoint, safe_spawn
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
 from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from shared_maps import campus_map, interior_map
 
 FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
 FENGYUN_SCENES = (*FLOORS, "fengyun-bookshop")
@@ -46,11 +47,11 @@ class FengyunPortalTests(unittest.TestCase):
         cls.svg_files = [CAMPUS_MAP, indoor_map_path("foodcourt-1f"),
                          *(indoor_map_path(scene) for scene in FENGYUN_SCENES)]
         cls.svg_hashes = {path: digest(path) for path in cls.svg_files}
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.floors = {scene: InteriorMap(indoor_map_path(scene)) for scene in FENGYUN_SCENES}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.floors = {scene: interior_map(scene) for scene in FENGYUN_SCENES}
         cls.maps = {"campus": cls.campus, "foodcourt-1f": cls.foodcourt, **cls.floors}
-        cls.game_maps = {**cls.maps, **{scene: InteriorMap(indoor_map_path(scene))
+        cls.game_maps = {**cls.maps, **{scene: interior_map(scene)
                                       for scene in INDOOR_SCENES if scene not in cls.maps}}
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 

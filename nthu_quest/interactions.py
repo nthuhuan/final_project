@@ -264,7 +264,7 @@ class WorldActions:
                          "綜二 R206 承辦人", "office_staff")
                 return True
             self.say("綜二 R206 · 英文免修",
-                     "辦理英文免修請逐一出示學生證、成績單正本與影本，以及申請單喔。" if not e.accepted else
+                     "辦理英文免修要備齊學生證、成績單正本與影本，以及申請單；從道具欄出示任一份，我會一起檢核喔。" if not e.accepted else
                      "你的免修申請已經正式受理，目前正在審查中囉。",
                      "綜二 R206 承辦人", "office_staff")
         return True

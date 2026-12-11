@@ -10,6 +10,24 @@ from .dorm import DormRepairMission
 from .profile import PROTAGONIST
 
 
+# Display order in the phone; every task id in the game comes from here.
+TASK_IDS = ("campus", "english", "notebook", "enrollment", "atm", "card", "repair")
+# The lamp only breaks back in room 103, so these lead the player home first.
+PRE_REPAIR_TASKS = tuple(task for task in TASK_IDS if task != "repair")
+# A scheduled card loss happens no later than finishing these.
+CORE_TASKS = ("campus", "english", "notebook", "enrollment", "atm")
+STARTING_CASH, STARTING_BANK, STARTING_TRANSIT = 0, 1000, 10
+STARTING_MONEY = STARTING_CASH + STARTING_BANK + STARTING_TRANSIT
+
+
+CHAT_ROOM_TITLES = {
+    "roommates": "禮齋 103 室友群",
+    "senior": "直屬學長",
+    "family": "家人",
+    "campus_group": "系上新生通知群",
+}
+
+
 class Status(Enum):
     ACTIVE = "進行中"
     BLOCKED = "暫時受阻"
@@ -225,7 +243,7 @@ class Progress:
 
     def _init_world(self):
         self.inventory = Inventory(("student_card", "bank_card", "transit_card"))
-        self.cash, self.bank, self.transit = 0, 1000, 10
+        self.cash, self.bank, self.transit = STARTING_CASH, STARTING_BANK, STARTING_TRANSIT
         self.minutes = 9*60
         self.started = {"campus", "english"}
         self.tracked = "campus"
@@ -241,17 +259,25 @@ class Progress:
         self.return_home_notified = False
         self.finished = False
         self.guide_seen = False
+        # 0 keeps authored option order (tests, previews, old saves); a new
+        # game picks a seed so the right answer is not always listed first.
+        self.choice_seed = 0
+        self.completed_at = {}  # task id -> game minute it was first seen complete
         self.notify(
             "開學第一天 · 禮齋 103",
             f"{PROTAGONIST.name}（{PROTAGONIST.department_grade}，學號 {PROTAGONIST.student_id}），歡迎來到{PROTAGONIST.school_name}（{PROTAGONIST.school_address}）！"
             f"剛搬進{PROTAGONIST.dorm_short}（左下角 {PROTAGONIST.dorm_bed} 床），開學要先處理中文課旁聽與加簽、英文免修等校園待辦，全部忙完再回書桌整理校園生活紀錄。",
         )
 
-    @property
-    def time_label(self):
-        day, minute = divmod(self.minutes, 24*60)
+    @staticmethod
+    def clock_label(minutes):
+        day, minute = divmod(minutes, 24*60)
         hour, minute = divmod(minute, 60)
         return f"第 {day+1} 天 {hour:02}:{minute:02}"
+
+    @property
+    def time_label(self):
+        return self.clock_label(self.minutes)
 
     def advance(self, minutes=15):
         if minutes < 0:
@@ -290,11 +316,26 @@ class Progress:
                 self.tracked = "card"
         return False
 
+    def arrange(self, key, items):
+        """Answer choices in a per-game order that stays the same for this save."""
+        items = list(items)
+        if self.choice_seed:
+            import random
+            random.Random(f"{self.choice_seed}:{key}").shuffle(items)
+        return items
+
+    def detour_to_atm(self, task):
+        """Short of cash: add the shared ATM task and, if `task` was guided, guide to the ATM first."""
+        self.activate("atm")
+        if self.tracked == task:
+            self.resume_after_atm = task
+            self.tracked = "atm"
+
     def notify(self, title, body):
         self.notifications.append(Notification(self.minutes, title, body))
 
     def activate(self, task):
-        if task not in {"campus", "atm", "notebook", "english", "enrollment", "card", "repair"}:
+        if task not in TASK_IDS:
             raise ValueError(f"未知的任務：{task}")
         if task not in self.started:
             self.started.add(task)
@@ -310,82 +351,134 @@ class Progress:
         return True
 
     def task(self, task):
-        if task == "repair":
-            return TaskView(task, "宿舍燈具報修", Status.COMPLETE if self.repair.completed else Status.ACTIVE,
-                            self.repair.objective(), "禮齋一樓 103 室，主角使用左下角的 2 床書桌；取得受理紀錄即完成，不必等燈修好。")
-        if task == "card":
-            return TaskView(task, "學生證遺失與補發",
-                            Status.COMPLETE if self.card.completed else
-                            Status.WAITING if self.card.paid and not self.card.ready else
-                            Status.BLOCKED if self.card.reported and not self.card.paid and self.cash < 200 else Status.ACTIVE,
-                            "現金不足 200 元，先到郵局 ATM 領錢，再回行政大樓繳費。" if self.card.reported and not self.card.paid and self.cash < 200 else
-                            self.card.objective(), "補發費 200 元，製卡需一個工作天；領新卡才完成任務。")
-        if task == "enrollment":
-            mission = self.enrollment
-            return TaskView(task, "中文課加簽",
-                            Status.COMPLETE if mission.confirmed else
-                            Status.WAITING if mission.waiting else Status.ACTIVE,
-                            mission.objective(),
-                            "收到教師同意後仍須正式申請；確認中文課加入課表才算完成。")
-        if task == "english":
-            mission = self.english
-            if not mission.accepted and task in self.card.blocked and not self.has_student_card:
-                return TaskView(task, "申請英文免修", Status.BLOCKED,
-                                self.card.blocked[task]+"需要學生證，請先完成掛失與補發。", "已領取及列印的文件會保留。")
-            return TaskView(task, "申請英文免修",
-                            Status.COMPLETE if mission.accepted else
-                            Status.WAITING if mission.waiting and mission.form_filed else Status.ACTIVE,
-                            mission.objective(),
-                            "已取得的文件會保留；學生證遺失時可先補發再續辦。" if not mission.accepted else
-                            "正式受理為本任務完成條件；申請仍在審查中。")
-        if task == "campus":
-            return TaskView(task, self.first.title,
-                            Status.COMPLETE if self.first.completed else Status.ACTIVE,
-                            self.first.completion_message if self.first.completed else
-                            f"回到劉炯朗館 125，繼續聽第 {self.first.lesson_index+1} 段課程說明。" if self.first.lesson_index else
-                            self.first.objective,
-                            "主角尚未選上這門課，先來旁聽。聽完第一堂的規則、作業評量與加簽方式後，才會新增課後待辦。")
-        if task == "atm":
-            return TaskView(task, self.atm.title,
-                            Status.COMPLETE if self.atm.completed else Status.ACTIVE,
-                            "已提領 500 元" if self.atm.completed else "到郵局 ATM，出示金融卡並確認提領 500 元。",
-                            "這項任務只需完成一次，現金可以共用。")
-        if task == "notebook":
-            needs_cash = not self.notebook.completed and self.cash < 60 and (
-                self.notebook.has_notebook or "atm" in self.started
-            )
-            return TaskView(
-                task, self.notebook.title,
-                Status.COMPLETE if self.notebook.completed else
-                Status.BLOCKED if needs_cash else Status.ACTIVE,
-                "已付款並取得筆記本" if self.notebook.completed else
-                "現金不足 60 元，先到郵局 ATM 領錢再回來購買。" if needs_cash else
-                self.notebook.objective,
-                "中文課下課後，決定到風雲樓 1F 水木書苑買本筆記本（售價 60 元）。",
-            )
-        raise ValueError(f"未知的任務：{task}")
+        view = getattr(self, f"_view_{task}", None) if task in TASK_IDS else None
+        if view is None:
+            raise ValueError(f"未知的任務：{task}")
+        return view()
+
+    def _view_repair(self):
+        return TaskView("repair", "宿舍燈具報修", Status.COMPLETE if self.repair.completed else Status.ACTIVE,
+                        self.repair.objective(), "禮齋一樓 103 室，主角使用左下角的 2 床書桌；取得受理紀錄即完成，不必等燈修好。")
+
+    def _view_card(self):
+        card = self.card
+        short_of_cash = card.reported and not card.paid and self.cash < 200
+        return TaskView("card", "學生證遺失與補發",
+                        Status.COMPLETE if card.completed else
+                        Status.WAITING if card.paid and not card.ready else
+                        Status.BLOCKED if short_of_cash else Status.ACTIVE,
+                        "現金不足 200 元，先到郵局 ATM 領錢，再回行政大樓繳費。" if short_of_cash else card.objective(),
+                        "補發費 200 元，製卡需一個工作天；領新卡才完成任務。")
+
+    def _view_enrollment(self):
+        mission = self.enrollment
+        return TaskView("enrollment", "中文課加簽",
+                        Status.COMPLETE if mission.confirmed else
+                        Status.WAITING if mission.waiting else Status.ACTIVE,
+                        mission.objective(),
+                        "收到教師同意後仍須正式申請；確認中文課加入課表才算完成。")
+
+    def _view_english(self):
+        mission = self.english
+        if not mission.accepted and "english" in self.card.blocked and not self.has_student_card:
+            return TaskView("english", "申請英文免修", Status.BLOCKED,
+                            self.card.blocked["english"]+"需要學生證，請先完成掛失與補發。", "已領取及列印的文件會保留。")
+        return TaskView("english", "申請英文免修",
+                        Status.COMPLETE if mission.accepted else
+                        Status.WAITING if mission.waiting and mission.form_filed else Status.ACTIVE,
+                        mission.objective(),
+                        "已取得的文件會保留；學生證遺失時可先補發再續辦。" if not mission.accepted else
+                        "正式受理為本任務完成條件；申請仍在審查中。")
+
+    def _view_campus(self):
+        first = self.first
+        return TaskView("campus", first.title,
+                        Status.COMPLETE if first.completed else Status.ACTIVE,
+                        first.completion_message if first.completed else
+                        f"回到劉炯朗館 125，繼續聽第 {first.lesson_index+1} 段課程說明。" if first.lesson_index else
+                        first.objective,
+                        "主角尚未選上這門課，先來旁聽。聽完第一堂的規則、作業評量與加簽方式後，才會新增課後待辦。")
+
+    def _view_atm(self):
+        return TaskView("atm", self.atm.title,
+                        Status.COMPLETE if self.atm.completed else Status.ACTIVE,
+                        "已提領 500 元" if self.atm.completed else "到郵局 ATM，出示金融卡並確認提領 500 元。",
+                        "這項任務只需完成一次，現金可以共用。")
+
+    def _view_notebook(self):
+        notebook = self.notebook
+        needs_cash = not notebook.completed and self.cash < 60 and (
+            notebook.has_notebook or "atm" in self.started
+        )
+        return TaskView(
+            "notebook", notebook.title,
+            Status.COMPLETE if notebook.completed else
+            Status.BLOCKED if needs_cash else Status.ACTIVE,
+            "已付款並取得筆記本" if notebook.completed else
+            "現金不足 60 元，先到郵局 ATM 領錢再回來購買。" if needs_cash else
+            notebook.objective,
+            "中文課下課後，決定到風雲樓 1F 水木書苑買本筆記本（售價 60 元）。",
+        )
 
     def tasks(self):
-        return [self.task(task) for task in ("campus", "english", "notebook", "enrollment", "atm", "card", "repair") if task in self.started]
+        return [self.task(task) for task in TASK_IDS if task in self.started]
+
+    def phone_step(self, task=None):
+        """Where on the phone the next step of `task` (default: tracked) happens, or None if it is on foot."""
+        task = self.tracked if task is None else task
+        if task not in self.started or self.task(task).status == Status.COMPLETE:
+            return None
+        if task == "enrollment":
+            m = self.enrollment
+            if m.approved or (m.consent and m.consent_read):
+                return "加簽系統"
+            if m.waiting:
+                return None
+            return "Email"
+        if task == "english":
+            e = self.english
+            if e.family in {"new", "address"}:
+                return "通訊 → 家人"
+            if not e.form_filed and e.family in {"packing", "shipped", "collected"}:
+                return "瀏覽器 → 英文免修線上申請表"
+            return None
+        if task == "card":
+            return "瀏覽器 → 校務資訊系統" if not self.card.reported else None
+        if task == "repair":
+            return "瀏覽器 → 宿舍修繕系統"
+        return None
+
+    def waiting_hint(self):
+        """When the tracked task is waiting, suggest another open task or resting."""
+        if self.tracked not in self.started or self.task(self.tracked).status != Status.WAITING:
+            return None
+        others = [view for view in self.tasks()
+                  if view.id != self.tracked and view.status in {Status.ACTIVE, Status.BLOCKED}]
+        if others:
+            return f"等待期間可以先做「{others[0].title}」（T → 任務 → 設為導航目標）。"
+        return "其他待辦也在等待中：按 T → 休息與等待推進時間。"
 
     @property
     def ready_to_return_home(self):
         """All non-repair tasks are complete, so guide the player back to dorm 103."""
         if self.ending_available or self.finished or self.repair.broken:
             return False
-        pre_repair = ("campus", "english", "notebook", "enrollment", "atm", "card")
-        return all(task in self.started and self.task(task).status == Status.COMPLETE for task in pre_repair)
+        return self._all_complete(PRE_REPAIR_TASKS)
+
+    def _all_complete(self, task_ids):
+        return all(task in self.started and self.task(task).status == Status.COMPLETE for task in task_ids)
 
     def check_completion(self):
+        for task in self.started - self.completed_at.keys():
+            if self.task(task).status == Status.COMPLETE:
+                self.completed_at[task] = self.minutes
         # Safeguard: if a random card loss was scheduled and all 5 regular tasks are done, trigger it now.
-        if (self.card.loss_at is not None and not self.card.lost and
-                all(task in self.started and self.task(task).status == Status.COMPLETE
-                    for task in ("campus", "english", "notebook", "enrollment", "atm"))):
+        if self.card.loss_at is not None and not self.card.lost and self._all_complete(CORE_TASKS):
             self.card.lose(self)
         if self.ready_to_return_home and not self.return_home_notified:
             self.return_home_notified = True
             self.notify("待辦告一段落", "校內待辦都處理得差不多了！回禮齋 103 室左下角 2 床書桌休息並整理校園生活紀錄吧。")
-        if not self.ending_available and len(self.tasks()) == 7 and all(t.status == Status.COMPLETE for t in self.tasks()):
+        if not self.ending_available and self._all_complete(TASK_IDS):
             self.ending_available = True
             self.notify("校園生活待辦完成", "七項待辦都完成了！回禮齋 103 室，在左下角自己的書桌整理校園生活紀錄。")
         return self.ending_available
@@ -397,14 +490,20 @@ class Progress:
         return True
 
     def life_record(self):
+        def done(task):
+            minute = self.completed_at.get(task)
+            return "" if minute is None else f"（{self.clock_label(minute)}）"
+        spent = STARTING_MONEY - (self.cash + self.bank + self.transit)
         return (f"主角：{PROTAGONIST.summary_line}\n"
                 f"住址：{PROTAGONIST.shipping_address}（{PROTAGONIST.dorm_bed} 床）\n\n"
-                "旁聽中文課：聽完規則、作業評量與加簽說明。\n"
-                "英文免修：正式受理，等待審查。\n"
-                "學生證：完成掛失、繳費與領取新卡。\n"
-                "ATM：提領 500 元。\n筆記本：支付 60 元，已放入道具欄。\n"
-                "中文課加簽：已確認加入課表。\n"
-                "宿舍報修：已受理，日光燈等待維修。\n\n"
+                f"旁聽中文課：聽完規則、作業評量與加簽說明。{done('campus')}\n"
+                f"英文免修：正式受理，等待審查。{done('english')}\n"
+                f"學生證：完成掛失、繳費與領取新卡。{done('card')}\n"
+                f"ATM：提領 500 元。{done('atm')}\n"
+                f"筆記本：支付 60 元，已放入道具欄。{done('notebook')}\n"
+                f"中文課加簽：已確認加入課表。{done('enrollment')}\n"
+                f"宿舍報修：已受理，日光燈等待維修。{done('repair')}\n\n"
+                f"開學到{self.time_label}，共花費 {max(0, spent)} 元。\n"
                 f"現金 {self.cash} 元／銀行 {self.bank} 元／電子票證 {self.transit} 元。")
 
     def acknowledge_class(self, scene, expected_segment):
@@ -443,10 +542,7 @@ class Progress:
         if "notebook" not in self.started or "notebook" not in self.inventory:
             return "請先從書架拿取筆記本。"
         if self.cash < 60:
-            self.activate("atm")
-            if self.tracked == "notebook":
-                self.resume_after_atm = "notebook"
-                self.tracked = "atm"
+            self.detour_to_atm("notebook")
             return "這本 60 元喔，你身上現金好像不夠耶。\n（看來得先去郵局 ATM 領錢——已新增 ATM 領錢待辦）"
         self.cash -= 60
         self.notebook.completed = True

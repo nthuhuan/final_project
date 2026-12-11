@@ -25,6 +25,7 @@ from nthu_quest.player import Player
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
 from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from shared_maps import campus_map, interior_map
 
 SCENE = "li-dorm-1f"
 COUNTER = "二區服務中心"
@@ -36,9 +37,9 @@ class LiDormPortalTests(unittest.TestCase):
         pygame.init()
         cls.assets = [ROOT/"map-settings.json", *MAP_ROOT.rglob("*.svg")]
         cls.hashes = {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in cls.assets}
-        cls.campus = CampusMap()
-        cls.foodcourt = InteriorMap()
-        cls.interiors = {scene: InteriorMap(indoor_map_path(scene)) for scene in INDOOR_SCENES}
+        cls.campus = campus_map()
+        cls.foodcourt = interior_map()
+        cls.interiors = {scene: interior_map(scene) for scene in INDOOR_SCENES}
         cls.floor = cls.interiors[SCENE]
         cls.radius = math.ceil(Player.RADIUS/load_follow_zoom())
 

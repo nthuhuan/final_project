@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 
 from nthu_quest.camera import Camera
-from nthu_quest.game import draw_markers
+from nthu_quest.markers import draw_markers
 from nthu_quest.interior import InteriorMap
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.player import Player

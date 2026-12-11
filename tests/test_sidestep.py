@@ -19,6 +19,7 @@ from nthu_quest.phone import Phone
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.progress import Progress
+from shared_maps import campus_map
 
 
 class OpenMap:
@@ -156,7 +157,7 @@ class SidestepGameLoopTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         pygame.init()
-        cls.campus = CampusMap()
+        cls.campus = campus_map()
 
     @classmethod
     def tearDownClass(cls):
