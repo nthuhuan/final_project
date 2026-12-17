@@ -4,6 +4,8 @@ import math
 
 import pygame
 
+from .achievements import ACHIEVEMENTS
+from .badge_art import badge_image
 from .phone import Phone
 from .phone_modern_ui import (
     ModernPhoneController,
@@ -88,7 +90,10 @@ class HUD(HUDMessaging):
         self.dialog = None
         self.changed = False
         self._notification_count = 0
+        self._toast = None  # notification on screen while _toast_time lasts
+        self._toast_queue = []
         self._toast_time = 0
+        self._toast_shown = False
         self._alarm_time = 0.0
         self._pulse_time = 0.0
         self._mouse_pos = None
@@ -304,12 +309,32 @@ class HUD(HUDMessaging):
         if self.llm.poll():
             self.changed = True
         self.modern_phone.reset_for_page(*self.phone.path[-1])
-        self._toast_time = max(0, self._toast_time-dt)
+        # Only time on screen counts: a speech box or the campus map may be
+        # covering the toast, and it should not run out unseen.
+        if self._toast_shown or (self.phone.opened and self.phone.page == "notifications"):
+            self._toast_time = max(0, self._toast_time-dt)
+        self._toast_shown = False
         self._alarm_time = max(0.0, self._alarm_time-dt)
         self._pulse_time += max(0.0, float(dt))
-        if len(self.progress.notifications) != self._notification_count:
-            self._notification_count = len(self.progress.notifications)
+        notes = self.progress.notifications
+        if len(notes) != self._notification_count:
+            # A shorter list means the game was reset; show only its newest note.
+            fresh = notes[self._notification_count:] or notes[-1:]
+            self._notification_count = len(notes)
+            self._queue_toasts(fresh)
+        if not self._toast_time and self._toast_queue:
+            self._toast = self._toast_queue.pop(0)
             self._toast_time = 6
+
+    def _queue_toasts(self, fresh):
+        """Achievements each get their turn; of the ordinary notes only the newest is worth showing."""
+        showing = [self._toast] if self._toast_time else []
+        notes = [*showing, *self._toast_queue, *fresh]
+        self._toast_queue = [n for n in notes if n.badge] + [n for n in notes if not n.badge][-1:]
+        if showing and showing[0].badge:
+            self._toast_queue.remove(showing[0])  # let it finish its turn
+        else:
+            self._toast_time = 0
 
     def present(self, title, body, choices=(), *, cancel_label=None, kind="event", speaker="", portrait="", progress_badge=""):
         options = list(choices)
@@ -773,6 +798,8 @@ class HUD(HUDMessaging):
         self.modern_phone = ModernPhoneController()
         self.bag_open = False
         self._dragging_scroll = None
+        self._toast_queue = []
+        self._toast_time = 0
         self._hud_phone_btn = None
         self._hud_bag_btn = None
         self._hud_profile_btn = None
@@ -901,8 +928,9 @@ class HUD(HUDMessaging):
                     pygame.draw.polygon(screen, GOLD, [center + heading * 18, center - heading * 9 + side * 8,
                                                        center - heading * 9 - side * 8])
 
-            if self._toast_time and p.notifications and not (self.phone.opened and self.phone.page == "notifications"):
-                note = p.notifications[-1]
+            if self._toast_time and not (self.phone.opened and self.phone.page == "notifications"):
+                note = self._toast
+                self._toast_shown = True
                 toast_w = location.left - tracker.right - 36
                 toast_body_y = max(37, 10 + t.scaled_size(17) + 10)
                 toast_line_h = t.scaled_size(14) + max(5, round(7 * t.text_scale))
@@ -912,8 +940,14 @@ class HUD(HUDMessaging):
                 else:
                     rect = pygame.Rect(18, tracker.bottom + 12, tracker.w, toast_h)
                 self._panel(screen, rect, "#e8ecdc", "#91ad97")
-                t.draw(screen, t.fit(note.title, rect.w - 30, 17), (rect.x + 15, rect.y + 10), 17, INK)
-                t.paragraph(screen, note.body, pygame.Rect(rect.x + 15, rect.y + toast_body_y, rect.w - 30, rect.h - toast_body_y - 10), 14, INK)
+                text_x = rect.x + 15
+                if note.badge:
+                    badge_size = min(72, rect.h - 16)
+                    screen.blit(badge_image(note.badge, True, badge_size), (rect.x + 10, rect.centery - badge_size // 2))
+                    text_x = rect.x + 10 + badge_size + 12
+                text_w = rect.right - 15 - text_x
+                t.draw(screen, t.fit(note.title, text_w, 17), (text_x, rect.y + 10), 17, INK)
+                t.paragraph(screen, note.body, pygame.Rect(text_x, rect.y + toast_body_y, text_w, rect.h - toast_body_y - 10), 14, INK)
 
         if prompt and not self.modal and not floor_menu:
             label = t.image(t.fit(prompt, max(160, width - 80), 18), 18, GOLD)
@@ -1584,13 +1618,68 @@ class HUD(HUDMessaging):
                 screen.blit(cue_img, cue_img.get_rect(center=badge.center))
 
         footer = "W/S 或點擊選擇 · 空白/Enter 確認 · A/Esc 返回"
-        if maximum:
+        if phone.page == "achievements":
+            overflow = self._draw_achievements(screen, content)
+            footer = "W/S 或滾輪捲動 · A/Esc 返回" if overflow else "A/Esc 返回"
+        elif maximum:
             footer = "滾輪捲文 · 空白/Enter 確認 · A/Esc 返回"
         t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 28), 12, "#657c69")
         self._phone_home_bar = draw_home_indicator(
             screen, inner, clickable=nested,
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),
         )
+
+    def _draw_achievements(self, screen, content):
+        """Badge wall: grey with just a name until unlocked, then colour with how it was earned.
+
+        Returns whether the wall is taller than the screen and scrolls.
+        """
+        phone, t, unlocked = self.phone, self.type, self.progress.achievements
+        columns, gap, pad, scroll_step = 3, 4, 6, 24
+        cell_w = (content.w - gap * (columns - 1)) // columns
+        text_w = cell_w - 4
+        name_size = next((size for size in (15, 14, 13, 12)
+                          if all(t.font(size).size(a.name)[0] <= text_w for a in ACHIEVEMENTS)), 11)
+        details = [t.wrap(a.condition if a.id in unlocked else "尚未解鎖", text_w, 11)[:2] for a in ACHIEVEMENTS]
+        name_h = t.scaled_size(name_size) + 6
+        detail_h = t.scaled_size(11) + 4
+        text_heights = [pad * 2 + 4 + name_h + detail_h * max(map(len, details[start:start + columns]))
+                        for start in range(0, len(details), columns)]
+        rows = len(text_heights)
+        # Fit every row on screen when possible; once it has to scroll anyway,
+        # there is no reason to squeeze the art.
+        badge_size = (content.h - gap * (rows - 1) - sum(text_heights)) // rows
+        badge_size = min(badge_size if badge_size >= 56 else 80, 88, cell_w - 8)
+        row_tops = [sum(text_heights[:row]) + row * (badge_size + gap) for row in range(rows)]
+        overflow = max(0, row_tops[-1] + text_heights[-1] + badge_size - content.h)
+        self._phone_body_rect = content
+        self._phone_body_max = math.ceil(overflow / scroll_step)
+        phone.scroll = max(0, min(phone.scroll, self._phone_body_max))
+        offset = min(overflow, phone.scroll * scroll_step)
+
+        old_clip = screen.get_clip()
+        screen.set_clip(content.clip(old_clip))
+        for index, (achievement, lines) in enumerate(zip(ACHIEVEMENTS, details)):
+            row, column = divmod(index, columns)
+            cell = pygame.Rect(content.x + column * (cell_w + gap), content.y + row_tops[row] - offset,
+                               cell_w, text_heights[row] + badge_size)
+            if not cell.colliderect(content):
+                continue
+            has = achievement.id in unlocked
+            self._panel(screen, cell, "#fbf2d6" if has else "#e6e7de", "#d8b25a" if has else None, 9)
+            screen.blit(badge_image(achievement.id, has, badge_size), (cell.centerx - badge_size // 2, cell.y + pad))
+            y = cell.y + pad + badge_size + 4
+            name = t.image(achievement.name, name_size, INK if has else "#7d8780")
+            screen.blit(name, name.get_rect(midtop=(cell.centerx, y)))
+            for line_index, line in enumerate(lines):
+                detail = t.image(line, 11, "#657c69" if has else "#9aa29b")
+                screen.blit(detail, detail.get_rect(midtop=(cell.centerx, y + name_h + line_index * detail_h)))
+        screen.set_clip(old_clip)
+        if overflow:
+            track = pygame.Rect(content.right + 5, content.y, 5, content.h)
+            self._phone_body_scrollbar = track
+            self._draw_scrollbar(screen, track, offset, content.h, content.h + overflow)
+        return overflow > 0
 
     def draw_speech_dialog(self, screen):
         """RPG-style top dialogue box with pixel portrait and advancing arrow."""

@@ -3,13 +3,14 @@
 Geometry stays in the SVG loader.  Art is cached in small world chunks;
 raised objects and the adventurer share a ground-depth drawing queue.
 """
+from bisect import bisect_right, insort_right
 from collections import OrderedDict, defaultdict
 import math
 
 import pygame
 
 from .art_types import ART_SCALE as S, Prop
-from .vegetation_art import (make_texture, shape_trees, forest_cell_props,
+from .vegetation_art import (make_texture, water_texture, shape_trees, forest_cell_props,
                              fence_props)
 from .building_art import building_props
 from .construction_art import (construction_fence_props, construction_ground_tile,
@@ -23,6 +24,7 @@ from .map_manager import BRIDGE_PATH, BRIDGE_RAILS
 
 CHUNK = 256
 FOREST_CELL = 128
+OCCLUSION_FADE_SECONDS = 0.20
 
 
 def _mask_image(mask, color="white"):
@@ -48,6 +50,9 @@ class CampusRenderer:
         self.player_scale = max(0.5, float(player_scale))
         self.occluder_opacity = max(0.0, min(1.0, float(occluder_opacity)))
         self._prop_masks = OrderedDict()
+        self._building_footprints = {}
+        self._fade_levels = {}
+        self._last_fade_time = None
         self.shapes = campus.render_shapes
         self.chunks = OrderedDict()
         self.forest_cells = OrderedDict()
@@ -61,6 +66,7 @@ class CampusRenderer:
         self.normal_overview = None
         self.terrain_only = False
         self.navigation_route = None
+        self.npcs = []
         self.bridge_shape = None
         self.bridge_props = []
         self.ground_materials = GroundMaterials(campus)
@@ -81,6 +87,8 @@ class CampusRenderer:
                 self.decks[shape.id] = deck_image(shape)
             if shape.kind == "buildings":
                 b_props = building_props(shape)
+                if b_props:
+                    self._building_footprints[b_props[0].occluder_id] = shape
                 local_cons = _part(campus.construction_mask, (0, 0), shape.bounds)
                 if shape.mask.count() and shape.mask.overlap_area(local_cons, (0, 0)) > shape.mask.count() * 0.25:
                     b_props = [veil_building_prop(prop) for prop in b_props]
@@ -209,10 +217,14 @@ class CampusRenderer:
             self.chunks.move_to_end(cell)
             return self.chunks[cell]
         rect = pygame.Rect(cell[0]*CHUNK, cell[1]*CHUNK, CHUNK, CHUNK)
-        image = pygame.Surface((CHUNK*S, CHUNK*S))
+        shapes = self.ground_cells.get(cell, ())
+        # Only lake chunks need transparency. Cut water out in paint order
+        # so banks, paths and decks drawn above it stay in the static cache.
+        has_water = any(shape.kind == "water" for shape in shapes)
+        image = pygame.Surface((CHUNK*S, CHUNK*S), pygame.SRCALPHA if has_water else 0)
         origin = rect.x*S, rect.y*S
         _tile(image, make_texture("forest"), origin)
-        for shape in self.ground_cells.get(cell, ()):
+        for shape in shapes:
             mask = self._shape_mask(shape, rect)
             if not mask.count():
                 continue
@@ -228,7 +240,9 @@ class CampusRenderer:
                             [((p[0]-rect.x)*S, (p[1]-rect.y)*S) for p in points])
                 terrain = _part(self.campus.terrain_mask, (0, 0), rect).scale(image.get_size())
                 mask = pygame.mask.from_surface(footprint).overlap_mask(terrain, (0, 0))
-            if kind == "特別渲染":
+            if kind == "water":
+                mask.to_surface(surface=image, setcolor=(0, 0, 0, 0), unsetcolor=None)
+            elif kind == "特別渲染":
                 layer = pygame.Surface(image.get_size(), pygame.SRCALPHA)
                 layer.blit(self.specials[shape.id], ((shape.bounds.x-rect.x)*S, (shape.bounds.y-rect.y)*S))
                 layer.blit(_mask_image(mask), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
@@ -242,7 +256,7 @@ class CampusRenderer:
                 image.blit(layer, (0, 0))
             else:
                 material = {"terrain": "terrain", "草皮": "lawn", "山壁": "forest",
-                            "road": "road", "water": "water", "小徑": "path", "停車位": "road"}[kind]
+                            "road": "road", "小徑": "path", "停車位": "road"}[kind]
                 self._texture(image, material, mask, origin)
             if kind == "停車位":
                 markings = pygame.Surface(image.get_size(), pygame.SRCALPHA)
@@ -290,12 +304,40 @@ class CampusRenderer:
     def _occluder_key(prop):
         return prop.occluder_id if prop.occluder_id is not None else id(prop)
 
-    def _occluding_keys(self, props, position, player_rect, scaled_player, native, bridge_prop_ids):
+    def _panels_behind_player(self, props, position, actor_rect):
+        """Find panels sorted ahead of the player that are actually behind them."""
+        # A wall panel's midpoint can be nearer than the player's feet even
+        # when the actual wall at the player's X is entirely behind them.
+        x, y = round(position[0]), position[1]
+        first_row = {}
+        behind = set()
+        start = bisect_right(props, y, key=lambda prop: prop.depth)
+        for index in range(start, len(props)):
+            prop = props[index]
+            key = prop.occluder_id
+            if key is None or not prop.rect.colliderect(actor_rect):
+                continue
+            shape = self._building_footprints.get(key)
+            if shape is None:
+                continue
+            if key not in first_row:
+                bounds = shape.bounds
+                first_row[key] = math.inf
+                if bounds.left <= x < bounds.right:
+                    for row in range(max(bounds.top, math.floor(y) + 1), bounds.bottom):
+                        if shape.mask.get_at((x - bounds.x, row - bounds.y)):
+                            first_row[key] = row
+                            break
+            if first_row[key] > math.ceil(prop.depth):
+                behind.add(id(prop))
+        return behind
+
+    def _occluding_keys(self, props, position, player_rect, scaled_player, native, ignored_ids):
         if (player_rect is None or scaled_player is None or position is None
                 or self.occluder_opacity >= 0.999):
             return set()
-        # Probe the protagonist's silhouette plus a small margin around their
-        # feet so both the character and nearby navigation route become visible.
+        # Only a real silhouette overlap should fade an entire building.
+        # Keep the extra space around the feet for small props along the route.
         pad = 6
         probe_rect = player_rect.inflate(pad * 2, pad * 2)
         probe_mask = pygame.Mask(probe_rect.size)
@@ -313,17 +355,39 @@ class CampusRenderer:
         for prop in props:
             if prop.depth <= position[1]:
                 continue
-            if id(prop) in bridge_prop_ids or prop.kind == "construction-mist":
+            if id(prop) in ignored_ids or prop.kind == "construction-mist":
                 continue
             local = prop.rect.move(-native.x, -native.y)
             if not local.colliderect(probe_rect):
                 continue
             prop_mask = self._prop_mask(prop)
-            if prop_mask.overlap(probe_mask, (probe_rect.x - local.x, probe_rect.y - local.y)) is not None:
+            rect, mask = ((player_rect, actor_mask) if prop.occluder_id in self._building_footprints
+                          else (probe_rect, probe_mask))
+            if prop_mask.overlap(mask, (rect.x - local.x, rect.y - local.y)) is not None:
                 keys.add(self._occluder_key(prop))
         return keys
 
-    def _region(self, world, position=None, player_image=None, terrain_only=False, *, afterimages=None, scale_actor=True):
+    def _occluder_alphas(self, keys, now):
+        """Fade each whole building or individual tree, reversing from its current level."""
+        if now is None:  # Untimed still renders leave the live transitions alone.
+            return {key: round(255 * self.occluder_opacity) for key in keys}
+        dt = 0 if self._last_fade_time is None else max(0, now - self._last_fade_time)
+        self._last_fade_time = now
+        step = dt / OCCLUSION_FADE_SECONDS
+        for key, level in list(self._fade_levels.items()):
+            if key in keys:
+                self._fade_levels[key] = min(1.0, level + step)
+            elif level > step:
+                self._fade_levels[key] = level - step
+            else:
+                del self._fade_levels[key]
+        for key in keys:
+            self._fade_levels.setdefault(key, 0.0)
+        return {key: round(255 * (1 - level * (1 - self.occluder_opacity)))
+                for key, level in self._fade_levels.items()}
+
+    def _region(self, world, position=None, player_image=None, terrain_only=False, *,
+                afterimages=None, scale_actor=True, animation_time=None):
         native = pygame.Rect(world.x*S, world.y*S, world.w*S, world.h*S)
         image = pygame.Surface(native.size, pygame.SRCALPHA if terrain_only else 0)
         image.fill((0, 0, 0, 0) if terrain_only else "#172b28")
@@ -337,12 +401,18 @@ class CampusRenderer:
         image.set_clip(pygame.Rect(-native.x, -native.y, self.campus.size[0]*S, self.campus.size[1]*S))
         paper = world.clip(pygame.Rect((0, 0), self.campus.size))
         for cell in self._cells(paper, CHUNK) if paper.w and paper.h else ():
-            image.blit(self._ground_chunk(cell), (cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y))
+            ground = self._ground_chunk(cell)
+            dest = cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y
+            if ground.get_flags() & pygame.SRCALPHA:
+                visible = ground.get_rect(topleft=dest).clip(image.get_clip())
+                _tile(image.subsurface(visible), water_texture(animation_time or 0.0),
+                      (native.x + visible.x, native.y + visible.y))
+            image.blit(ground, dest)
         underneath = (player_image is not None and position is not None and
                       getattr(self.campus, "elevation", "ground") == "ground")
         bridge_mask = None
         if (self.bridge_shape is not None and self.bridge_shape.bounds.colliderect(world)
-                and (underneath or (self.navigation_route is not None and not terrain_only))):
+                and (underneath or ((self.npcs or self.navigation_route is not None) and not terrain_only))):
             bridge_mask = self._shape_mask(self.bridge_shape, world)
         if self.navigation_route is not None and not terrain_only:
             from .navigation import draw_road_glow
@@ -352,12 +422,15 @@ class CampusRenderer:
         bridge_prop_ids = {id(prop) for prop in self.bridge_props}
         scaled_player = (self._scale_actor(player_image) if scale_actor else player_image) if player_image is not None else None
         player_rect = None
+        behind = set()
         if scaled_player is not None and position is not None:
             player_rect = scaled_player.get_rect(midbottom=(round(position[0]*S)-native.x,
                                                             round(position[1]*S)-native.y))
-        def blit_masked(sprite, rect):
+            behind = self._panels_behind_player(props, position, player_rect.move(native.topleft))
+
+        def blit_masked(sprite, rect, on_ground=underneath):
             actor = sprite
-            if underneath and self.bridge_shape is not None:
+            if on_ground and self.bridge_shape is not None:
                 # Hide the actor's covered pixels instead of repainting ground:
                 # cached materials, guidance and other props retain their pixels.
                 cover = pygame.Mask(rect.size)
@@ -373,6 +446,7 @@ class CampusRenderer:
                                             unsetcolor=(255, 255, 255, 255)),
                            (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
             image.blit(actor, rect)
+            return actor
 
         def draw_actor():
             if afterimages:
@@ -382,27 +456,50 @@ class CampusRenderer:
                         midbottom=(round(ghost_pos[0]*S)-native.x, round(ghost_pos[1]*S)-native.y)
                     )
                     blit_masked(scaled_ghost, ghost_rect)
-            blit_masked(scaled_player, player_rect)
+            return blit_masked(scaled_player, player_rect)
 
-        occluding = (self._occluding_keys(props, position, player_rect, scaled_player, native, bridge_prop_ids)
-                     if not terrain_only else set())
-        occluder_alpha = max(0, min(255, round(self.occluder_opacity * 255)))
+        alphas = {}
+        if player_rect is not None and not terrain_only:
+            keys = self._occluding_keys(props, position, player_rect, scaled_player, native, bridge_prop_ids | behind)
+            alphas = self._occluder_alphas(keys, animation_time)
+
+        # Moving NPCs share the depth queue but never fade or enter the static overview.
+        if player_rect is not None and not terrain_only:
+            for pos, sprite in self.npcs:
+                sprite = self._scale_actor(sprite)
+                rect = sprite.get_rect(midbottom=(round(pos[0]*S), round(pos[1]*S)))
+                if native.colliderect(rect):
+                    insort_right(props, Prop(sprite, rect, pos[1], "npc"), key=lambda prop: prop.depth)
 
         drawn = False
+        cutout = None
         for prop in props:
             foreground = position is not None and prop.depth > position[1]
             if foreground and player_rect is not None and not drawn:
-                draw_actor()
+                actor = draw_actor()
                 drawn = True
+                if behind:
+                    # Leave only the visible player pixels clear. Reordering whole
+                    # panels would change the seams between adjacent walls.
+                    cutout = pygame.mask.from_surface(actor).to_surface(
+                        setcolor=(0, 0, 0, 0), unsetcolor=(255, 255, 255, 255))
             local = prop.rect.move(-native.x, -native.y)
-            if occluding and self._occluder_key(prop) in occluding:
-                if occluder_alpha <= 0:
-                    continue
-                faded = prop.image.copy()
-                faded.fill((255, 255, 255, occluder_alpha), special_flags=pygame.BLEND_RGBA_MULT)
-                image.blit(faded, local)
-            else:
-                image.blit(prop.image, local)
+            if prop.kind == "npc":
+                blit_masked(prop.image, local, on_ground=True)
+                continue
+            alpha = alphas.get(self._occluder_key(prop), 255) if alphas else 255
+            if not alpha:
+                continue
+            clip_actor = cutout is not None and id(prop) in behind
+            sprite = prop.image
+            if alpha < 255 or clip_actor:
+                sprite = sprite.copy()
+                if alpha < 255:
+                    sprite.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
+                if clip_actor:
+                    sprite.blit(cutout, (player_rect.x - local.x, player_rect.y - local.y),
+                                special_flags=pygame.BLEND_RGBA_MULT)
+            image.blit(sprite, local)
         if player_rect is not None and not drawn:
             draw_actor()
         if terrain_only:
@@ -447,8 +544,11 @@ class CampusRenderer:
                             math.ceil(viewport.w/zoom)+2, math.ceil(viewport.h/zoom)+2)
         # A low follow zoom still needs live route geometry across the viewport.
         if zoom >= .8 or (self.navigation_route is not None and not self.terrain_only):
+            # The overview and its actor patch always use the same still frame.
+            animation_time = 0.0 if self.terrain_only else pygame.time.get_ticks() / 1000
             image = self._region(world, position, player_image,
-                                 terrain_only=self.terrain_only, afterimages=afterimages)
+                                 terrain_only=self.terrain_only, afterimages=afterimages,
+                                 animation_time=animation_time)
             size = max(1, round(world.w*zoom)), max(1, round(world.h*zoom))
             screen.blit(pygame.transform.scale(image, size),
                         (round(world.x*zoom+origin.x), round(world.y*zoom+origin.y)))
@@ -467,7 +567,8 @@ class CampusRenderer:
                 left, top = math.floor(patch.left/4)*4, math.floor(patch.top/4)*4
                 right, bottom = math.ceil(patch.right/4)*4, math.ceil(patch.bottom/4)*4
                 patch = pygame.Rect(left, top, right-left, bottom-top)
-                image = self._region(patch, position, actor, terrain_only=self.terrain_only, scale_actor=False)
+                image = self._region(patch, position, actor, terrain_only=self.terrain_only, scale_actor=False,
+                                     animation_time=pygame.time.get_ticks() / 1000 if not self.terrain_only else 0.0)
                 # Use exactly the same global four-world-pixel grid and final
                 # resampling as the cached map. This prevents a moving square
                 # of differently filtered grass around the overview actor.

@@ -9,8 +9,10 @@ import time
 
 import pygame
 
+from .achievements import ACHIEVEMENT_IDS
 from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
+from .places import PLACES
 from .progress import ITEMS, TASK_IDS, Notification
 
 SAVE_PATH = Path(__file__).resolve().parents[1] / "savegame.json"
@@ -99,12 +101,15 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             "guide_seen": bool(progress.guide_seen),
             "choice_seed": int(progress.choice_seed),
             "completed_at": {task: int(minute) for task, minute in progress.completed_at.items()},
+            "achievements": sorted(progress.achievements),
+            "visited": sorted(progress.visited),
+            "sidesteps": int(progress.sidesteps),
             "inventory": {
                 "items": list(progress.inventory.items),
                 "index": int(progress.inventory.index),
             },
             "notifications": [
-                {"time": int(n.time), "title": n.title, "body": n.body, "read": bool(n.read)}
+                {"time": int(n.time), "title": n.title, "body": n.body, "read": bool(n.read), "badge": n.badge}
                 for n in progress.notifications
             ],
             "first": {
@@ -270,6 +275,8 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
     progress.completed_at = {task: max(0, int(minute))
                              for task, minute in (pdata.get("completed_at") or {}).items()
                              if task in VALID_TASKS}
+    progress.visited = {place for place in pdata.get("visited", ()) if place in PLACES}
+    progress.sidesteps = max(0, int(pdata.get("sidesteps", 0)))
 
     inv = pdata.get("inventory") or {}
     raw_items = [item for item in inv.get("items", ()) if item in ITEMS]
@@ -285,6 +292,7 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
             title=str(n.get("title", "")),
             body=str(n.get("body", "")),
             read=bool(n.get("read", False)),
+            badge=n.get("badge") if n.get("badge") in ACHIEVEMENT_IDS else "",
         )
         for n in pdata.get("notifications", ())
         if isinstance(n, dict)
@@ -398,6 +406,14 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
         )
     else:
         r.receipt = None
+
+    saved_achievements = pdata.get("achievements")
+    if isinstance(saved_achievements, list):
+        progress.achievements = {a for a in saved_achievements if a in ACHIEVEMENT_IDS}
+    else:
+        # Saves from before achievements existed: light up what was already
+        # earned without announcing it all over again.
+        progress.unlock_achievements(announce=False)
 
     ph = data.get("phone") or {}
     exam = ph.get("exam")

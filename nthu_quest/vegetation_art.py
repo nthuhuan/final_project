@@ -13,6 +13,9 @@ from .art_types import ART_SCALE, Prop, seed_for
 
 
 TILE_SIZE = 128
+_WATER_SIZE = (256, 192)
+_WATER_FPS = 12
+_WATER_FRAMES = 6 * _WATER_FPS
 
 
 def _pixel(surface, color, x, y, w=1, h=1):
@@ -92,18 +95,67 @@ def _paving_texture():
     return slanted
 
 
+@lru_cache(maxsize=1)
+def _ripples():
+    """Give each ripple a permanent centre, length, phase and speed."""
+    rng = random.Random(seed_for("ground/water"))
+    w, h = _WATER_SIZE
+    return tuple((rng.randrange(w), rng.randrange(h), rng.randrange(3, 9),
+                  rng.random() * math.tau, rng.choice((2, 2, 3)), rng.random())
+                 for _ in range(360))
+
+
+@lru_cache(maxsize=_WATER_FRAMES)
+def _water_frame(frame):
+    tile = pygame.Surface(_WATER_SIZE)
+    tile.fill("#527a9d")
+    w, h = _WATER_SIZE
+    angle = math.tau * frame / _WATER_FRAMES
+    highlights = ("#6086a7", "#6a90b1", "#7d9fbb", "#94b2c8", "#adc4d2")
+
+    def line(color, x, y, length):
+        x, y = x % w, y % h
+        tile.fill(color, (x, y, length, 1))
+        if x + length > w:
+            tile.fill(color, (0, y, x + length - w, 1))
+
+    for x, y, radius, phase, speed, light in _ripples():
+        # A slow swell travels across neighbouring crests. Shorter ripples
+        # bob and catch the light at different times within that swell.
+        swell = math.sin(angle - math.tau * (x / w + 2 * y / h))
+        wave = angle * speed + phase
+        crest = (1 + math.sin(wave)) / 2
+        half = round(radius * (.4 + .6 * crest))
+        cx = x + round(3 * swell + 2 * math.cos(wave))
+        cy = y + round(.8 * math.sin(wave) + .45 * swell)
+        if light < .38:
+            line("#476d93", cx - half, cy, half * 2)
+        else:
+            line("#496f94", cx - half - 1, cy + 1, half + 1)
+            line(highlights[round(4 * light * crest)], cx - half, cy, half * 2)
+            if radius >= 6 and crest > .45:
+                line("#7197b6", cx + half + 2, cy - 1, round(4 * crest))
+    return tile
+
+
+def water_texture(seconds):
+    """A seamless loop shared by every visible piece of water."""
+    return _water_frame(int(seconds * _WATER_FPS) % _WATER_FRAMES)
+
+
 @lru_cache(maxsize=16)
 def make_texture(kind):
     """Return an opaque, repeating material tile on the shared art grid."""
     kind = {"grass": "lawn", "草皮": "lawn", "山壁": "forest",
             "小徑": "path", "柏油": "road", "terrain": "terrain"}.get(kind, kind)
+    if kind == "water":
+        return water_texture(0)
     rng = random.Random(seed_for("ground/" + kind))
     palettes = {
         "lawn": ("#78934e", "#668443", "#91a45a", "#afba70", "#496d3d"),
         "forest": ("#69604c", "#5c5644", "#756951", "#887557", "#514d3e"),
         "road": ("#666b7c", "#5a6070", "#777b8b", "#8a8b96", "#50596a"),
         "path": ("#717473", "#626966", "#858574", "#9f9675", "#b0a17c"),
-        "water": ("#527a9d", "#45678e", "#638cad", "#7d9fbb", "#adc4d2"),
         "deck": ("#9a805b", "#796246", "#b3986b", "#66543e", "#c1a577"),
     }
     if kind not in palettes:
@@ -111,14 +163,6 @@ def make_texture(kind):
     palette = palettes[kind]
     tile = pygame.Surface((TILE_SIZE, TILE_SIZE))
     tile.fill(palette[0])
-    if kind == "water":
-        for _ in range(150):
-            x, y = rng.randrange(TILE_SIZE), rng.randrange(TILE_SIZE)
-            width = rng.randrange(3, 13)
-            _pixel(tile, rng.choice(palette[1:]), x, y, width, 1)
-            if rng.random() < .5:
-                _pixel(tile, palette[1], x - 1, y + 1, max(1, width - 3), 1)
-        return tile
     if kind == "deck":
         for y in range(0, TILE_SIZE, 8):
             for x in range(TILE_SIZE):

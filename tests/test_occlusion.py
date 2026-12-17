@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 
 from nthu_quest.art_types import ART_SCALE, Prop
-from nthu_quest.campus_renderer import CampusRenderer
+from nthu_quest.camera import Camera
+from nthu_quest.campus_renderer import CampusRenderer, OCCLUSION_FADE_SECONDS
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.road_navigation import RoadRoute
 from nthu_quest.settings import (
@@ -104,6 +105,53 @@ class OccluderTranslucencyTests(unittest.TestCase):
         # Nearby bldg-b (not occluding the player) stays pixel-identical
         sample_bldg_b = (round(140 * ART_SCALE), round(105 * ART_SCALE))
         self.assertEqual(img_opaque.get_at(sample_bldg_b), img_trans.get_at(sample_bldg_b))
+
+    def test_walking_tight_against_a_diagonal_facade_neither_fades_it_nor_clips_the_player(self):
+        campus = self._scene(
+            '<g inkscape:label="buildings"><path id="slant" d="M160 200 H560 V600 L160 320 Z"/></g>'
+        )
+        renderer = CampusRenderer(campus, occluder_opacity=0.25, player_scale=1.4)
+        world = pygame.Rect(10, 10, 160, 150)
+        actor = pygame.Surface((16, 24), pygame.SRCALPHA)
+        actor.fill("magenta")
+        scaled = renderer._scale_actor(actor)
+        background = renderer._region(world)
+        for x in range(46, 137):
+            y = max(row for row in range(150) if not campus.can_stand((x, row), 1)) + 1
+            with self.subTest(x=x, y=y):
+                expected = background.copy()
+                feet = ((x - world.x) * ART_SCALE, (y - world.y) * ART_SCALE)
+                expected.blit(scaled, scaled.get_rect(midbottom=feet))
+                frame = renderer._region(world, (x, y), actor)
+                self.assertTrue(pygame.image.tobytes(frame, "RGB") == pygame.image.tobytes(expected, "RGB"))
+
+    def test_live_building_fades_both_ways_and_can_reverse_mid_transition(self):
+        campus = self._scene(
+            '<g inkscape:label="buildings"><rect id="house" x="160" y="360" width="160" height="120"/></g>'
+        )
+        renderer = CampusRenderer(campus, occluder_opacity=0.25)
+        actor = pygame.Surface((16, 24), pygame.SRCALPHA)
+        actor.fill("magenta")
+        camera = Camera(follow_zoom=ART_SCALE)
+        screen = pygame.Surface((400, 400))
+
+        def sample(t, y):
+            with patch("pygame.time.get_ticks", return_value=round(t * OCCLUSION_FADE_SECONDS * 1000)):
+                renderer.draw(screen, camera, (60, y), screen.get_rect(), actor)
+            # Sample a roof pixel away from the player, including as they leave.
+            return screen.get_at((70 * ART_SCALE, 90 * ART_SCALE))[:3]
+
+        opaque = sample(0, 125)
+        self.assertEqual(sample(1, 88), opaque)
+        half = sample(1.5, 88)
+        quarter = sample(1.75, 125)
+        self.assertEqual(sample(2, 88), half)
+        faded = sample(2.5, 88)
+        self.assertEqual(sample(3, 88), faded)
+        self.assertEqual(sample(3.5, 125), half)
+        self.assertEqual(sample(4, 125), opaque)
+        distances = [sum(abs(a - b) for a, b in zip(color, opaque)) for color in (quarter, half, faded)]
+        self.assertTrue(0 < distances[0] < distances[1] < distances[2], distances)
 
     def test_only_single_hillside_tree_turns_translucent_not_neighboring_trees(self):
         campus = self._scene(

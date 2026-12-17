@@ -12,8 +12,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 
 from nthu_quest.art_types import ART_SCALE as S, RenderShape
+from nthu_quest.camera import Camera
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.path_materials import GroundMaterials, PathMaterials
+from nthu_quest.vegetation_art import water_texture
 
 
 SIZE = (128, 128)
@@ -203,6 +205,49 @@ class GroundMaterialTests(unittest.TestCase):
             assembled.blit(art.edge_image((x, 0, 256, 256)), (x*S, 0))
         self.assertEqual(pygame.image.tobytes(whole, "RGBA"),
                          pygame.image.tobytes(assembled, "RGBA"))
+
+    def test_only_open_water_moves_under_shores_and_decks(self):
+        deck = rectangle("小徑", (60, 0, 7, 128), name="湖畔木棧道")
+        deck.lines = (([(63, 0), (63, 127)], False),)
+        renderer = CampusRenderer(campus([rectangle("water", (0, 20, 128, 108)), deck,
+                                          rectangle("road", (0, 85, 128, 9))]))
+        world = pygame.Rect((0, 0), SIZE)
+        first = renderer._region(world)
+        chunk = renderer._ground_chunk((0, 0))
+        later = renderer._region(world, animation_time=.75)
+        self.assertIs(renderer._ground_chunk((0, 0)), chunk)
+        self.assertNotEqual(pygame.image.tobytes(first, "RGB"), pygame.image.tobytes(later, "RGB"))
+        water = renderer.ground_materials.masks["water"].scale(first.get_size())
+        water.erase(pygame.mask.from_surface(renderer.ground_materials.edge_image(world)), (0, 0))
+        water.invert()
+        self.assertEqual(masked_pixels(first, water), masked_pixels(later, water))
+        self.assertEqual(pygame.image.tobytes(first, "RGB"),
+                         pygame.image.tobytes(renderer._region(world), "RGB"))
+
+    def test_water_follows_world_grid_across_camera_and_chunk_boundaries(self):
+        size = (512, 512)
+        renderer = CampusRenderer(campus([rectangle("water", (0, 0, *size))], size=size))
+        world = pygame.Rect(217, 213, 100, 83)
+        frame = renderer._region(world, animation_time=1.25)
+        tile = water_texture(1.25)
+        for y in range(frame.get_height()):
+            for x in range(frame.get_width()):
+                source = (world.x*S+x) % tile.get_width(), (world.y*S+y) % tile.get_height()
+                self.assertEqual(frame.get_at((x, y)), tile.get_at(source))
+
+    def test_follow_camera_animates_while_stationary_and_overview_stays_still(self):
+        renderer = CampusRenderer(campus([rectangle("water", (0, 0, *SIZE))]))
+        camera = Camera(follow_zoom=2)
+        screen = pygame.Surface((160, 160))
+
+        def draw(ticks):
+            with patch("pygame.time.get_ticks", return_value=ticks):
+                renderer.draw(screen, camera, (64, 64), screen.get_rect())
+            return pygame.image.tobytes(screen, "RGB")
+
+        self.assertNotEqual(draw(0), draw(1000))
+        camera.toggle_instant()
+        self.assertEqual(draw(0), draw(1000))
 
     def test_renderer_keeps_all_stair_treads_and_collision_masks_intact(self):
         steps = rectangle("階梯", (40, 0, 40, 128))

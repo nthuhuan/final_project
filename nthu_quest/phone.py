@@ -1,6 +1,7 @@
 """Keyboard-operated, persistent in-game apps; no network access is needed."""
 from dataclasses import dataclass, field, replace
 from .course import COURSE_ID, COURSE_NAME, TEACHER, MAIL_FIELDS, MailDraft
+from .achievements import ACHIEVEMENTS
 from .card_phone import card_page
 from .repair_phone import repair_page
 from .dorm import RepairDraft
@@ -185,6 +186,8 @@ class Phone:
         options = self.view().options
         if options:
             self.indices[self.path[-1]] = max(0, min(len(options) - 1, self.index + delta))
+        elif self.page == "achievements":
+            self.scroll = max(0, self.scroll + delta * 3)  # the badge wall has nothing to select
 
     def choose(self):
         options = self.view().options
@@ -284,6 +287,7 @@ class Phone:
                 Option("Email", lambda: self.go("email"), f"中文課 / {unread_mail} 則未讀回信", "郵", badge=unread_mail),
                 Option("加簽系統", lambda: self.go("enrollment"), "正式申請與選課結果", "課"),
                 Option("瀏覽器", lambda: self.go("browser"), "查詢資訊與填寫申請", "網"),
+                Option("成就", lambda: self.go("achievements"), f"已解鎖 {len(p.achievements)} / {len(ACHIEVEMENTS)}", "獎"),
                 Option("個人資料", lambda: self.go("profile"), f"{PROTAGONIST.name} · {PROTAGONIST.student_id} · 地址與學籍", "資"),
                 Option("通知", lambda: self.go("notifications"), f"{unread} 則未讀 / 保留所有紀錄", "鈴", badge=unread),
                 Option("休息與等待", lambda: self.go("wait"), "推進遊戲內時間", "時"),
@@ -296,6 +300,9 @@ class Phone:
                 f"{PROTAGONIST.school_name} · 學位生",
                 f"{PROTAGONIST.detail_text()}\n\n加簽 Email、自動繳費機、學生證掛失、英文免修、寄件與宿舍報修皆使用以上學籍資料。",
             )
+        if page == "achievements":
+            # The HUD draws the badge wall itself; there is nothing to choose.
+            return PhoneView("成就", f"已解鎖 {len(p.achievements)} / {len(ACHIEVEMENTS)}", "")
         if page == "tasks":
             tasks = p.tasks()
             complete = sum(t.status.value == "已完成" for t in tasks)
@@ -530,7 +537,7 @@ class Phone:
             opts.extend(
                 Option(n.title, lambda index=index: self._notification(index),
                        ("已讀" if n.read else "未讀") + f" · 第 {n.time // 1440 + 1} 天 {n.time % 1440 // 60:02}:{n.time % 60:02}",
-                       "鈴", unread=not n.read)
+                       "獎" if n.badge else "鈴", unread=not n.read)
                 for index, n in reversed(list(enumerate(p.notifications)))
             )
             return PhoneView("通知", f"{unread} 則未讀 · 所有通知會持續保留" if unread else "所有通知均已讀", "選取通知查看內容。", opts)

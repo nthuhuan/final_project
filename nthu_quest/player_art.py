@@ -336,6 +336,22 @@ def npc_sprite(facing="right", variant=0, *, seated=True, role="student"):
     return _character_sprite(facing, 0, key, seated=seated, has_bag=False)
 
 
+@lru_cache(maxsize=1)
+def _slide_sprite():
+    """Lean back on the backpack with both feet out in front."""
+    image = pygame.Surface((24, 24), pygame.SRCALPHA)
+    seated = _character_sprite("right", 0, seated=True)
+    image.blit(seated, (0, 2), (0, 0, 16, 12))
+    image.blit(seated, (2, 14), (0, 12, 16, 7))
+    pygame.draw.rect(image, PALETTE["ink"], (7, 20, 12, 4))
+    pygame.draw.rect(image, PALETTE["pants"], (8, 20, 10, 3))
+    pygame.draw.rect(image, PALETTE["pants_light"], (9, 20, 9, 1))
+    for x, y in ((16, 16), (19, 18)):
+        pygame.draw.rect(image, PALETTE["ink"], (x, y, 4, 6))
+        pygame.draw.rect(image, PALETTE["shoe"], (x + 1, y + 1, 2, 4))
+    return image
+
+
 class PlayerArt:
     """Animation state is independent of the player's collision geometry."""
     AFTERIMAGE_DURATION = 0.16
@@ -442,7 +458,9 @@ class PlayerArt:
             ghosts.append((pos, ghost))
         return ghosts
 
-    def render(self, *, seated=False):
+    def render(self, *, seated=False, sliding=False):
+        if sliding:
+            return _slide_sprite()
         if seated:
             return _character_sprite("right", 0, "player", seated=True, has_bag=True)
         if self.sidestepping:

@@ -287,6 +287,7 @@ class SaveGameTests(unittest.TestCase):
 
     def test_game_main_persists_on_exit_and_resumes_with_offline_waiting(self):
         class StubCampus:
+            render_shapes = ()
             size = (400, 400)
             landmarks = {"新齋": Mock(entrance=pygame.Vector2(50, 50))}
             checkpoints = {}

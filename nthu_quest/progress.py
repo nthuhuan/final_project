@@ -8,6 +8,7 @@ from .course import EnrollmentMission, LECTURE, AFTER_CLASS_STORY
 from .student_card import StudentCardMission
 from .dorm import DormRepairMission
 from .profile import PROTAGONIST
+from .achievements import ACHIEVEMENTS
 
 
 # Display order in the phone; every task id in the game comes from here.
@@ -157,6 +158,7 @@ class Notification:
     title: str
     body: str
     read: bool = False
+    badge: str = ""  # achievement id when the notice announces an unlock
 
 
 class CampusChats:
@@ -263,6 +265,9 @@ class Progress:
         # game picks a seed so the right answer is not always listed first.
         self.choice_seed = 0
         self.completed_at = {}  # task id -> game minute it was first seen complete
+        self.achievements = set()  # unlocked achievement ids
+        self.visited = set()  # ids from places.PLACES the player has been to
+        self.sidesteps = 0
         self.notify(
             "開學第一天 · 禮齋 103",
             f"{PROTAGONIST.name}（{PROTAGONIST.department_grade}，學號 {PROTAGONIST.student_id}），歡迎來到{PROTAGONIST.school_name}（{PROTAGONIST.school_address}）！"
@@ -331,8 +336,8 @@ class Progress:
             self.resume_after_atm = task
             self.tracked = "atm"
 
-    def notify(self, title, body):
-        self.notifications.append(Notification(self.minutes, title, body))
+    def notify(self, title, body, badge=""):
+        self.notifications.append(Notification(self.minutes, title, body, badge=badge))
 
     def activate(self, task):
         if task not in TASK_IDS:
@@ -465,13 +470,29 @@ class Progress:
             return False
         return self._all_complete(PRE_REPAIR_TASKS)
 
+    def is_complete(self, task):
+        return task in self.started and self.task(task).status == Status.COMPLETE
+
     def _all_complete(self, task_ids):
-        return all(task in self.started and self.task(task).status == Status.COMPLETE for task in task_ids)
+        return all(self.is_complete(task) for task in task_ids)
+
+    def unlock_achievement(self, achievement, *, announce=True):
+        if achievement.id in self.achievements:
+            return
+        self.achievements.add(achievement.id)
+        if announce:
+            self.notify(f"解鎖成就：{achievement.name}", achievement.condition, badge=achievement.id)
+
+    def unlock_achievements(self, *, announce=True):
+        for achievement in ACHIEVEMENTS:
+            if achievement.earned and achievement.id not in self.achievements and achievement.earned(self):
+                self.unlock_achievement(achievement, announce=announce)
 
     def check_completion(self):
         for task in self.started - self.completed_at.keys():
             if self.task(task).status == Status.COMPLETE:
                 self.completed_at[task] = self.minutes
+        self.unlock_achievements()
         # Safeguard: if a random card loss was scheduled and all 5 regular tasks are done, trigger it now.
         if self.card.loss_at is not None and not self.card.lost and self._all_complete(CORE_TASKS):
             self.card.lose(self)

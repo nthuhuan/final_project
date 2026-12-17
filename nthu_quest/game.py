@@ -14,6 +14,9 @@ from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .camera import Camera
+from .places import PlaceWatcher
+from .campus_dog import CampusDog
+from .slope import SlopeSlide
 from .campus_renderer import CampusRenderer
 from .interior import InteriorMap, IndoorRenderer
 from .player_art import PlayerArt
@@ -266,7 +269,7 @@ def _run(argv):
                                              "repair-fault", "repair-filed", "ending"),
                         help="開發用進度預覽；省略時從新遊戲開始")
     overlays = parser.add_mutually_exclusive_group()
-    overlays.add_argument("--phone", choices=("home", "tasks", "chat", "browser", "profile", "form", "notifications", "email", "enrollment", "compose", "mail_inbox", "card_system", "card_report", "wait", "repair_home", "repair_form", "repair_track", "repair_record", "guide"))
+    overlays.add_argument("--phone", choices=("home", "tasks", "achievements", "chat", "browser", "profile", "form", "notifications", "email", "enrollment", "compose", "mail_inbox", "card_system", "card_report", "wait", "repair_home", "repair_form", "repair_track", "repair_record", "guide"))
     overlays.add_argument("--inventory", action="store_true")
     loss_options = parser.add_mutually_exclusive_group()
     loss_options.add_argument("--card-loss-in", type=int, metavar="MINUTES", help="開發用：指定幾分鐘遊戲時間後遺失")
@@ -432,6 +435,9 @@ def _run(argv):
         on_sit=lambda: setattr(player_art, "facing", "right"),
     )
     ui.on_use_item = world.use_item
+    places = PlaceWatcher(campus)
+    slope = SlopeSlide(campus)
+    dog = CampusDog.spawn(campus)
     class_npcs = classroom_npcs(scenes) if CLASS_SCENE in indoor_renderers else []
     if not ui.modal and not progress.finished:
         world.on_scene_entered()
@@ -597,12 +603,16 @@ def _run(argv):
             and not ui.changed
             and not progress.finished
         )
-        if can_control:
+        if can_control and not scenes.indoors and slope.update(player, progress, dt):
+            player_art.cancel_sidestep()
+            direction = player.position - before
+        elif can_control:
             direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                          int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
             if sidestep_requests:
                 for _ in range(sidestep_requests):
                     step_dir, stationary = player.start_sidestep(direction)
+                    progress.sidesteps += 1
                     player_art.trigger_sidestep(
                         step_dir,
                         stationary=stationary,
@@ -623,6 +633,12 @@ def _run(argv):
             player_art.cancel_sidestep(clear_afterimages=True)
         moved = scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
         player_art.update(direction, dt, moving=moved, position=player.position)
+        if not scenes.indoors:
+            progress.visited |= places.at(player.position)
+            if dog is not None:
+                if can_control:
+                    dog.update(dt, player.position, progress)
+                renderer.npcs = [(dog.position, dog.render())]
         progress.check_completion()
         # Menu presses mark the save dirty but are written at most every 2 s;
         # scene changes save at once and walking is captured every 5 s.
@@ -662,7 +678,7 @@ def _run(argv):
         else:
             active_renderer = indoor_renderers[scenes.scene] if scenes.indoors else renderer
             render_pos = world.seat_chair if (world.seated_in_class and world.seat_chair is not None) else player.position
-            render_sprite = player_art.render(seated=world.seated_in_class)
+            render_sprite = player_art.render(seated=world.seated_in_class, sliding=slope.active)
             active_renderer.afterimages = None if world.seated_in_class else player_art.render_afterimages()
             zoom, origin = active_renderer.draw(screen, camera, render_pos, viewport, render_sprite)
             active_seat = world.seat if (scenes.scene == CLASS_SCENE and not progress.first.completed) else None

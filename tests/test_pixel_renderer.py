@@ -142,6 +142,20 @@ class PixelRendererTests(unittest.TestCase):
         self.assertEqual(screen.get_at((55, 55)), pygame.Color("#172b28"))
         self.assertNotEqual(screen.get_at((85, 85)), pygame.Color("#172b28"))
 
+    def test_campus_npc_uses_foot_depth_without_fading_or_entering_static_tiles(self):
+        renderer = CampusRenderer(self.scene([]), occluder_opacity=0.1)
+        world = pygame.Rect(0, 0, 60, 50)
+        actor = pygame.Surface((10, 20), pygame.SRCALPHA)
+        actor.fill("blue")
+        npc = pygame.Surface((14, 14), pygame.SRCALPHA)
+        npc.fill("orange")
+        background = renderer._region(world)
+        renderer.npcs = [(pygame.Vector2(30, 30), npc)]
+        self.assertEqual(self.pixels(background), self.pixels(renderer._region(world)))
+        for y, color in ((29, "orange"), (31, "blue")):
+            frame = renderer._region(world, (30, y), actor)
+            self.assertEqual(frame.get_at((60, 53)), pygame.Color(color))
+
     def test_foreground_stays_opaque_and_uses_ground_depth(self):
         renderer = CampusRenderer(self.scene([]))
         ground = pygame.Surface((512, 512)); ground.fill("black")
