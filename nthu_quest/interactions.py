@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import pygame
 
+from .audio import play_sfx
 from .scenes import SERVICE_POINTS
 from .navigation import Navigator
 from .portals import box_touches, make_interaction_box
@@ -274,6 +275,8 @@ class WorldActions:
 
     def on_scene_changed(self, origin):
         self.seated_in_class = False
+        if (origin == "campus") != (self.scenes.scene == "campus"):
+            play_sfx("door")
         self.progress.repair.transition(self.progress, origin, self.scenes.scene)
 
     def _matching_seat(self, preferred=None):
@@ -335,13 +338,22 @@ class WorldActions:
         )
         return True
 
+    def transact(self, operation):
+        """Only a real debit of cash or transit credit rings the register."""
+        p = self.progress
+        before = p.cash + p.transit
+        result = operation()
+        if p.cash + p.transit < before:
+            play_sfx("payment")
+        return result
+
     def _confirm(self, action_id, title, body, label, operation, *, result_speech=None):
         def commit():
             nearby = self.nearby()
             if nearby is None or nearby.id != action_id:
                 self.present(title, "已離開辦理位置，這次操作尚未完成。請回到互動點再試。")
             else:
-                msg = operation()
+                msg = self.transact(operation)
                 if result_speech is not None:
                     speaker, portrait = result_speech
                     self.say(title, msg, speaker, portrait)

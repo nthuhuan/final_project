@@ -107,7 +107,8 @@ class CardWorldTests(unittest.TestCase):
             with patch.object(self.s.active_map, 'can_move', return_value=False):
                 self.assertIsNone(self.w.nearby())
 
-    def test_kiosk_confirmation_cancel_insufficient_cash_and_single_payment(self):
+    @patch("nthu_quest.interactions.play_sfx")
+    def test_kiosk_confirmation_cancel_insufficient_cash_and_single_payment(self, play):
         self.report(); self.verified_kiosk()
         self.assertFalse(self.p.card.paid)
         self.assertEqual(self.p.cash, 0)
@@ -117,11 +118,13 @@ class CardWorldTests(unittest.TestCase):
         self.verified_kiosk('繳費機2')
         self.click('取消')
         self.assertEqual(self.p.cash, 500)
+        play.assert_not_called()
         self.verified_kiosk('繳費機2'); self.click('確認以現金支付 200 元')
         self.assertEqual(self.p.cash, 300)
         self.assertTrue(self.p.card.paid)
         self.ui.dismiss(); self.w.interact()
         self.assertEqual(self.p.cash, 300)
+        play.assert_called_once_with("payment")
 
     def test_bad_identity_quantity_and_remote_confirmation_never_charge(self):
         self.report(); self.p.withdraw()

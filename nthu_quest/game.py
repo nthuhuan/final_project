@@ -8,7 +8,7 @@ import sys
 import pygame
 
 from .ui_common import cjk_font_path
-from .audio import play_sidestep_sfx, set_music_volume_percent, start_background_music, toggle_music_mute
+from .audio import play_sfx, play_sidestep_sfx, set_music_volume_percent, start_background_music, toggle_music_mute
 from .map_assets import indoor_map_path
 from .map_manager import CampusMap
 from .player import Player
@@ -489,7 +489,12 @@ def _run(argv):
         sync_text_input_mode()
         old_scene = scenes.scene
         sidestep_requests = 0
-        for event in pygame.event.get():
+        # Pump SDL first, then use one movement snapshot for Space and walking.
+        events = pygame.event.get()
+        keys = pygame.key.get_pressed()
+        movement = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
+                    int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
+        for event in events:
             if event.type == pygame.QUIT:
                 running = False
             elif (resized := _resize_event_size(event)) is not None:
@@ -563,14 +568,17 @@ def _run(argv):
                     continue
                 if key == pygame.K_SPACE:
                     if ui.settings_modal.opened or ui.composer.opened or ui.dialog or ui.profile_open or ui.guide_open or ui.phone.opened:
-                        scenes.press_space(item_action=ui.activate)
+                        handled = scenes.press_space(item_action=ui.activate)
                     elif ui.bag_open:
-                        scenes.press_space(item_action=lambda: world.use_item(progress.inventory.selected))
+                        handled = scenes.press_space(item_action=lambda: world.use_item(progress.inventory.selected))
                     else:
                         fresh_space = not scenes._space_down
-                        handled = scenes.press_space(world.interact, before_travel=world.before_travel)
+                        handled = scenes.press_space(world.interact, before_travel=world.before_travel,
+                                                     moving=any(movement) or player.sidestepping or slope.active)
                         if fresh_space and not handled and not scenes.floor_menu_open and not scenes.transitioned:
                             sidestep_requests += 1
+                    if handled and not args.smoke_test:
+                        play_sfx("action")
                 elif scenes.floor_menu_open:
                     if key in (pygame.K_w, pygame.K_UP):
                         scenes.move_floor_selection(-1)
@@ -591,7 +599,6 @@ def _run(argv):
                 ui.sync_ime_composition(imm_text, imm_cursor if imm_cursor is not None else len(imm_text))
         if scenes.scene != old_scene:
             scene_switched(old_scene)
-        keys = pygame.key.get_pressed()
         before = player.position.copy()
         scene_before_move = scenes.scene
         direction = (0, 0)
@@ -607,8 +614,7 @@ def _run(argv):
             player_art.cancel_sidestep()
             direction = player.position - before
         elif can_control:
-            direction = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
-                         int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
+            direction = movement
             if sidestep_requests:
                 for _ in range(sidestep_requests):
                     step_dir, stationary = player.start_sidestep(direction)
@@ -687,6 +693,8 @@ def _run(argv):
                          if scenes.indoors and hasattr(active_renderer, "stair_dim_state") else None)
             draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk, active_seat, stair_dim=stair_dim, ui_scale=ui_scale, player_scale=player_scale, seats=active_seats)
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
+            if prompt and can_control and (any(movement) or player.sidestepping):
+                prompt = "停下後再按" + prompt if prompt.startswith("空白鍵") else "停下後按空白鍵互動"
             ui.navigation_position = world.navigator.arrow_position
             ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)
             if scenes.floor_menu_open:

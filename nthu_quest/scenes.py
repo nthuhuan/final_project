@@ -647,8 +647,8 @@ class SceneManager:
             self.enter_scene(destination, self.elevator_stops[destination][point.name])
         return True
 
-    def press_space(self, on_interact=None, *, item_action=None, before_travel=None):
-        """One fresh press handles a floor menu, a portal or a contextual action."""
+    def press_space(self, on_interact=None, *, item_action=None, before_travel=None, moving=False):
+        """Menus take priority. Leave moving world presses for the sidestep."""
         if self._space_down:
             return False
         self._space_down = True
@@ -659,6 +659,8 @@ class SceneManager:
         if item_action is not None:
             self._acted = bool(item_action())
             return self._acted
+        if moving:
+            return False
         point = self.nearby_checkpoint()
         if point is None:
             if on_interact is not None and on_interact():

@@ -121,9 +121,20 @@ class Type:
             lines.append(line.rstrip(" "))
         return tuple(lines)
 
-    def paragraph(self, screen, text, rect, size=18, color=PAPER, scroll=0):
+    def line_height(self, size):
+        return self.scaled_size(size) + max(5, round(7 * self.text_scale))
+
+    def paragraph(self, screen, text, rect, size=18, color=PAPER, scroll=0, *, reveal=None):
         lines = self.wrap(text, rect.w, size)
-        height = self.scaled_size(size) + max(5, round(7 * self.text_scale))
+        height = self.line_height(size)
+        if reveal is not None and reveal < len(text):
+            # Wrapping removes spaces and newlines. Match each line back to its
+            # original position before hiding characters past the cursor.
+            cursor = 0
+            for i, line in enumerate(lines):
+                start = text.index(line, cursor)
+                cursor = start + len(line)
+                lines[i] = line[:max(0, reveal - start)]
         visible = max(1, rect.h//height)
         maximum = max(0, len(lines)-visible)
         scroll = min(maximum, max(0, scroll))

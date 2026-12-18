@@ -500,6 +500,9 @@ class PhoneTests(unittest.TestCase):
                    cancel_label="暫停", kind="speech", speaker="老師", portrait="teacher")
         ui.draw_speech_dialog(surf)
         self.assertTrue(ui.handle_mouse_down(ui._speech_box_rect.center))
+        self.assertEqual(advanced, [])
+        self.assertFalse(ui.dialog.typing)
+        self.assertTrue(ui.handle_mouse_down(ui._speech_box_rect.center))
         self.assertEqual(advanced, [True])
         self.assertIsNone(ui.dialog)
 
@@ -643,7 +646,7 @@ class PhoneTests(unittest.TestCase):
                    progress_badge="1/4 · 第一堂課說明")
         self.assertEqual(ui.dialog.kind, "speech")
         self.assertEqual(ui.dialog.portrait, "teacher")
-        # W/S does not shift selection away from advancing speech; Space always advances.
+        # W/S never changes the speech choice. Space completes the line before advancing.
         ui.key(pygame.K_s)
         self.assertEqual(ui.dialog.index, 0)
         for size in ((640, 480), (1200, 820)):
@@ -651,6 +654,9 @@ class PhoneTests(unittest.TestCase):
             ui.draw(surf, "劉炯朗館 125室", None, pygame.Vector2(100, 100), None)
             # Top RPG speech box uses the dark espresso fill (#361c0c).
             self.assertEqual(surf.get_at((size[0] // 2, 30))[:3], pygame.Color("#361c0c")[:3])
+        ui.activate()
+        self.assertFalse(ui.dialog.typing)
+        self.assertEqual(advanced, [])
         ui.activate()
         self.assertEqual(advanced, [True])
         ui.key(pygame.K_ESCAPE)

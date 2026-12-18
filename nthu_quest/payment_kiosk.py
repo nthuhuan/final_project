@@ -57,6 +57,6 @@ class PaymentKiosk:
                 [("確認以現金支付 200 元", lambda: go("pay"))],
             )
         elif step == "pay":
-            w.present("自動繳費機 · 繳費結果", p.card.pay(p))
+            w.present("自動繳費機 · 繳費結果", w.transact(lambda: p.card.pay(p)))
         else:
             raise ValueError(f"未知的繳費步驟：{step}")

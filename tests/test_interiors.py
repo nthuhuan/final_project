@@ -641,8 +641,8 @@ class FoodCourtSceneTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
             [pygame.event.Event(pygame.QUIT)],
         ]
-        # Movement during each transition is suppressed even if D is held.
-        pressed = [{}, {pygame.K_d: True}, {}, {}, {pygame.K_d: True}, {}, {}, {}]
+        # Stop before each portal press. Focus loss still suppresses movement.
+        pressed = [{}, {}, {}, {pygame.K_d: True}, {}, {}, {}, {}]
         result = self.run_game(["--scene", "campus", "--at", *map(str, outside_position)], events, pressed, first, atm)
         self.assertEqual([frame["map"] is self.indoor for frame in result["frames"]],
                          [False, True, True, True, False, False, False, False])

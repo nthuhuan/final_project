@@ -200,7 +200,20 @@ class SaveGameTests(unittest.TestCase):
             # Reopen 90 real seconds later => +90 in-game minutes.
             loaded, _, pre_count = load_game(save_path, _StubScenes(), p2, ui2.phone, PlayerArt(), now=5090.0)
             ui2._notification_count = pre_count
-            ui2.begin_frame(0.016)
+            with patch("nthu_quest.hud.play_sfx") as play:
+                ui2.begin_frame(0.016)
+                ui2.begin_frame(0.016)
+                play.assert_called_once_with("message")
+
+            # With no elapsed time, restored messages alone must stay silent.
+            restored = Progress()
+            history = HUD(restored)
+            ok, _, count = load_game(save_path, _StubScenes(), restored, history.phone, PlayerArt(), now=5000.0)
+            self.assertTrue(ok)
+            history._notification_count = count
+            with patch("nthu_quest.hud.play_sfx") as play:
+                history.begin_frame(0.016)
+                play.assert_not_called()
 
         self.assertTrue(loaded)
         self.assertEqual(p2.minutes, start_minutes + 90)

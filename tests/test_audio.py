@@ -1,0 +1,153 @@
+"""Audio cues use separate channels and respect the common mute and volume."""
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
+import pygame
+
+from nthu_quest import audio
+from nthu_quest.course import AFTER_CLASS_STORY, GOOD_MAIL, MailDraft
+from nthu_quest.hud import HUD
+from nthu_quest.progress import Progress
+
+
+class AudioTests(unittest.TestCase):
+    def setUp(self):
+        pygame.init()
+        state = patch.multiple(audio, _sounds={}, _volume_percent=80, _muted=False)
+        state.start()
+        self.addCleanup(state.stop)
+        self.addCleanup(pygame.mixer.stop)
+        self.addCleanup(pygame.mixer.music.set_volume, pygame.mixer.music.get_volume())
+        audio.set_music_volume_percent(80)
+
+    def test_bundled_sounds_decode_and_alarm_matches_the_flash(self):
+        for name, (_, path, _) in audio._EFFECTS.items():
+            sound = pygame.mixer.Sound(str(path))
+            self.assertGreater(sound.get_length(), 0, name)
+            self.assertTrue(any(sound.get_raw()), name)
+        ui = HUD(Progress())
+        with patch("nthu_quest.hud.play_sfx") as play:
+            ui.trigger_alarm()
+            ui.begin_frame(0)
+            play.assert_called_once_with("alarm")
+        self.assertAlmostEqual(ui._alarm_time, pygame.mixer.Sound(str(audio._EFFECTS["alarm"][1])).get_length(), places=3)
+
+    def test_alarm_and_sidestep_mix_and_mute_together(self):
+        self.assertTrue(audio.play_sfx("alarm"))
+        self.assertTrue(audio.play_sidestep_sfx())
+        alarm = pygame.mixer.Channel(1)
+        self.assertIs(alarm.get_sound(), audio._sounds["alarm"])
+        self.assertIs(pygame.mixer.Channel(0).get_sound(), audio._sounds["sidestep"])
+        gain = alarm.get_volume()
+        audio.set_music_volume_percent(40)
+        self.assertAlmostEqual(alarm.get_volume(), gain / 2, delta=0.01)
+        audio.toggle_music_mute()
+        self.assertFalse(alarm.get_busy())
+        self.assertFalse(audio.play_sfx("alarm"))
+        audio.toggle_music_mute()
+        self.assertTrue(audio.play_sfx("alarm"))
+        audio.set_music_volume_percent(0)
+        self.assertFalse(audio.play_sfx("alarm"))
+
+    def test_doors_and_dialogue_mix_even_with_fewer_initial_channels(self):
+        self.addCleanup(pygame.mixer.set_num_channels, pygame.mixer.get_num_channels())
+        pygame.mixer.set_num_channels(4)
+        self.assertTrue(audio.play_sfx("door"))
+        self.assertTrue(audio.play_sfx("voice_0"))
+        self.assertIs(pygame.mixer.Channel(7).get_sound(), audio._sounds["door"])
+        audio.toggle_music_mute()
+        self.assertFalse(pygame.mixer.Channel(7).get_busy())
+
+    def test_missing_sample_or_device_does_not_stop_play(self):
+        with patch.object(pygame.mixer, "get_init", return_value=None):
+            self.assertFalse(audio.play_sfx("alarm"))
+        with patch.object(pygame.mixer, "Sound", side_effect=pygame.error("missing")) as load, \
+             patch("sys.stderr"):
+            self.assertFalse(audio.play_sfx("alarm"))
+            self.assertFalse(audio.play_sfx("alarm"))
+            load.assert_called_once()
+        self.assertTrue(audio.play_sidestep_sfx())
+
+    @patch("nthu_quest.hud.play_sfx")
+    def test_incoming_chats_ping_once_per_batch_not_on_send_or_reread(self, play):
+        p = Progress()
+        ui = HUD(p)
+        p.english.say("我", "你好")
+        p.notify("普通任務", "完成")
+        ui.begin_frame(0)
+        play.assert_not_called()
+        p.english.greet_family()
+        p.chats.reply("roommates", "checkin")
+        ui.begin_frame(0)
+        play.assert_called_once_with("message")
+        ui.phone.go("chat_room", "roommates")
+        p.chats.reply("roommates", "checkin")
+        ui.begin_frame(1)
+        self.assertEqual(play.call_count, 1)
+        p.chats.note_lamp_broken()
+        ui.begin_frame(0)
+        self.assertEqual(play.call_count, 2)
+
+    @patch("nthu_quest.hud.play_sfx")
+    def test_teacher_email_pings_only_on_arrival(self, play):
+        p = Progress()
+        p.first.completed = True
+        p.started.add("enrollment")
+        ui = HUD(p)
+        p.enrollment.send_mail(p, MailDraft(**GOOD_MAIL))
+        ui.begin_frame(0)
+        play.assert_not_called()
+        p.advance(30)
+        ui.begin_frame(0)
+        p.enrollment.read_reply(0)
+        ui.begin_frame(0)
+        play.assert_called_once_with("message")
+
+    def test_voice_follows_new_characters_not_redraws_spaces_or_punctuation(self):
+        ui = HUD(Progress())
+        screen = pygame.Surface((640, 480))
+        for portrait in ("teacher", "clerk", "protagonist"):
+            with self.subTest(portrait=portrait), patch("nthu_quest.hud.play_sfx") as play:
+                ui.present("測試", "你，好 嗎？", kind="speech", portrait=portrait)
+                ui.begin_frame(0.05)
+                self.assertEqual(ui.dialog.revealed, 1)
+                self.assertTrue(play.call_args.args[0].startswith("voice_"))
+                ui.draw_speech_dialog(screen)
+                rect = ui._speech_box_rect.copy()
+                ui.begin_frame(0.05)
+                self.assertEqual(ui.dialog.revealed, 2)
+                ui.begin_frame(0.10)
+                ui.draw_speech_dialog(screen)
+                self.assertEqual(play.call_count, 1)
+                ui.begin_frame(0.02)
+                self.assertEqual(ui.dialog.revealed, 3)
+                ui.begin_frame(0.05)
+                self.assertEqual(ui.dialog.revealed, 5)
+                self.assertEqual(play.call_count, 3)
+                ui.begin_frame(1)
+                self.assertFalse(ui.dialog.typing)
+                ui.draw_speech_dialog(screen)
+                self.assertEqual(ui._speech_box_rect, rect)
+                self.assertEqual(play.call_count, 3)
+
+    def test_skipping_speech_and_event_dialogs_never_play_a_backlog(self):
+        ui = HUD(Progress())
+        with patch("nthu_quest.hud.play_sfx") as play:
+            ui.present("下課", AFTER_CLASS_STORY, kind="speech", portrait="protagonist")
+            ui.activate()
+            self.assertEqual(ui.dialog.revealed, len(AFTER_CLASS_STORY))
+            ui.begin_frame(1)
+            ui.activate()
+            self.assertIsNone(ui.dialog)
+            ui.present("確認", "確定嗎？")
+            ui.begin_frame(1)
+            self.assertFalse(ui.dialog.typing)
+            ui.activate()
+            self.assertIsNone(ui.dialog)
+            play.assert_not_called()

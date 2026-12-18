@@ -298,12 +298,15 @@ class General2PortalTests(unittest.TestCase):
         read("printing")
         place_action("library-1f", "影印機")
         hand("ielts_original"); ui.dismiss()
-        hand("transit_card")
-        self.assertEqual(p.transit, 10, "Opening the payment confirmation must not charge the card")
-        manager.release_space(); manager.begin_frame()
-        manager.press_space(item_action=ui.activate)
-        manager.begin_frame()
-        self.assertFalse(manager.press_space(item_action=ui.activate))
+        with patch("nthu_quest.interactions.play_sfx") as play:
+            hand("transit_card")
+            self.assertEqual(p.transit, 10, "Opening the payment confirmation must not charge the card")
+            play.assert_not_called()
+            manager.release_space(); manager.begin_frame()
+            manager.press_space(item_action=ui.activate)
+            manager.begin_frame()
+            self.assertFalse(manager.press_space(item_action=ui.activate))
+            play.assert_called_once_with("payment")
         self.assertEqual(p.transit, 8)
         self.assertIn("english_form", p.inventory)
         self.assertNotIn("atm", p.started)
@@ -361,7 +364,7 @@ class General2PortalTests(unittest.TestCase):
              patch.object(pygame.time, "Clock", return_value=Mock(tick=lambda rate: 16)), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_focused", return_value=True), \
-             patch.object(pygame.key, "get_pressed", return_value=defaultdict(bool, {pygame.K_d: True})):
+             patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, {pygame.K_d: i > 0}) for i in range(len(events))]):
             game.main()
         self.assertTrue(all(f is self.interiors[FLOORS[0]] and p == start and menu
                             for f, p, menu in frames[:3]))

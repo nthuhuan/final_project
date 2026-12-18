@@ -5,6 +5,7 @@ import math
 import pygame
 
 from .achievements import ACHIEVEMENTS
+from .audio import play_sfx
 from .badge_art import badge_image
 from .phone import Phone
 from .phone_modern_ui import (
@@ -32,8 +33,8 @@ GUIDE_PAGES = (
         "第 1 / 2 頁 · 移動、互動與校園導航",
         (
             ("WASD / 方向鍵", "移動角色", "在校園與建築室內自由走動，探索各館舍與教室。"),
-            ("空白鍵", "互動 / 閃身步", "靠近出入口、櫃檯或機器時按一下互動；平常按空白鍵使出閃身步（移動中往移動方向快閃，靜止時左右交替閃身）。"),
-            ("M / F8", "地圖 / 背景音樂", "M 立即切換校園簡圖（含道路、館舍與導航路線）或室內樓層平面圖；F8 靜音或恢復背景音樂。"),
+            ("空白鍵", "互動 / 閃身步", "移動中按空白鍵會朝移動方向閃身。停下後再按可與附近的門、櫃檯或機器互動，附近沒有互動對象時則左右交替閃身。"),
+            ("M / F8", "地圖 / 聲音", "M 立即切換校園簡圖（含道路、館舍與導航路線）或室內樓層平面圖。F8 靜音或恢復背景音樂與音效。"),
         ),
     ),
     (
@@ -48,6 +49,9 @@ GUIDE_PAGES = (
 )
 
 
+LETTER_TIME = 0.05
+
+
 @dataclass
 class Dialog:
     title: str
@@ -58,6 +62,34 @@ class Dialog:
     speaker: str = ""
     portrait: str = ""
     progress_badge: str = ""
+    revealed: int = 0
+    delay: float = LETTER_TIME
+
+    @property
+    def typing(self):
+        return self.kind == "speech" and self.revealed < len(self.body)
+
+    def advance_speech(self, dt):
+        if not self.typing:
+            return
+        self.delay -= dt
+        voice = None
+        while self.typing and self.delay <= 1e-9:
+            char = self.body[self.revealed]
+            self.revealed += 1
+            if char.isalnum():
+                # Neighbouring pitches give each speaker a consistent register.
+                base = {"teacher": 0, "protagonist": 2}.get(self.portrait, 1)
+                voice = f"voice_{base + ord(char) % 2}"
+            if char in "。！？!?…":
+                self.delay += 0.20
+            elif char in "，、；：,\n":
+                self.delay += 0.12
+            elif not char.isspace():
+                self.delay += LETTER_TIME
+        # After a slow frame catch the text up without playing a burst of notes.
+        if voice:
+            play_sfx(voice)
 
 
 class HUD(HUDMessaging):
@@ -94,6 +126,7 @@ class HUD(HUDMessaging):
         self._toast_queue = []
         self._toast_time = 0
         self._toast_shown = False
+        self._badge_sound_pending = False
         self._alarm_time = 0.0
         self._pulse_time = 0.0
         self._mouse_pos = None
@@ -274,6 +307,7 @@ class HUD(HUDMessaging):
 
     def trigger_alarm(self):
         self._alarm_time = 0.85
+        play_sfx("alarm")
         self.changed = True
 
     @property
@@ -306,12 +340,20 @@ class HUD(HUDMessaging):
 
     def begin_frame(self, dt):
         self.changed = False
+        if self.dialog:
+            self.dialog.advance_speech(dt)
         if self.llm.poll():
             self.changed = True
+        if self.progress.phone_alert_pending:
+            self.progress.phone_alert_pending = False
+            play_sfx("message")
         self.modern_phone.reset_for_page(*self.phone.path[-1])
         # Only time on screen counts: a speech box or the campus map may be
         # covering the toast, and it should not run out unseen.
         if self._toast_shown or (self.phone.opened and self.phone.page == "notifications"):
+            if self._badge_sound_pending:
+                play_sfx("achievement")
+                self._badge_sound_pending = False
             self._toast_time = max(0, self._toast_time-dt)
         self._toast_shown = False
         self._alarm_time = max(0.0, self._alarm_time-dt)
@@ -325,6 +367,7 @@ class HUD(HUDMessaging):
         if not self._toast_time and self._toast_queue:
             self._toast = self._toast_queue.pop(0)
             self._toast_time = 6
+            self._badge_sound_pending = bool(self._toast.badge)
 
     def _queue_toasts(self, fresh):
         """Achievements each get their turn; of the ordinary notes only the newest is worth showing."""
@@ -356,6 +399,9 @@ class HUD(HUDMessaging):
             return True
         if self.dialog:
             dialog = self.dialog
+            if dialog.typing:
+                dialog.revealed = len(dialog.body)
+                return True
             dialog.choices[dialog.index][1]()
         elif self.profile_open:
             self.close_profile()
@@ -800,6 +846,7 @@ class HUD(HUDMessaging):
         self._dragging_scroll = None
         self._toast_queue = []
         self._toast_time = 0
+        self._badge_sound_pending = False
         self._hud_phone_btn = None
         self._hud_bag_btn = None
         self._hud_profile_btn = None
@@ -1688,6 +1735,17 @@ class HUD(HUDMessaging):
         margin_x = max(16, min(32, width // 34))
         box_w = max(320, width - margin_x * 2)
         box_h = min(230, max(168, int(height * 0.30)))
+        # Measure the complete speech once per layout so later characters never
+        # push previous words across lines or move the portrait and controls.
+        pad = 16
+        p_size = min(box_h - pad * 2, max(84, min(148, box_w // 5)))
+        text_x = margin_x + pad + p_size + 22
+        text_w = max(120, margin_x + box_w - text_x - 38)
+        for body_size in range(21 if width >= 860 else 15, 9, -1):
+            body_h = len(t.wrap(dialog.body, text_w, body_size)) * t.line_height(body_size)
+            if body_h + 84 <= height - 32:
+                break
+        box_h = min(height - 32, max(box_h, body_h + 84))
         rect = pygame.Rect(margin_x, 16, box_w, box_h)
         self._speech_box_rect = rect
         self._speech_cancel_rect = None
@@ -1698,8 +1756,6 @@ class HUD(HUDMessaging):
         pygame.draw.rect(screen, "#c8964c", rect, 3, border_radius=3)
 
         # Left pixel-art portrait inside a crisp square frame.
-        pad = 16
-        p_size = min(rect.h - pad * 2, max(84, min(148, rect.w // 5)))
         p_rect = pygame.Rect(rect.x + pad, rect.y + (rect.h - p_size) // 2, p_size, p_size)
         raw_portrait = portrait_image(dialog.portrait or "protagonist")
         inner = p_rect.inflate(-6, -6)
@@ -1710,8 +1766,6 @@ class HUD(HUDMessaging):
         pygame.draw.rect(screen, "#c8964c", p_rect, 2)
 
         # Right dialogue text area.
-        text_x = p_rect.right + 22
-        text_w = max(120, rect.right - text_x - 38)
         speaker = dialog.speaker or dialog.title
         t.draw(screen, t.fit(speaker, text_w - 110 if dialog.progress_badge else text_w, 16),
                (text_x, rect.y + 16), 16, "#f2cc77")
@@ -1719,9 +1773,8 @@ class HUD(HUDMessaging):
             badge_img = t.image(t.fit(dialog.progress_badge, max(60, text_w // 2), 14), 14, "#c7a882")
             screen.blit(badge_img, badge_img.get_rect(topright=(rect.right - 22, rect.y + 18)))
 
-        body_size = 21 if width >= 860 else 15
-        body_rect = pygame.Rect(text_x, rect.y + 44, text_w, max(48, rect.h - 72))
-        t.paragraph(screen, dialog.body, body_rect, body_size, "#faf4e8")
+        body_rect = pygame.Rect(text_x, rect.y + 44, text_w, max(48, rect.h - 84))
+        t.paragraph(screen, dialog.body, body_rect, body_size, "#faf4e8", reveal=dialog.revealed)
 
         # Bottom-right animated pixel advance arrow + compact clickable hint.
         bob = round(math.sin(self._pulse_time * 5.0) * 2.5)
@@ -1738,7 +1791,8 @@ class HUD(HUDMessaging):
             pygame.draw.rect(screen, "#d9a95c" if c_hover else "#9e7342", cancel_rect, 1, border_radius=5)
             screen.blit(cancel_img, cancel_img.get_rect(center=cancel_rect.center))
             hint_right = cancel_rect.left - 10
-        hint_img = t.image(t.fit("空白鍵 / 點擊 繼續", max(80, hint_right - text_x), 13), 13, "#b89872")
+        hint = "空白鍵 / 點擊 顯示全文" if dialog.typing else "空白鍵 / 點擊 繼續"
+        hint_img = t.image(t.fit(hint, max(80, hint_right - text_x), 13), 13, "#b89872")
         screen.blit(hint_img, hint_img.get_rect(midright=(hint_right, rect.bottom - 22)))
 
     def draw_dialog(self, screen):

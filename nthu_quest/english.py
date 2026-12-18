@@ -3,7 +3,8 @@ from .profile import PROTAGONIST
 
 
 class EnglishMission:
-    def __init__(self):
+    def __init__(self, on_message=lambda: None):
+        self.on_message = on_message
         self.known = set()
         self.family = "new"
         self.dispatch_at = None
@@ -18,6 +19,8 @@ class EnglishMission:
 
     def say(self, speaker, message):
         self.messages.append((speaker, message))
+        if speaker != "我":
+            self.on_message()
 
     def apply_llm_action(self, progress, action):
         """Apply a validated task state transition inferred from free-text family chat."""
@@ -83,7 +86,7 @@ class EnglishMission:
             progress.notify("家人傳來訊息", "IELTS 成績單正本已寄出。")
         if self.family == "shipped" and progress.minutes >= self.arrival_at:
             self.family = "arrived"
-            progress.notify("宿舍包裹到貨", "成績單包裹已送到禮齋一樓二區服務中心，可以去領取了。")
+            progress.notify("宿舍包裹到貨", "成績單包裹已送到禮齋一樓二區服務中心，可以去領取了。", incoming=True)
 
     def read(self, topic):
         self.known.add(topic)

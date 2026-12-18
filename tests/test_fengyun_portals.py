@@ -404,6 +404,24 @@ class FengyunPortalTests(unittest.TestCase):
             game.main()
         return record
 
+    def test_moving_space_dashes_past_shelf_and_exit_without_interacting(self):
+        floor = self.floors["fengyun-bookshop"]
+        shelf = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
+        door = safe_spawn(floor, self.point(floor, "水木書苑"), self.radius)
+        down = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)
+        up = pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)
+        events = [[down], [down], [up, down], [], [pygame.event.Event(pygame.QUIT)]]
+        pressed = [{pygame.K_d: True}, {}, {pygame.K_LEFT: True, pygame.K_UP: True}, {}, {}]
+        with patch("nthu_quest.game.play_sidestep_sfx") as dash, patch("nthu_quest.game.play_sfx") as action:
+            result = self.run_game("fengyun-bookshop", events, pressed, quest=3,
+                                   positions=[shelf, shelf, door, door, door])
+        self.assertEqual(dash.call_count, 2)
+        action.assert_not_called()
+        self.assertEqual(result["progress"].sidesteps, 2)
+        self.assertFalse(result["progress"].notebook.has_notebook)
+        self.assertTrue(all(frame["map"] is floor for frame in result["frames"]))
+        self.assertGreater(result["frames"][0]["position"].x, shelf.x)
+
     def test_game_elevator_menu_pauses_movement_cancels_confirms_and_preserves_tasks(self):
         first, atm = FirstQuest(completed=True), ATMQuest(completed=True)
         start = safe_spawn(self.floors["fengyun-1f"], self.point(self.floors["fengyun-1f"], "選擇樓層"), self.radius)
@@ -427,6 +445,9 @@ class FengyunPortalTests(unittest.TestCase):
             [pygame.event.Event(pygame.QUIT)],
         ]
         pressed = [{pygame.K_d: True, pygame.K_SPACE: True} for _ in events]
+        # Stop to open the menu. Direction keys can remain held while confirming.
+        for i in (0, 4, 8):
+            pressed[i] = {pygame.K_SPACE: True}
         pressed[6] = {pygame.K_d: True}
         pressed[-2:] = [{}, {}]
         result = self.run_game("fengyun-1f", events, pressed, start, first, atm)
@@ -483,7 +504,8 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertEqual(result["progress"].inventory.selected, "transit_card")
         self.assertTrue(all(frame["map"] is self.floors["fengyun-1f"] for frame in frames))
 
-    def test_notebook_requires_pickup_then_checkout_and_a_fresh_press_for_each(self):
+    @patch("nthu_quest.interactions.play_sfx")
+    def test_notebook_requires_pickup_then_checkout_and_a_fresh_press_for_each(self, play):
         floor = self.floors["fengyun-bookshop"]
         pickup = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
         counter = safe_spawn(floor, self.point(floor, "櫃檯"), self.radius)
@@ -515,6 +537,7 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertTrue(all(frame["map"] is floor for frame in result["frames"]))
         self.assertTrue(all(frame["completed"] == (False, True) for frame in result["frames"]))
         self.assertEqual(result["progress"].cash, 440)
+        play.assert_called_once_with("payment")
 
     def test_untracked_notebook_progress_survives_ignored_number_keys_and_travel_until_reset(self):
         floor = self.floors["fengyun-bookshop"]

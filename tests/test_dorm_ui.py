@@ -220,7 +220,7 @@ class DormWorldTests(unittest.TestCase):
              patch.object(game, 'Progress', side_effect=create_progress), patch.object(game, 'HUD', side_effect=create_hud), \
              patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
              patch.object(pygame.event, 'get', side_effect=events), \
-             patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool, {pygame.K_d: True})), \
+             patch.object(pygame.key, 'get_pressed', side_effect=[defaultdict(bool, {pygame.K_d: i > 0}) for i in range(len(events))]), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
         self.assertEqual([frame[0] for frame in frames], [False, True, True, True, True])

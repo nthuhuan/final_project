@@ -287,6 +287,26 @@ class ToastTests(unittest.TestCase):
         self.tick(ui, 6)
         self.assertEqual(ui._toast.title, "任務完成")
 
+    @patch("nthu_quest.hud.play_sfx")
+    def test_each_badge_chimes_once_when_visible_after_speech(self, play):
+        ui = self.ui()
+        ui.progress.notify("成就一", "", badge="chinese_genius")
+        ui.progress.notify("成就二", "", badge="money_lover")
+        ui.present("老師", "下課", kind="speech")
+        ui.activate()
+        self.tick(ui, 0)
+        self.tick(ui, 10)
+        play.assert_not_called()
+        ui.dismiss()
+        self.tick(ui, 0)
+        self.tick(ui, 1)
+        play.assert_called_once_with("achievement")
+        self.tick(ui, 5)
+        self.tick(ui, 0)
+        self.tick(ui, 6)
+        self.assertEqual(play.call_count, 2)
+        play.assert_called_with("achievement")
+
     def test_ordinary_notes_still_replace_each_other_at_once(self):
         ui = self.ui()
         ui.progress.notify("第一則", "")

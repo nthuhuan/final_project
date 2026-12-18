@@ -376,10 +376,10 @@ class EnrollmentMission:
                 "中文課老師已回覆你的信件，請打開 Email 查看。" if verdict == "impolite" else
                 "信件需要補充資料，請打開 Email 查看回覆。"
             )
-            progress.notify("中文課老師回覆", note_body)
+            progress.notify("中文課老師回覆", note_body, incoming=True)
         if self.submitted and not self.approved and progress.minutes >= self.review_at:
             self.approved = True
-            progress.notify("中文課加簽審核完成", "請打開加簽系統，查看結果並確認中文課已加入課表。")
+            progress.notify("中文課加簽審核完成", "請打開加簽系統，查看結果並確認中文課已加入課表。", incoming=True)
 
     def read_reply(self, index):
         reply = self.replies[index]

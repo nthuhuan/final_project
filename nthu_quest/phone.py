@@ -292,7 +292,7 @@ class Phone:
                 Option("通知", lambda: self.go("notifications"), f"{unread} 則未讀 / 保留所有紀錄", "鈴", badge=unread),
                 Option("休息與等待", lambda: self.go("wait"), "推進遊戲內時間", "時"),
                 Option("操作說明", lambda: self.go("guide"), "查看按鍵與核心機制", "說"),
-                Option("設定", self._open_settings, "BGM 音量與 OpenAI API 設定", "設"),
+                Option("設定", self._open_settings, "音樂、音效與 OpenAI API 設定", "設"),
             ])
         if page == "profile":
             return PhoneView(
@@ -566,10 +566,10 @@ class Phone:
             return PhoneView("操作說明", "基本操作與遊戲機制",
                              "【移動與視角】\n"
                              "WASD / 方向鍵：移動角色\n"
-                             "空白鍵：使出閃身步（移動中往移動方向快閃，靜止時左右交替閃身）\n"
+                             "空白鍵：移動中朝移動方向使出閃身步，靜止且附近沒有互動對象時左右交替閃身\n"
                              "M：切換跟隨視角與校園全圖\n\n"
                              "【互動與出示物品】\n"
-                             "空白鍵：與門、櫃檯、機器互動\n"
+                             "停下後按空白鍵可與門、櫃檯、機器互動\n"
                              "B：開啟道具欄，A/D 選物品後按空白鍵出示或交付\n\n"
                              "【手機、個人資料與時間】\n"
                              "T：開啟／收起手機（W/S 選擇、空白/Enter 確認、A/Esc 返回、底部橫條回首頁）\n"

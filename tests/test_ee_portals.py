@@ -379,7 +379,8 @@ class EEPortalTests(unittest.TestCase):
             with self.subTest(name=name),self.assertRaisesRegex(ValueError,"重複|未配對"):
                 self.manager({"ee-125":floor})
 
-    def test_real_sdl_input_enters_the_hall_and_classroom_without_bouncing(self):
+    @patch("nthu_quest.interactions.play_sfx")
+    def test_real_sdl_input_enters_the_hall_and_classroom_without_bouncing(self, play):
         from nthu_quest import game
         manager = self.manager()
         start = manager.portal_spawns["campus",self.point("campus","劉炯朗館2").id]
@@ -425,9 +426,12 @@ class EEPortalTests(unittest.TestCase):
              patch.object(pygame.key,"get_pressed",return_value=defaultdict(bool)):
             game.main()
         self.assertEqual(frames,["ee-1f","ee-1f","campus","ee-1f","ee-125","ee-125","ee-125","ee-1f","ee-1f"])
+        # Entering, exiting and re-entering the building, not the interior classroom.
+        self.assertEqual([args.args for args in play.call_args_list], [("door",)] * 3)
         self.landed(record["manager"],"ee-1f","劉炯朗館125")
 
-    def test_lecture_requires_sitting_at_empty_seat_and_classmates_leave_after_class(self):
+    @patch("nthu_quest.interactions.play_sfx")
+    def test_lecture_requires_sitting_at_empty_seat_and_classmates_leave_after_class(self, play):
         from nthu_quest.course import classroom_npcs
         manager = self.manager()
         p = Progress(); p.track("english")
@@ -445,6 +449,7 @@ class EEPortalTests(unittest.TestCase):
         self.assertIsNone(ui.dialog)
         self.assertFalse(world.seated_in_class)
         self.assertFalse(world.show_class())
+        play.assert_not_called()
 
         # Walk to the empty seat and press Space to sit down and start listening.
         manager.player.position.update(world.seat)
@@ -452,10 +457,17 @@ class EEPortalTests(unittest.TestCase):
         self.assertTrue(world.interact())
         self.assertTrue(world.seated_in_class)
         self.assertEqual(seated_facing, ["right"])
+        play.assert_not_called()
+        ui.dismiss()
+        self.assertTrue(world.interact())
+        play.assert_not_called()
         self.assertIn("中文課 1/4", ui.dialog.title)
         self.assertEqual(ui.dialog.kind, "speech")
         self.assertEqual(ui.dialog.portrait, "teacher")
         self.assertFalse(p.first.completed)
+        self.press(manager, item_action=ui.activate)
+        self.assertFalse(ui.dialog.typing)
+        self.assertEqual(p.first.lesson_index, 0)
         self.press(manager, item_action=ui.activate)
         self.assertEqual(p.first.lesson_index, 1)
         manager.release_space()
@@ -473,12 +485,17 @@ class EEPortalTests(unittest.TestCase):
         manager.player.position.update(world.seat)
         self.assertTrue(world.interact())
         self.assertIn("中文課 2/4", ui.dialog.title)
+        play.assert_not_called()
         for _ in range(1, len(LECTURE)):
+            self.assertTrue(ui.dialog.typing)
+            ui.begin_frame(12)
             self.press(manager, item_action=ui.activate)
         self.assertTrue(p.first.completed)
+        play.assert_not_called()
         self.assertFalse(world.seated_in_class)
         self.assertEqual(ui.dialog.kind, "speech")
         self.assertEqual(ui.dialog.portrait, "protagonist")
+        self.assertTrue(ui.dialog.typing)
         self.assertIn("抄筆記", ui.dialog.body)
         self.assertTrue({"notebook", "enrollment"} <= p.started)
         self.assertNotIn("notebook", p.inventory)

@@ -219,7 +219,7 @@ class LibraryPortalTests(unittest.TestCase):
              patch.object(pygame.time, "Clock", return_value=Mock(tick=lambda rate:16)), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_focused", return_value=True), \
-             patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, {pygame.K_d:True}) for _ in events]):
+             patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, {pygame.K_d: i > 0}) for i in range(len(events))]):
             game.main()
         self.assertTrue(all(m is self.maps["library-1f"] and p == start and menu
                             for m, p, menu in record["frames"][:7]))

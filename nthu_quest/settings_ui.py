@@ -228,7 +228,7 @@ class SettingsModal:
         pygame.draw.line(screen, "#d4dcce", (rect.x + 28, rect.y + 78), (rect.right - 28, rect.y + 78))
 
         rows = [
-            ("volume", "BGM 背景音樂音量", f"{self.settings.bgm_volume_percent}%"),
+            ("volume", "背景音樂與音效音量", f"{self.settings.bgm_volume_percent}%"),
             ("api_key", "OpenAI API Key", self.settings.masked_api_key()),
             ("model", "OpenAI 模型名稱", self.settings.openai_model),
             ("test", "測試 OpenAI API 連線", "發送測試請求確認 API Key 與模型是否可用"),

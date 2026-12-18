@@ -45,6 +45,7 @@ class HUDMessaging:
                 messages.append(("系統", f"（無法取得 AI 回覆：{error}。你仍可使用下方原本選項繼續流程。）"))
             else:
                 messages.append((result["speaker"], result["reply"]))
+                self.progress.signal_phone_message()
                 if room == "family" and result.get("action") and result["action"] != "none":
                     self.progress.english.apply_llm_action(self.progress, result["action"])
                 viewing_room = self.phone.opened and self.phone.path[-1] == ("chat_room", room)

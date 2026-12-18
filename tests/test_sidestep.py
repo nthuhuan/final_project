@@ -127,13 +127,13 @@ class SidestepUnitTest(unittest.TestCase):
 
         fake_channel = MagicMock()
         fake_sound = MagicMock()
-        with patch.object(audio, "_sidestep_channel", fake_channel), \
-             patch.object(audio, "_sidestep_sound", fake_sound), \
-             patch.object(audio, "_sidestep_failed", False), \
+        with patch.object(pygame.mixer, "Channel", return_value=fake_channel) as channel, \
+             patch.object(audio, "_sounds", {"sidestep": fake_sound}), \
              patch.object(audio, "_muted", False), \
              patch.object(audio, "_volume_percent", 80):
             for _ in range(5):
                 self.assertTrue(audio.play_sidestep_sfx())
+            channel.assert_called_with(0)
         # Every rapid press stops previous playback on the same channel before replaying
         self.assertEqual(fake_channel.stop.call_count, 5)
         self.assertEqual(fake_channel.play.call_count, 5)
@@ -193,6 +193,7 @@ class SidestepGameLoopTest(unittest.TestCase):
         with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(game, "play_sfx") as action, \
              patch.object(game, "play_sidestep_sfx") as play_sfx, \
              patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
@@ -211,6 +212,7 @@ class SidestepGameLoopTest(unittest.TestCase):
             ],
         )
         self.assertEqual(play_sfx.call_count, 5)
+        action.assert_not_called()
 
     def test_space_in_phone_modal_does_not_trigger_sidestep(self):
         triggers = []
@@ -226,13 +228,16 @@ class SidestepGameLoopTest(unittest.TestCase):
 
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE, repeat=True)],
             [pygame.event.Event(pygame.QUIT)],
         ]
-        states = [{pygame.K_SPACE: True}, {}]
+        states = [{pygame.K_SPACE: True}] * 3 + [{}]
 
         with patch.object(sys, "argv", ["main.py", "--scene", "campus", "--phone", "home"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(game, "play_sfx") as action, \
              patch.object(game, "play_sidestep_sfx") as play_sfx, \
              patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
@@ -241,6 +246,7 @@ class SidestepGameLoopTest(unittest.TestCase):
             game.main()
 
         self.assertEqual(triggers, [])
+        action.assert_called_once_with("action")
         self.assertEqual(play_sfx.call_count, 0)
 
 

@@ -16,7 +16,7 @@ class StudentCardMission:
             self.lose(p)
         if self.paid and not self.ready and p.minutes >= self.ready_at:
             self.ready = True
-            p.notify("新學生證製作完成", "請攜帶補卡繳費收據，到駐警隊發卡中心領取新卡。")
+            p.notify("新學生證製作完成", "請攜帶補卡繳費收據，到駐警隊發卡中心領取新卡。", incoming=True)
 
     def lose(self, p):
         if self.lost:

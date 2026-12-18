@@ -179,7 +179,8 @@ class CampusChats:
         ),
     }
 
-    def __init__(self):
+    def __init__(self, on_message=lambda: None):
+        self.on_message = on_message
         self.messages = {
             "roommates": [
                 ("室友阿翰", "嗨！你已經到禮齋 103 了嗎？左下角靠窗那張 2 床書桌留給你喔。"),
@@ -206,6 +207,7 @@ class CampusChats:
                 self.used.add(key)
                 self.messages[room].append(("我", question))
                 self.messages[room].append((speaker, answer))
+                self.on_message()
                 return f"已收到{speaker}回覆。"
         return "目前沒有可傳送的訊息。"
 
@@ -217,11 +219,13 @@ class CampusChats:
         if not self.lamp_noted:
             self.lamp_noted = True
             self.messages["roommates"].append(("室友小凱", "欸剛剛聽說我們寢室日光燈真的不會亮了……看來要上宿舍修繕系統報修一下。"))
+            self.on_message()
 
     def note_repair_submitted(self):
         if not self.repair_noted:
             self.repair_noted = True
             self.messages["roommates"].append(("室友阿翰", "感謝幫忙報修！希望工務這兩天很快就會來換燈管。"))
+            self.on_message()
 
 
 class Progress:
@@ -252,11 +256,12 @@ class Progress:
         self.resume_after_atm = None
         self.resume_after_card = None
         self.notifications = []
-        self.english = EnglishMission()
+        self.phone_alert_pending = False
+        self.english = EnglishMission(on_message=self.signal_phone_message)
         self.enrollment = EnrollmentMission()
         self.card = StudentCardMission()
         self.repair = DormRepairMission()
-        self.chats = CampusChats()
+        self.chats = CampusChats(on_message=self.signal_phone_message)
         self.ending_available = False
         self.return_home_notified = False
         self.finished = False
@@ -336,8 +341,15 @@ class Progress:
             self.resume_after_atm = task
             self.tracked = "atm"
 
-    def notify(self, title, body, badge=""):
+    def signal_phone_message(self):
+        # One alert for a batch of arrivals (e.g. after resting or loading).
+        # Saved chat history is restored directly and never sets this flag.
+        self.phone_alert_pending = True
+
+    def notify(self, title, body, badge="", *, incoming=False):
         self.notifications.append(Notification(self.minutes, title, body, badge=badge))
+        if incoming:
+            self.signal_phone_message()
 
     def activate(self, task):
         if task not in TASK_IDS:
