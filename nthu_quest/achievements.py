@@ -13,6 +13,8 @@ class Achievement:
 
 TWO_ONE_SLOPE = Achievement("two_one_slope", "唉呦我去", "從二一坡滑下來")
 WOOF_WOOF = Achievement("woof_woof", "汪汪汪", "在校園遇到小狗")
+STRONG_WIND = Achievement("strong_wind", "(風)好大受不了啦", "被風吹走")
+HAWAII_JET = Achievement("hawaii_jet", "校長夏威夷專機", "看到高為元的飛機")
 
 
 # Display order on the phone's achievement page.
@@ -32,5 +34,7 @@ ACHIEVEMENTS = (
     Achievement("sidestep_master", "閃身步達人", "用十次閃身步", lambda p: p.sidesteps >= 10),
     TWO_ONE_SLOPE,
     WOOF_WOOF,
+    STRONG_WIND,
+    HAWAII_JET,
 )
 ACHIEVEMENT_IDS = frozenset(achievement.id for achievement in ACHIEVEMENTS)

@@ -1,7 +1,9 @@
 """Audio cues use separate channels and respect the common mute and volume."""
+import json
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -14,17 +16,58 @@ from nthu_quest import audio
 from nthu_quest.course import AFTER_CLASS_STORY, GOOD_MAIL, MailDraft
 from nthu_quest.hud import HUD
 from nthu_quest.progress import Progress
+from nthu_quest.settings import load_audio_volumes
 
 
 class AudioTests(unittest.TestCase):
     def setUp(self):
         pygame.init()
-        state = patch.multiple(audio, _sounds={}, _volume_percent=80, _muted=False)
+        state = patch.multiple(audio, _sounds={}, _loop_levels={}, _volumes=audio.DEFAULT_AUDIO_VOLUMES.copy(),
+                               _volume_percent=80, _muted=False)
         state.start()
         self.addCleanup(state.stop)
         self.addCleanup(pygame.mixer.stop)
         self.addCleanup(pygame.mixer.music.set_volume, pygame.mixer.music.get_volume())
         audio.set_music_volume_percent(80)
+
+    def test_individual_volumes_merge_and_validate(self):
+        defaults = audio.DEFAULT_AUDIO_VOLUMES
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_audio_volumes(defaults, path), defaults)
+            path.write_text('{"audio_volumes":{"wind":0,"voice_2":1}}', encoding="utf-8")
+            self.assertEqual(load_audio_volumes(defaults, path), {**defaults, "wind": 0, "voice_2": 1})
+            for bad in (None, [], {"unknown": 0.1}, {"door": True}, {"wind": -1}, {"plane": 1.01},
+                        {"voice_1": "0.5"}, {"bgm": float("nan")}):
+                path.write_text(json.dumps({"audio_volumes": bad}), encoding="utf-8")
+                with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "audio_volumes"):
+                    load_audio_volumes(defaults, path)
+
+    def test_master_adjustment_preserves_each_voice_and_loop_mix(self):
+        audio._volumes.update(voice_0=0.64, voice_3=0.08, plane=0.4, wind=0)
+        self.assertTrue(audio.play_sfx("voice_0"))
+        voice = pygame.mixer.Channel(3)
+        self.assertAlmostEqual(voice.get_volume(), 0.64, delta=0.01)
+        audio.set_music_volume_percent(40)
+        self.assertAlmostEqual(voice.get_volume(), 0.32, delta=0.01)
+        self.assertTrue(audio.play_sfx("voice_3"))
+        self.assertAlmostEqual(voice.get_volume(), 0.04, delta=0.01)
+        self.assertFalse(audio.loop_sfx("wind"))
+        with patch.object(pygame.mixer, "Channel") as channel:
+            self.assertTrue(audio.loop_sfx("plane", gain=0.5, pan=0.5))
+            channel.return_value.set_volume.assert_called_with(0.05, 0.1)
+
+    def test_silent_music_does_not_disable_effects_or_f8(self):
+        self.addCleanup(pygame.mixer.music.stop)
+        volumes = dict(audio.DEFAULT_AUDIO_VOLUMES, bgm=0, alarm=0)
+        self.assertTrue(audio.start_background_music(80, volumes=volumes))
+        self.assertFalse(audio.play_sfx("alarm"))
+        self.assertTrue(audio.play_sfx("action"))
+        audio.toggle_music_mute()
+        self.assertFalse(audio.play_sfx("action"))
+        audio.toggle_music_mute()
+        self.assertTrue(audio.play_sfx("action"))
+        self.assertEqual(pygame.mixer.music.get_volume(), 0)
 
     @patch("nthu_quest.audio.play_sfx")
     def test_phone_buttons_click_once_and_empty_space_and_scroll_are_silent(self, play):

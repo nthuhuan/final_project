@@ -55,7 +55,7 @@ class Player:
         self._sidestep_duration = 0.0
         self._sidestep_stationary = False
 
-    def update_sidestep(self, dt, campus, *, speed_scale=1.0):
+    def update_sidestep(self, dt, campus, *, speed_scale=1.0, drift=(0, 0)):
         """Advance an active sidestep with ease-out speed through the collision solver."""
         if not self.sidestepping:
             return False
@@ -67,8 +67,7 @@ class Player:
         ease0 = 1.0 - (1.0 - u0) ** 3
         ease1 = 1.0 - (1.0 - u1) ** 3
         distance = self.speed * max(0.05, float(speed_scale)) * self.SIDESTEP_DISTANCE_SECONDS * (ease1 - ease0)
-        if distance > 0:
-            self._move_delta(self._sidestep_dir * distance, campus)
+        self._move_delta(self._sidestep_dir * distance + pygame.Vector2(drift) * step_dt, campus)
         if self._sidestep_elapsed >= self._sidestep_duration:
             self._sidestep_elapsed = 0.0
             self._sidestep_duration = 0.0
@@ -121,14 +120,16 @@ class Player:
             return None
         return normal
 
-    def move(self, direction, dt, campus, sprint=False, *, speed_scale=1.0):
+    def move(self, direction, dt, campus, sprint=False, *, speed_scale=1.0, drift=(0, 0)):
         self.elevation = getattr(campus, "elevation", "ground")
         direction = pygame.Vector2(direction)
-        if not direction.length_squared():
-            return
-        delta = (direction.normalize() * self.speed * max(0.05, float(speed_scale))
-                 * (1.65 if sprint else 1) * min(max(dt, 0), 0.1))
-        self._move_delta(delta, campus)
+        velocity = pygame.Vector2(drift)
+        if direction.length_squared():
+            velocity += (direction.normalize() * self.speed * max(0.05, float(speed_scale))
+                         * (1.65 if sprint else 1))
+        # Resolve input and external forces together, so opposite forces cannot
+        # pull the character away from a wall after the input has hit it.
+        self._move_delta(velocity * min(max(dt, 0), 0.1), campus)
 
     def _move_delta(self, delta, campus):
         delta = pygame.Vector2(delta)

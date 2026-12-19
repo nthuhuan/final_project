@@ -9,6 +9,12 @@ DEFAULT_INDOOR_SCALE = 2.5
 MIN_INDOOR_SCALE = 0.5
 MAX_INDOOR_SCALE = 6.0
 DEFAULT_MOVE_SPEED = 87.75
+DEFAULT_PLANE_SPEED = 120.0
+DEFAULT_PLANE_SCALE = 1.0
+DEFAULT_PLANE_START = (1.0, 0.80)
+DEFAULT_PLANE_END = (0.0, 0.20)
+MIN_PLANE_SCALE = 0.25
+MAX_PLANE_SCALE = 3.0
 DEFAULT_FOREST_COVERAGE = 0.65
 DEFAULT_UI_SCALE = 1.4
 MIN_UI_SCALE = 0.5
@@ -28,7 +34,7 @@ _parsed = {}
 
 
 def _read_settings(filename):
-    """Parse each settings file once per content; startup asks for ~9 keys.
+    """Parse each settings file once per content.
 
     The small file is still read every time: mtime/size can miss a rewrite
     made within the same clock tick, the bytes cannot.
@@ -86,6 +92,52 @@ def load_indoor_scale(filename=SETTINGS_PATH):
 def load_move_speed(filename=SETTINGS_PATH):
     """World units per second; legacy settings keep their original speed."""
     return _load_positive_number("move_speed", DEFAULT_MOVE_SPEED, filename)
+
+
+def load_plane_speed(filename=SETTINGS_PATH):
+    """Distance on screen in pixels per second, independent of camera zoom."""
+    return _load_positive_number("plane_speed", DEFAULT_PLANE_SPEED, filename)
+
+
+def load_plane_scale(filename=SETTINGS_PATH):
+    value = _load_positive_number("plane_scale", DEFAULT_PLANE_SCALE, filename)
+    if not MIN_PLANE_SCALE <= value <= MAX_PLANE_SCALE:
+        raise ValueError(
+            f"地圖設定 {filename} 的 plane_scale 必須在 {MIN_PLANE_SCALE} 到 {MAX_PLANE_SCALE} 之間。"
+        )
+    return value
+
+
+def load_plane_route(filename=SETTINGS_PATH):
+    """Outbound endpoints in viewport fractions, measured from the top left."""
+    def point(key, default):
+        value = _load_value(key, default, filename)
+        if (not isinstance(value, (list, tuple)) or len(value) != 2
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1
+                       for v in value)):
+            raise ValueError(f"地圖設定 {filename} 的 {key} 必須是 [x, y]，兩者均須為 0 到 1 之間的數字。")
+        return tuple(value)
+
+    start = point("plane_start", DEFAULT_PLANE_START)
+    end = point("plane_end", DEFAULT_PLANE_END)
+    if start == end:
+        raise ValueError(f"地圖設定 {filename} 的 plane_start 和 plane_end 不可相同。")
+    return start, end
+
+
+def load_audio_volumes(defaults, filename=SETTINGS_PATH):
+    """Merge per-sample gains with the defaults from the audio catalog."""
+    overrides = _load_value("audio_volumes", {}, filename)
+    if not isinstance(overrides, dict):
+        raise ValueError(f"地圖設定 {filename} 的 audio_volumes 必須是 JSON 物件。")
+    volumes = defaults.copy()
+    for name, value in overrides.items():
+        if name not in defaults:
+            raise ValueError(f"地圖設定 {filename} 的 audio_volumes.{name} 沒有對應的聲音。")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+            raise ValueError(f"地圖設定 {filename} 的 audio_volumes.{name} 必須是 0 到 1 之間的數字。")
+        volumes[name] = float(value)
+    return volumes
 
 
 def load_forest_coverage(filename=SETTINGS_PATH):

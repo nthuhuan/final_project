@@ -8,7 +8,10 @@ import sys
 import pygame
 
 from .ui_common import cjk_font_path
-from .audio import play_sfx, play_sidestep_sfx, set_music_volume_percent, start_background_music, toggle_music_mute
+from .audio import (
+    DEFAULT_AUDIO_VOLUMES, play_sfx, play_sidestep_sfx, set_music_volume_percent,
+    start_background_music, toggle_music_mute,
+)
 from .map_assets import indoor_map_path
 from .map_manager import CampusMap
 from .player import Player
@@ -16,6 +19,7 @@ from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .camera import Camera
 from .places import PlaceWatcher
 from .campus_dog import CampusDog
+from .campus_weather import CampusPlane, WindGust
 from .slope import SlopeSlide
 from .campus_renderer import CampusRenderer
 from .interior import InteriorMap, IndoorRenderer
@@ -23,9 +27,13 @@ from .player_art import PlayerArt
 from .scenes import INDOOR_SCENES, SceneManager
 from .schematic_map import CampusSchematicMap
 from .settings import (
+    load_audio_volumes,
     load_indoor_scale,
     load_move_speed,
     load_occluder_opacity,
+    load_plane_route,
+    load_plane_scale,
+    load_plane_speed,
     load_player_scale,
     load_text_scale,
     load_ui_scale,
@@ -291,6 +299,10 @@ def _run(argv):
         ui_scale = load_ui_scale()
         text_scale = load_text_scale()
         player_scale = load_player_scale()
+        plane_speed = load_plane_speed()
+        plane_scale = load_plane_scale()
+        plane_start, plane_end = load_plane_route()
+        audio_volumes = load_audio_volumes(DEFAULT_AUDIO_VOLUMES)
         occluder_opacity = load_occluder_opacity()
         load_indoor_scale()
     except (ValueError, OSError, KeyError) as error:
@@ -439,6 +451,8 @@ def _run(argv):
     places = PlaceWatcher(campus)
     slope = SlopeSlide(campus)
     dog = CampusDog.spawn(campus)
+    wind = WindGust()
+    plane = CampusPlane(speed=plane_speed, scale=plane_scale, start=plane_start, end=plane_end)
     class_npcs = classroom_npcs(scenes) if CLASS_SCENE in indoor_renderers else []
     if not ui.modal and not progress.finished:
         world.on_scene_entered()
@@ -459,7 +473,9 @@ def _run(argv):
         except OSError:
             pass
 
-    music_available = not args.smoke_test and start_background_music(user_settings.bgm_volume_percent)
+    music_available = not args.smoke_test and start_background_music(
+        user_settings.bgm_volume_percent, volumes=audio_volumes
+    )
     text_input_enabled = False
 
     def sync_text_input_mode():
@@ -490,6 +506,7 @@ def _run(argv):
         sync_text_input_mode()
         old_scene = scenes.scene
         sidestep_requests = 0
+        summon_plane = False
         # Pump SDL first, then use one movement snapshot for Space and walking.
         events = pygame.event.get()
         keys = pygame.key.get_pressed()
@@ -588,6 +605,8 @@ def _run(argv):
                         scenes.move_floor_selection(1)
                     elif key == pygame.K_ESCAPE:
                         scenes.cancel_floor_selection()
+                elif key == pygame.K_F9 and not ui.modal:
+                    summon_plane = True
                 elif ui.key(key, getattr(event, "mod", 0)):
                     continue
                 elif key == pygame.K_m:
@@ -612,6 +631,12 @@ def _run(argv):
             and not ui.changed
             and not progress.finished
         )
+        outdoor_active = can_control and not scenes.indoors
+        wind.update(dt, enabled=outdoor_active)
+        sky_active = outdoor_active and not scenes.camera.overview
+        if summon_plane and sky_active:
+            plane.summon(viewport)
+        plane.update(dt, viewport, enabled=sky_active)
         if can_control and not scenes.indoors and slope.update(player, progress, dt):
             player_art.cancel_sidestep()
             direction = player.position - before
@@ -629,7 +654,9 @@ def _run(argv):
                     )
                     if not args.smoke_test:
                         play_sidestep_sfx()
-            if player.sidestepping:
+            if not scenes.indoors:
+                wind.apply(player, scenes.active_map, progress, dt, direction)
+            elif player.sidestepping:
                 player.update_sidestep(dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
             else:
                 player.move(direction, dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
@@ -668,6 +695,9 @@ def _run(argv):
         camera = scenes.camera
         camera.update(dt)
         campus_schematic = not scenes.indoors and camera.overview
+        wind.sync_audio(audible=can_control and not scenes.indoors and not args.smoke_test)
+        plane.sync_audio(viewport, audible=can_control and not scenes.indoors
+                         and not campus_schematic and not args.smoke_test)
         if campus_schematic:
             schematic_map.draw(
                 screen,
@@ -694,6 +724,10 @@ def _run(argv):
             stair_dim = (active_renderer.stair_dim_state(render_pos, camera)
                          if scenes.indoors and hasattr(active_renderer, "stair_dim_state") else None)
             draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk, active_seat, stair_dim=stair_dim, ui_scale=ui_scale, player_scale=player_scale, seats=active_seats)
+            if not scenes.indoors:
+                if can_control:
+                    wind.draw(screen, viewport)
+                plane.draw(screen, viewport, progress if can_control else None)
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
             if prompt and can_control and (any(movement) or player.sidestepping):
                 prompt = "停下後再按" + prompt if prompt.startswith("空白鍵") else "停下後按空白鍵互動"

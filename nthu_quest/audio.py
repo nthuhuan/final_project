@@ -4,12 +4,12 @@ import sys
 
 import pygame
 
-from .user_settings import DEFAULT_BGM_VOLUME_PERCENT, bgm_percent_to_gain, clamp_volume_percent
+from .user_settings import DEFAULT_BGM_REFERENCE_GAIN, DEFAULT_BGM_VOLUME_PERCENT, clamp_volume_percent
 
 AUDIO_DIR = Path(__file__).resolve().parents[1] / "assets" / "audio"
 BGM_PATH = AUDIO_DIR / "nthu_adventure_v2.ogg"
 SIDESTEP_SFX_PATH = AUDIO_DIR / "shanshenbu.ogg"
-BGM_VOLUME = 0.2
+BGM_VOLUME = DEFAULT_BGM_REFERENCE_GAIN
 SIDESTEP_SFX_REFERENCE_GAIN = 0.75
 # Mixer channel, bundled sample, gain at the default volume setting.
 _EFFECTS = {
@@ -21,11 +21,16 @@ _EFFECTS = {
     "message": (5, AUDIO_DIR / "phone_message.wav", 0.25),
     "payment": (6, AUDIO_DIR / "cash_register.wav", 0.37),
     "door": (7, AUDIO_DIR / "door_open.ogg", 0.53),
+    "wind": (8, AUDIO_DIR / "campus_wind.wav", 0.27),
+    "plane": (9, AUDIO_DIR / "campus_jet.wav", 0.32),
 }
 
+DEFAULT_AUDIO_VOLUMES = {"bgm": BGM_VOLUME, **{name: gain for name, (_, _, gain) in _EFFECTS.items()}}
+_volumes = DEFAULT_AUDIO_VOLUMES
 _volume_percent = DEFAULT_BGM_VOLUME_PERCENT
 _muted = False
 _sounds = {}
+_loop_levels = {}
 
 
 def get_music_volume_percent():
@@ -36,38 +41,48 @@ def is_music_muted():
     return _muted or _volume_percent == 0
 
 
-def _effect_gain(reference):
+def _gain(name):
     if is_music_muted():
         return 0.0
-    return min(1.0, (_volume_percent / DEFAULT_BGM_VOLUME_PERCENT) * reference)
+    return min(1.0, (_volume_percent / DEFAULT_BGM_VOLUME_PERCENT) * _volumes[name])
 
 
 def _sync_effect_volumes():
     if pygame.mixer.get_init() is None:
         return
-    for index, _, reference in _EFFECTS.values():
+    for name, (index, _, _) in _EFFECTS.items():
         if index >= pygame.mixer.get_num_channels():
             continue
         channel = pygame.mixer.Channel(index)
-        channel.set_volume(_effect_gain(reference))
+        # Four dialogue samples share a channel. Only rescale the one playing.
+        current = channel.get_sound()
+        if current is not None and current is not _sounds.get(name):
+            continue
+        if name in _loop_levels:
+            gain, pan = _loop_levels[name]
+            _set_loop_volume(channel, name, gain, pan)
+        else:
+            channel.set_volume(_gain(name))
         if is_music_muted():
             channel.stop()
 
 
 def set_music_volume_percent(percent):
-    """Apply a 0..100% BGM volume (80% == original 0.2 gain)."""
+    """At 80% each sound plays at its configured reference level."""
     global _volume_percent, _muted
     _volume_percent = clamp_volume_percent(percent)
     _muted = _volume_percent == 0
     if pygame.mixer.get_init() is not None:
-        pygame.mixer.music.set_volume(bgm_percent_to_gain(_volume_percent))
+        pygame.mixer.music.set_volume(_gain("bgm"))
     _sync_effect_volumes()
 
 
-def start_background_music(volume_percent=None):
+def start_background_music(volume_percent=None, *, volumes=None):
     """Start one continuous loop; audio failures must not prevent playing."""
-    global _volume_percent, _muted
+    global _volume_percent, _muted, _volumes
+    _volumes = DEFAULT_AUDIO_VOLUMES if volumes is None else volumes
     _sounds.clear()  # A new game reinitializes the mixer.
+    _loop_levels.clear()
     if volume_percent is not None:
         _volume_percent = clamp_volume_percent(volume_percent)
         _muted = _volume_percent == 0
@@ -76,7 +91,7 @@ def start_background_music(volume_percent=None):
         return False
     try:
         pygame.mixer.music.load(str(BGM_PATH))
-        pygame.mixer.music.set_volume(0.0 if _muted else bgm_percent_to_gain(_volume_percent))
+        pygame.mixer.music.set_volume(_gain("bgm"))
         pygame.mixer.music.play(loops=-1, fade_ms=700)
     except (pygame.error, OSError) as error:
         print(f"無法播放背景音樂：{error}", file=sys.stderr)
@@ -84,28 +99,69 @@ def start_background_music(volume_percent=None):
     return True
 
 
-def play_sfx(name):
-    """Cache each sample on demand. One missing file cannot disable the others."""
-    if is_music_muted() or pygame.mixer.get_init() is None:
-        return False
-    index, path, reference = _EFFECTS[name]
+def _load_sound(name):
+    _, path, _ = _EFFECTS[name]
     if name not in _sounds:
         try:
             _sounds[name] = pygame.mixer.Sound(str(path))
         except (pygame.error, OSError) as error:
             _sounds[name] = None
             print(f"無法載入音效 {path.name}：{error}", file=sys.stderr)
-    if _sounds[name] is None:
+    return _sounds[name]
+
+
+def play_sfx(name):
+    """Cache each sample on demand. One missing file cannot disable the others."""
+    if not _gain(name) or pygame.mixer.get_init() is None:
+        return False
+    index, path, _ = _EFFECTS[name]
+    sound = _load_sound(name)
+    if sound is None:
         return False
     try:
         if index >= pygame.mixer.get_num_channels():
             pygame.mixer.set_num_channels(1 + max(i for i, _, _ in _EFFECTS.values()))
         channel = pygame.mixer.Channel(index)
         channel.stop()
-        channel.set_volume(_effect_gain(reference))
-        channel.play(_sounds[name])
+        channel.set_volume(_gain(name))
+        channel.play(sound)
     except pygame.error as error:
         print(f"無法播放音效 {path.name}：{error}", file=sys.stderr)
+        return False
+    return True
+
+
+def _set_loop_volume(channel, name, gain, pan):
+    volume = _gain(name) * gain
+    channel.set_volume(volume * (1 - max(0, pan)), volume * (1 + min(0, pan)))
+
+
+def stop_sfx(name):
+    _loop_levels.pop(name, None)
+    index = _EFFECTS[name][0]
+    if pygame.mixer.get_init() is not None and index < pygame.mixer.get_num_channels():
+        pygame.mixer.Channel(index).stop()
+
+
+def loop_sfx(name, *, gain=1.0, pan=0.0):
+    """Maintain a loop without restarting it; resume after F8 when audible again."""
+    if not _gain(name) or pygame.mixer.get_init() is None or gain <= 0:
+        stop_sfx(name)
+        return False
+    index = _EFFECTS[name][0]
+    sound = _load_sound(name)
+    if sound is None:
+        return False
+    try:
+        if index >= pygame.mixer.get_num_channels():
+            pygame.mixer.set_num_channels(1 + max(i for i, _, _ in _EFFECTS.values()))
+        channel = pygame.mixer.Channel(index)
+        gain, pan = max(0.0, min(1.0, gain)), max(-1.0, min(1.0, pan))
+        _loop_levels[name] = (gain, pan)
+        _set_loop_volume(channel, name, gain, pan)
+        if not channel.get_busy() or channel.get_sound() is not sound:
+            channel.play(sound, loops=-1)
+    except pygame.error:
         return False
     return True
 
@@ -123,11 +179,11 @@ def toggle_music_mute():
     """Mute without stopping the stream, so restoring sound keeps its place."""
     global _muted, _volume_percent
     if pygame.mixer.get_init() is not None:
-        if _muted or pygame.mixer.music.get_volume() == 0:
+        if is_music_muted():
             _muted = False
             if _volume_percent == 0:
                 _volume_percent = DEFAULT_BGM_VOLUME_PERCENT
-            pygame.mixer.music.set_volume(bgm_percent_to_gain(_volume_percent))
+            pygame.mixer.music.set_volume(_gain("bgm"))
         else:
             _muted = True
             pygame.mixer.music.set_volume(0.0)
