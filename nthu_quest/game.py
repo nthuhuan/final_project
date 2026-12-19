@@ -38,7 +38,7 @@ from .course import CLASS_SCENE, LECTURE, COURSE_ID, GOOD_MAIL, MailDraft, class
 from .dorm import ROOM_SCENE, desk_position, RepairDraft, RESIDENCE, DESCRIPTION, CAPTCHA
 from .savegame import SAVE_PATH, load_game, save_game
 from .text_input import read_windows_ime_composition, reset_ime_rect_cache
-from .user_settings import load_user_settings, save_user_settings
+from .user_settings import UserSettings, load_user_settings, save_user_settings
 
 
 def preview_progress(progress, stage):
@@ -371,7 +371,8 @@ def _run(argv):
     if args.overview:
         scenes.camera.toggle_instant()
 
-    user_settings = load_user_settings()
+    # Offline render previews must never use a player's saved API credentials.
+    user_settings = UserSettings() if args.smoke_test else load_user_settings()
     progress = Progress(FirstQuest(), ATMQuest(), NotebookQuest())
 
     def persist_user_settings(settings_obj):
@@ -563,7 +564,8 @@ def _run(argv):
                     key not in (pygame.K_w, pygame.K_s, pygame.K_a, pygame.K_d,
                                 pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
                                 pygame.K_PAGEUP, pygame.K_PAGEDOWN)
-                    or (ui.phone.opened and not ui.settings_modal.opened and key in (pygame.K_a, pygame.K_LEFT))
+                    or (ui.phone.opened and not ui.settings_modal.opened
+                        and key in (pygame.K_a, pygame.K_LEFT) and ui.phone.left_goes_back)
                 ):
                     continue
                 if key == pygame.K_SPACE:

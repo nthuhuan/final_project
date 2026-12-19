@@ -1,4 +1,5 @@
 """Tests for user settings, BGM volume, rich TextField, modern Chat/Email UI, and 3-state LLM flows."""
+import io
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,8 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -72,7 +75,8 @@ class SettingsAndLLMTests(unittest.TestCase):
             self.assertEqual(reloaded.bgm_volume_percent, 65)
             self.assertEqual(reloaded.openai_api_key, "sk-test-1234567890")
             self.assertEqual(reloaded.openai_model, "gpt-4.1-mini")
-            self.assertTrue(reloaded.llm_enabled)
+            self.assertTrue(reloaded.llm_configured)
+            self.assertFalse(reloaded.llm_enabled)
             self.assertIn("sk-t", reloaded.masked_api_key())
             self.assertIn("7890", reloaded.masked_api_key())
 
@@ -122,6 +126,7 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui = HUD(
             p,
             user_settings=settings,
+            llm=LLMManager(caller=lambda *a, **kw: '{"ok":true}'),
             on_volume_change=volumes.append,
             on_save_settings=lambda s: saved_snapshots.append(s.to_dict()),
         )
@@ -140,7 +145,8 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui.key(pygame.K_RETURN)
         self.assertFalse(ui.text_input_active)
         self.assertEqual(settings.openai_api_key, "sk-live-abcdef1234")
-        self.assertTrue(settings.llm_enabled)
+        self.assertEqual(settings.llm_status, "testing")
+        self.assertTrue(_wait_for_poll(ui, lambda: settings.llm_enabled))
 
         ui.key(pygame.K_ESCAPE)
         self.assertFalse(ui.settings_modal.opened)
@@ -152,6 +158,89 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui.phone.indices[ui.phone.path[-1]] = idx
         ui.phone.choose()
         self.assertTrue(ui.settings_modal.opened)
+
+    def test_unavailable_model_never_unlocks_chat_and_manual_retry_is_allowed(self):
+        settings = UserSettings(openai_api_key="test-secret", openai_model="removed")
+        attempts = []
+
+        def caller(key, model, messages, **kwargs):
+            attempts.append((model, messages[-1]["content"]))
+            if len(attempts) == 1:
+                raise RuntimeError("找不到模型 " + key)
+            return '{"ok":true}'
+
+        ui = HUD(Progress(), user_settings=settings, llm=LLMManager(caller))
+        ui.phone.opened = True
+        ui.phone.go("chat")
+        self.assertFalse(ui.phone.llm_enabled)
+        self.assertTrue(_wait_for_poll(ui, lambda: settings.llm_status == "failed"))
+        for _ in range(5):
+            ui.begin_frame(0.016)
+        ui.phone.go("chat_room", "family")
+        ui.open_chat_composer("family")
+        ui._send_llm_chat("family", "家人", "不能送出")
+        self.assertFalse(ui.text_input_active)
+        self.assertNotIn("自由輸入訊息", [o.label for o in ui.phone.view().options])
+        self.assertIn("請家人寄成績單正本", [o.label for o in ui.phone.view().options])
+        self.assertEqual(attempts, [("removed", "ping")])
+        self.assertIn("失敗", ui.phone.llm_notice)
+        ui.open_settings()
+        self.assertIn("找不到模型", ui.settings_modal.status_message)
+        self.assertNotIn("test-secret", ui.settings_modal.status_message)
+        ui.settings_modal.index = ui.settings_modal.ITEMS.index("test")
+        ui.key(pygame.K_RETURN)
+        self.assertTrue(_wait_for_poll(ui, lambda: ui.phone.llm_enabled))
+        self.assertEqual(len(attempts), 2)
+
+    def test_changing_models_during_test_discards_stale_success(self):
+        settings = UserSettings(openai_api_key="test-key", openai_model="old")
+        llm = LLMManager()
+        ui = HUD(Progress(), user_settings=settings, llm=llm)
+        ui.phone.opened = True
+        ui.phone.go("chat_room", "family")
+        with patch.object(llm, "_spawn") as spawn:
+            ui.begin_frame(0)
+            ui.begin_frame(0)
+            self.assertEqual(spawn.call_count, 1)
+            self.assertEqual(settings.llm_status, "testing")
+            self.assertFalse(ui.phone.llm_enabled)
+            ui.open_settings()
+            ui.settings_modal.index = ui.settings_modal.ITEMS.index("model")
+            ui.key(pygame.K_RETURN)
+            ui.settings_modal.field.clear()
+            ui.handle_text_input("new")
+            ui.key(pygame.K_RETURN)
+            spawn.call_args.args[1]("舊模型成功", None)
+            self.assertEqual(spawn.call_count, 2)
+            self.assertEqual(settings.llm_status, "testing")
+            self.assertFalse(ui.phone.llm_enabled)
+            spawn.call_args.args[1]("新模型成功", None)
+            self.assertTrue(ui.phone.llm_enabled)
+            settings.openai_api_key = ""
+            self.assertFalse(ui.phone.llm_enabled)
+
+    def test_removed_model_preflight_explains_how_to_recover(self):
+        settings = UserSettings(openai_api_key="test-key", openai_model="removed-model")
+        ui = HUD(Progress(), user_settings=settings)
+        ui.phone.opened = True
+        ui.phone.go("chat")
+        error = HTTPError("https://example.invalid", 404, "Not Found", {}, io.BytesIO(
+            b'{"error":{"code":"model_not_found"}}'))
+        with patch("nthu_quest.llm.urllib.request.urlopen", side_effect=error) as request:
+            self.assertTrue(_wait_for_poll(ui, lambda: settings.llm_status == "failed"))
+            body = json.loads(request.call_args.args[0].data)
+            self.assertEqual(body["model"], "removed-model")
+            self.assertEqual(body["messages"][-1]["content"], "ping")
+        self.assertIn("更換模型", settings.llm_error)
+        self.assertFalse(ui.phone.llm_enabled)
+
+    def test_json_without_positive_test_result_does_not_enable_ai(self):
+        settings = UserSettings(openai_api_key="test-key")
+        ui = HUD(Progress(), user_settings=settings, llm=LLMManager(lambda *a, **kw: '{"ok":false}'))
+        ui.phone.opened = True
+        ui.phone.go("chat")
+        self.assertTrue(_wait_for_poll(ui, lambda: settings.llm_status == "failed"))
+        self.assertFalse(ui.phone.llm_enabled)
 
     def test_offline_mode_keeps_original_chat_and_email_options_only(self):
         p = Progress()
@@ -165,12 +254,65 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui.phone.back()
         ui.phone.go("email")
         email_labels = [o.label for o in ui.phone.view().options]
-        self.assertIn("撰寫加簽 Email", email_labels)
-        self.assertNotIn("自由撰寫加簽 Email（AI）", email_labels)
+        self.assertEqual(email_labels.count("撰寫加簽 Email"), 1)
+        ui.phone.choose()
+        self.assertEqual(ui.phone.page, "compose")
+        self.assertIn("預覽並寄出", [o.label for o in ui.phone.view().options])
+
+    def test_configured_email_never_exposes_templates_even_when_validation_fails(self):
+        p = Progress()
+        self.finish_class(p)
+        settings = UserSettings(openai_api_key="test-key")
+        ui = HUD(p, user_settings=settings, llm=LLMManager(lambda *a, **kw: '{"ok":false}'))
+        ui.phone.opened = True
+        ui.phone.go("email")
+        settings.begin_llm_check()
+        for state in ("testing", "failed"):
+            self.assertEqual(settings.llm_status, state)
+            self.assertEqual([o.label for o in ui.phone.view().options], [
+                "撰寫加簽 Email", "教授回覆", "已寄出的信件", "查詢授課教師資訊",
+            ])
+            ui.phone.choose()
+            self.assertTrue(ui.settings_modal.opened)
+            self.assertFalse(ui.composer.opened)
+            ui.settings_modal.close(save=False)
+            settings.finish_llm_check(RuntimeError("測試失敗"))
+        for page in ("compose", "mail_field", "mail_preview"):
+            ui.phone.go(page)
+            self.assertEqual(ui.phone.page, "email")
+            ui.phone.back()
+        settings.openai_api_key = ""
+        ui.phone.choose()
+        self.assertEqual(ui.phone.page, "compose")
+
+    def test_key_added_while_phone_is_closed_leaves_the_template_and_keeps_the_draft(self):
+        p = Progress()
+        self.finish_class(p)
+        ui = HUD(p, llm=LLMManager(lambda *a, **kw: '{"ok":true}'))
+        ui.key(pygame.K_t)
+        ui.phone.go("email")
+        ui.phone.choose()
+        ui.phone.go("mail_preview")
+        draft = ui.phone.mail_draft
+        ui.key(pygame.K_t)
+        ui.key(pygame.K_o)
+        ui.key(pygame.K_s)
+        ui.key(pygame.K_RETURN)
+        ui.handle_text_input("test-key")
+        ui.key(pygame.K_RETURN)
+        self.assertTrue(_wait_for_poll(ui, lambda: ui.phone.llm_enabled))
+        ui.key(pygame.K_ESCAPE)
+        ui.key(pygame.K_t)
+        self.assertEqual(ui.phone.page, "email")
+        self.assertIs(ui.phone.mail_draft, draft)
+        ui.phone.choose()
+        self.assertEqual(ui.composer.mode, "email")
+        self.assertFalse(p.enrollment.sent)
 
     def test_inline_chat_input_bar_and_family_task_progression(self):
         p = Progress()
         responses = iter([
+            '{"ok":true}',
             json.dumps({"speaker": "家人", "reply": "好喔，把你的姓名、學號跟禮齋寢室號碼給我！", "action": "request_original"}),
             json.dumps({"speaker": "家人", "reply": "收到禮齋 103 室的資料了，媽媽整理好馬上寄出！", "action": "send_address"}),
             json.dumps({"speaker": "室友阿翰", "reply": "走啊！晚上一起去小吃部吃宵夜！"}),
@@ -180,6 +322,8 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui = HUD(p, user_settings=settings, llm=llm)
 
         ui.phone.opened = True
+        ui.phone.go("chat")
+        self.assertTrue(_wait_for_poll(ui, lambda: ui.phone.llm_enabled))
         ui.phone.go("chat_room", "family")
         labels = [o.label for o in ui.phone.view().options]
         self.assertEqual(labels[-1], "自由輸入訊息")
@@ -217,6 +361,7 @@ class SettingsAndLLMTests(unittest.TestCase):
         p = Progress()
         self.finish_class(p)
         responses = iter([
+            '{"ok":true}',
             # 1) Impolite email -> exact verbatim rejection
             json.dumps({
                 "verdict": "impolite",
@@ -244,9 +389,15 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui = HUD(p, user_settings=settings, llm=llm)
         ui.phone.opened = True
         ui.phone.go("email")
+        self.assertTrue(_wait_for_poll(ui, lambda: ui.phone.llm_enabled))
 
         # 1) Impolite email
-        ui.open_email_composer()
+        self.assertEqual([o.label for o in ui.phone.view().options], [
+            "撰寫加簽 Email", "教授回覆", "已寄出的信件", "查詢授課教師資訊",
+        ])
+        ui.phone.choose()
+        self.assertEqual(ui.composer.title, "撰寫加簽 Email")
+        self.assertEqual(ui.phone.page, "email")
         ui.handle_text_input("快點幫我加簽啦廢話少說")
         ui.key(pygame.K_RETURN, pygame.KMOD_CTRL)
         self.assertTrue(_wait_for_poll(ui, lambda: not p.enrollment.sent[0].llm_pending))
@@ -260,10 +411,10 @@ class SettingsAndLLMTests(unittest.TestCase):
         # Reply screen offers recovery option
         ui.phone.go("mail_reply", 0)
         reply_opts = [o.label for o in ui.phone.view().options]
-        self.assertIn("重新寫信道歉並申請（AI）", reply_opts)
+        self.assertEqual(reply_opts, ["重新寫信道歉並申請", "查看加簽說明"])
 
         # 2) Polite apology with partial info
-        ui.open_email_composer()
+        ui.phone.choose()
         ui.handle_text_input("老師對不起剛剛語氣不好。我是大一資工系王小明，誠心想申請加簽中文課。")
         ui.key(pygame.K_RETURN, pygame.KMOD_CTRL)
         self.assertTrue(_wait_for_poll(ui, lambda: not p.enrollment.sent[1].llm_pending))
@@ -275,7 +426,9 @@ class SettingsAndLLMTests(unittest.TestCase):
         self.assertEqual(p.enrollment.missing_info(), ("學號", "理由"))
 
         # 3) Follow-up with ONLY missing fields -> automatically approved via cumulative memory
-        ui.open_email_composer()
+        ui.phone.go("mail_reply", 1)
+        self.assertEqual([o.label for o in ui.phone.view().options], ["回信補充缺少資訊", "查看加簽說明"])
+        ui.phone.choose()
         self.assertEqual(set(ui.composer.provided_info), {"年級", "科系", "姓名"})
         ui.handle_text_input("老師您好，補上我的學號 113062101，想加強寫作與閱讀表達，謝謝老師！")
         ui.key(pygame.K_RETURN, pygame.KMOD_CTRL)
@@ -312,8 +465,11 @@ class SettingsAndLLMTests(unittest.TestCase):
         p.enrollment.apply_llm_review(p, 0, False, IMPOLITE_REPLY, verdict="impolite")
         p.advance(30)
 
-        ui = HUD(p, user_settings=UserSettings(openai_api_key="sk-test"))
+        ui = HUD(p, user_settings=UserSettings(openai_api_key="sk-test"),
+                 llm=LLMManager(lambda *a, **kw: '{"ok":true}'))
         ui.phone.opened = True
+        ui.phone.go("chat")
+        self.assertTrue(_wait_for_poll(ui, lambda: ui.phone.llm_enabled))
         for page_spec in (
             ("chat", None),
             ("chat_room", "family"),

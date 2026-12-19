@@ -38,10 +38,39 @@ class UserSettings:
         self.openai_api_key = str(self.openai_api_key or "").strip()
         model = str(self.openai_model or "").strip()
         self.openai_model = model or DEFAULT_OPENAI_MODEL
+        self.reset_llm_check()
+
+    @property
+    def llm_configured(self):
+        return bool(self.openai_api_key.strip())
+
+    def reset_llm_check(self):
+        # Verification is session-local. A saved key is not proof the model still works.
+        self._checked_config = None
+        self._check_status = "untested"
+        self.llm_error = ""
+
+    @property
+    def llm_status(self):
+        if not self.llm_configured:
+            return "offline"
+        if self._checked_config != (self.openai_api_key, self.openai_model):
+            return "untested"
+        return self._check_status
 
     @property
     def llm_enabled(self):
-        return bool(self.openai_api_key.strip())
+        return self.llm_status == "ready"
+
+    def begin_llm_check(self):
+        self._checked_config = (self.openai_api_key, self.openai_model)
+        self._check_status = "testing"
+        self.llm_error = ""
+
+    def finish_llm_check(self, error):
+        self._check_status = "ready" if error is None else "failed"
+        if error is not None:
+            self.llm_error = str(error).replace(self.openai_api_key, "***")
 
     @property
     def bgm_gain(self):

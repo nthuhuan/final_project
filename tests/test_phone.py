@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/".deps"))
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame
+from nthu_quest import phone_art
 from nthu_quest.phone import Phone
 from nthu_quest.profile import PROTAGONIST
 from nthu_quest.progress import ITEMS, Progress
@@ -209,6 +210,61 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(len(p.enrollment.sent), 2)
         self.assertEqual(p.enrollment.sent[0].draft, original)
 
+    def test_home_grid_shows_all_apps_and_opens_the_dock_without_scrolling(self):
+        pygame.init()
+        for size, scale in (((640, 480), 1.2), ((640, 480), 2.5), ((1200, 820), 1.0)):
+            with self.subTest(size=size, scale=scale):
+                ui = HUD(Progress(), text_scale=scale)
+                screen = pygame.Surface(size)
+                ui.key(pygame.K_t)
+                ui.draw_phone(screen)
+                boxes = ui._phone_option_hitboxes
+                self.assertEqual(len(boxes), 11)
+                self.assertEqual([i for _, i in boxes], list(range(len(ui.phone.view().options))))
+                self.assertIsNone(ui._phone_overflow_badge)
+                self.assertIsNone(ui._phone_list_scrollbar)
+                for i, (rect, _) in enumerate(boxes):
+                    self.assertTrue(phone_art.phone_rects(size)[1].contains(rect))
+                    self.assertGreaterEqual(rect.h, 44)
+                    self.assertFalse(any(rect.colliderect(other) for other, _ in boxes[:i]))
+                self.assertTrue(ui.handle_mouse_down(boxes[8][0].center))
+                self.assertEqual(ui.phone.page, "wait")
+                ui.key(pygame.K_ESCAPE)
+                ui.draw_phone(screen)
+                ui.phone_wheel(-1)
+                ui.key(pygame.K_RETURN)
+                self.assertEqual(ui.phone.page, "guide")
+
+    def test_phone_shell_leaves_the_display_clear_even_on_odd_window_sizes(self):
+        for size in ((640, 480), (851, 555), (1200, 820)):
+            with self.subTest(size=size):
+                screen = pygame.Surface(size, pygame.SRCALPHA)
+                case, display = phone_art.phone_rects(size)
+                self.assertTrue(screen.get_rect().contains(case))
+                phone_art.draw_case(screen, case)
+                for x, y, dx, dy in (
+                    (display.centerx, display.top, 0, -1),
+                    (display.centerx, display.bottom - 1, 0, 1),
+                    (display.left, display.centery, -1, 0),
+                    (display.right - 1, display.centery, 1, 0),
+                ):
+                    self.assertEqual(screen.get_at((x, y)).a, 0)
+                    self.assertEqual(screen.get_at((x + dx, y + dy)).a, 255)
+
+    def test_contact_list_fits_above_footer_at_large_text_scale(self):
+        pygame.init()
+        ui = HUD(Progress(), text_scale=1.2)
+        ui.key(pygame.K_t)
+        ui.key(pygame.K_d)
+        ui.key(pygame.K_RETURN)
+        ui.draw_phone(pygame.Surface((640, 480)))
+        self.assertEqual(ui.phone.page, "chat")
+        cards = ui.modern_phone._option_hitboxes
+        self.assertEqual(len(cards), 4)
+        self.assertLessEqual(cards[-1][0].bottom, ui.modern_phone._inner_rect.bottom - 34)
+        self.assertTrue(ui.handle_mouse_down(cards[-1][0].center))
+        self.assertEqual(ui.phone.path[-1], ("chat_room", "campus_group"))
+
     def test_phone_option_window_uses_lookahead_and_hud_renders_overflow_indicators(self):
         pygame.init()
         p = Progress()
@@ -239,8 +295,8 @@ class PhoneTests(unittest.TestCase):
                 for y in range(0, size[1], 2)
                 for x in range(size[0] - 400 if size[0] > 400 else 0, size[0], 2)
             }
-            self.assertIn(pygame.Color("#7a9782")[:3], colors)
-            self.assertIn(pygame.Color("#dfe8d8")[:3], colors)
+            self.assertIn(pygame.Color(phone_art.SCROLL_THUMB)[:3], colors)
+            self.assertIn(pygame.Color(phone_art.SCROLL_HINT)[:3], colors)
 
         # Mouse wheel steps options when body does not overflow, and scrolls body when body overflows.
         phone.indices[phone.path[-1]] = 1
@@ -412,7 +468,7 @@ class PhoneTests(unittest.TestCase):
         self.assertTrue(ui.handle_mouse_down(ui._bag_close_btn.center))
         self.assertFalse(ui.bag_open)
 
-        # 3. Clicking "T 手機" opens the phone; classic phone supports options, overflow, scrollbars, back icon & close pill.
+        # 3. Clicking the phone shortcut opens the home grid.
         ui.draw(surf, "禮齋 103", None, pygame.Vector2(100, 100), None)
         self.assertTrue(ui.handle_mouse_down(ui._hud_phone_btn.center))
         self.assertTrue(ui.phone.opened)
@@ -421,27 +477,26 @@ class PhoneTests(unittest.TestCase):
         ui.draw_phone(surf)
         self.assertIsNotNone(ui._phone_back_btn)
         self.assertIsNotNone(ui._phone_close_btn)
-        self.assertIsNotNone(ui._phone_overflow_badge)
-        self.assertIsNotNone(ui._phone_list_scrollbar)
-        self.assertIsNotNone(ui._phone_peek_rect)
-
-        # Clicking the overflow badge scrolls the home list down immediately.
-        self.assertEqual(ui.phone.list_offsets.get(("home", None), 0), 0)
-        self.assertTrue(ui.handle_mouse_down(ui._phone_overflow_badge.center))
-        self.assertGreater(ui.phone.list_offsets[("home", None)], 0)
-
-        # Dragging options scrollbar back to top restores offset 0.
-        ui.draw_phone(surf)
-        lsb = ui._phone_list_scrollbar
-        self.assertTrue(ui.handle_mouse_down((lsb.centerx, lsb.top + 1)))
-        self.assertEqual(ui.phone.list_offsets[("home", None)], 0)
-        ui.handle_mouse_up(1)
-
-        # Clicking an option card opens that app ("瀏覽器" at index 4).
-        ui.draw_phone(surf)
         browser_rect = next(rect for rect, idx in ui._phone_option_hitboxes if idx == 4)
         self.assertTrue(ui.handle_mouse_down(browser_rect.center))
         self.assertEqual(ui.phone.page, "browser")
+
+        # Long lists inside apps still have a peek, a scrollbar and a clickable badge.
+        small = pygame.Surface((640, 480))
+        ui.draw_phone(small)
+        self.assertIsNotNone(ui._phone_overflow_badge)
+        self.assertIsNotNone(ui._phone_list_scrollbar)
+        self.assertIsNotNone(ui._phone_peek_rect)
+        self.assertEqual(ui.phone.list_offsets.get(("browser", None), 0), 0)
+        self.assertTrue(ui.handle_mouse_down(ui._phone_overflow_badge.center))
+        self.assertGreater(ui.phone.list_offsets[("browser", None)], 0)
+
+        # Dragging options scrollbar back to top restores offset 0.
+        ui.draw_phone(small)
+        lsb = ui._phone_list_scrollbar
+        self.assertTrue(ui.handle_mouse_down((lsb.centerx, lsb.top + 1)))
+        self.assertEqual(ui.phone.list_offsets[("browser", None)], 0)
+        ui.handle_mouse_up(1)
 
         # Clicking top-left back arrow icon returns from "browser" to "home".
         ui.draw_phone(surf)
@@ -451,7 +506,6 @@ class PhoneTests(unittest.TestCase):
 
         # Scrollable article body supports clicking body cue & dragging body scrollbar.
         ui.phone.go("article", "card")
-        small = pygame.Surface((640, 480))
         ui.draw_phone(small)
         self.assertGreater(ui._phone_body_max, 0)
         self.assertIsNotNone(ui._phone_body_scrollbar)
@@ -580,26 +634,54 @@ class PhoneTests(unittest.TestCase):
         ui.key(pygame.K_ESCAPE)
         self.assertFalse(ui.profile_open)
 
-    def test_phone_selection_clamps_at_top_and_bottom_without_wrapping(self):
-        p = Progress()
-        ui = HUD(p)
+    def test_phone_home_moves_by_row_and_returns_from_dock_to_original_column(self):
+        ui = HUD(Progress())
         ui.key(pygame.K_t)
-        total = len(ui.phone.view().options)
-        self.assertEqual(ui.phone.index, 0)
-        # Pressing W / Up at the top stays at index 0.
-        ui.key(pygame.K_w)
-        ui.key(pygame.K_UP)
-        self.assertEqual(ui.phone.index, 0)
-        # Moving down past the end stays at the last option.
-        for _ in range(total + 5):
-            ui.key(pygame.K_s)
-        self.assertEqual(ui.phone.index, total - 1)
-        ui.key(pygame.K_DOWN)
-        self.assertEqual(ui.phone.index, total - 1)
-        # Moving back up past the top stops at 0 again.
-        for _ in range(total + 5):
-            ui.key(pygame.K_UP)
-        self.assertEqual(ui.phone.index, 0)
+        for col, dock in enumerate((8, 9, 9, 10)):
+            with self.subTest(col=col):
+                ui.key(pygame.K_UP)
+                self.assertEqual(ui.phone.index, col)
+                ui.key(pygame.K_s)
+                self.assertEqual(ui.phone.index, 4 + col)
+                ui.key(pygame.K_DOWN)
+                ui.key(pygame.K_s)
+                self.assertEqual(ui.phone.index, dock)
+                ui.key(pygame.K_w)
+                self.assertEqual(ui.phone.index, 4 + col)
+                ui.key(pygame.K_UP)
+                self.assertEqual(ui.phone.index, col)
+                ui.key(pygame.K_RIGHT)
+        self.assertEqual(ui.phone.index, 3)
+
+    def test_left_only_closes_phone_at_left_edge_of_each_row(self):
+        for row, width in enumerate((4, 4, 3)):
+            for left, right in ((pygame.K_a, pygame.K_d), (pygame.K_LEFT, pygame.K_RIGHT)):
+                with self.subTest(row=row, left=left):
+                    ui = HUD(Progress())
+                    ui.key(pygame.K_t)
+                    for _ in range(row):
+                        ui.key(pygame.K_DOWN)
+                    for _ in range(width):
+                        ui.key(right)
+                    self.assertEqual(ui.phone.index, row * 4 + width - 1)
+                    for col in range(width - 2, -1, -1):
+                        ui.key(left)
+                        self.assertTrue(ui.phone.opened)
+                        self.assertEqual(ui.phone.index, row * 4 + col)
+                    ui.key(left)
+                    self.assertFalse(ui.phone.opened)
+
+    def test_left_in_app_goes_back_and_escape_closes_from_any_home_column(self):
+        ui = HUD(Progress())
+        ui.key(pygame.K_t)
+        ui.key(pygame.K_d)
+        ui.key(pygame.K_RETURN)
+        self.assertEqual(ui.phone.page, "chat")
+        ui.key(pygame.K_a)
+        self.assertEqual(ui.phone.page, "home")
+        self.assertEqual(ui.phone.index, 1)
+        ui.key(pygame.K_ESCAPE)
+        self.assertFalse(ui.phone.opened)
 
     def test_guide_overlay_pagination_shortcut_and_phone_guide_page(self):
         pygame.init()

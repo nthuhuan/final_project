@@ -26,6 +26,7 @@ from nthu_quest.portals import Checkpoint, safe_spawn
 from nthu_quest.quest import FirstQuest, ATMQuest, NotebookQuest
 from nthu_quest.scenes import INDOOR_SCENES, SceneManager
 from nthu_quest.settings import load_follow_zoom
+from nthu_quest.user_settings import UserSettings
 from shared_maps import campus_map, interior_map
 
 FLOORS = ("fengyun-1f", "fengyun-2f", "fengyun-3f")
@@ -480,11 +481,12 @@ class FengyunPortalTests(unittest.TestCase):
                 self.assertFalse(first.completed)
                 self.assertFalse(atm.completed)
 
+    @patch("nthu_quest.game.load_user_settings", new=UserSettings)
     def test_phone_and_inventory_pause_movement_and_close_without_leaking_actions(self):
         start = pygame.Vector2(848, 422)
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
-            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_s)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d)],  # Chat is right of Tasks.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_b)],

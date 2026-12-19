@@ -114,6 +114,11 @@ def play_sidestep_sfx():
     return play_sfx("sidestep")
 
 
+def play_click_sfx():
+    """Use the same cue as Space for an activated phone control."""
+    return play_sfx("action")
+
+
 def toggle_music_mute():
     """Mute without stopping the stream, so restoring sound keeps its place."""
     global _muted, _volume_percent

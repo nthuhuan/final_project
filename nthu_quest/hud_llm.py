@@ -7,9 +7,23 @@ class HUDMessaging:
     """Mixed into HUD; uses its phone, composer, llm, progress and user_settings."""
 
     def _test_llm_connection(self, settings):
+        self.phone.sync_email_mode()
+        if not settings.llm_configured or self.llm.testing_connection:
+            return
+        settings.begin_llm_check()
+        self.modern_phone.blur_chat_input()
+        self.settings_modal.set_test_status("正在測試 OpenAI API 連線…")
+
         def done(value, error):
+            # The player may have edited the key/model or removed it while
+            # this request was in flight. Only validate its original configuration.
+            if settings is not self.user_settings or settings.llm_status != "testing":
+                if self.user_settings.llm_status == "untested":
+                    self._test_llm_connection(self.user_settings)
+                return
+            settings.finish_llm_check(error)
             if error is not None:
-                self.settings_modal.set_test_status(f"測試失敗：{error}", ok=False)
+                self.settings_modal.set_test_status(f"測試失敗：{settings.llm_error}", ok=False)
             else:
                 self.settings_modal.set_test_status(value, ok=True)
             self.changed = True
@@ -17,6 +31,8 @@ class HUDMessaging:
         self.llm.test_connection(settings.openai_api_key, settings.openai_model, done)
 
     def open_chat_composer(self, room):
+        if not self.user_settings.llm_enabled:
+            return
         titles = CHAT_ROOM_TITLES
         room_title = titles.get(room, room)
         if self.phone.opened and self.phone.path[-1] == ("chat_room", room):
@@ -31,6 +47,8 @@ class HUDMessaging:
         self.changed = True
 
     def _send_llm_chat(self, room, room_title, user_text):
+        if not self.user_settings.llm_enabled or room in self.llm.busy_rooms:
+            return
         messages = self.progress.english.messages if room == "family" else self.progress.chats.messages[room]
         history_before = list(messages)
         messages.append(("我", user_text))
@@ -76,15 +94,15 @@ class HUDMessaging:
         return pairs
 
     def open_email_composer(self):
+        if not self.user_settings.llm_enabled:
+            return
         en = self.progress.enrollment
 
         def submit(subject, body):
-            mail_index, msg = en.send_free_mail(
-                self.progress, subject, body, wait_for_llm=self.user_settings.llm_enabled
-            )
+            mail_index, msg = en.send_free_mail(self.progress, subject, body)
             self.phone.show_result("Email", msg)
             self.changed = True
-            if mail_index is not None and self.user_settings.llm_enabled:
+            if mail_index is not None:
                 context = build_progress_context(self.progress)
                 provided_snapshot = tuple(en.provided_info)
                 history_snapshot = self._email_history_pairs()

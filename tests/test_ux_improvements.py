@@ -68,13 +68,19 @@ class LoadingScreenTests(unittest.TestCase):
 
 
 class ChatScrollTests(unittest.TestCase):
+    def online_hud(self, progress):
+        settings = UserSettings(openai_api_key="sk-test")
+        settings.begin_llm_check()
+        settings.finish_llm_check(None)
+        return HUD(progress, user_settings=settings)
+
     @classmethod
     def setUpClass(cls):
         pygame.init()
 
     def test_chat_auto_scrolls_to_bottom_on_quick_reply_and_reentry(self):
         p = Progress()
-        ui = HUD(p, user_settings=UserSettings(openai_api_key="sk-test"))
+        ui = self.online_hud(p)
         surf = pygame.Surface((1200, 820))
         ui.phone.opened = True
         ui.phone.go("chat")
@@ -105,7 +111,7 @@ class ChatScrollTests(unittest.TestCase):
 
     def test_chat_ws_navigation_matches_top_to_bottom_visual_order(self):
         p = Progress()
-        ui = HUD(p, user_settings=UserSettings(openai_api_key="sk-test"))
+        ui = self.online_hud(p)
         ui.phone.opened = True
         ui.phone.go("chat")
         ui.phone.go("chat_room", "roommates")
@@ -131,7 +137,7 @@ class ChatScrollTests(unittest.TestCase):
 
     def test_modern_email_home_displays_prerequisite_before_attending_class(self):
         p = Progress()
-        ui = HUD(p, user_settings=UserSettings(openai_api_key="sk-test"))
+        ui = self.online_hud(p)
         ui.phone.opened = True
         ui.phone.go("email")
         captured = []

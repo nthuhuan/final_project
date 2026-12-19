@@ -5,16 +5,11 @@ import math
 import pygame
 
 from .achievements import ACHIEVEMENTS
-from .audio import play_sfx
+from .audio import play_click_sfx, play_sfx
 from .badge_art import badge_image
 from .phone import Phone
-from .phone_modern_ui import (
-    ModernPhoneController,
-    draw_back_arrow_button,
-    draw_close_pill_button,
-    draw_home_indicator,
-    draw_home_pill_button,
-)
+from . import phone_art
+from .phone_modern_ui import ModernPhoneController
 from .portraits import portrait_image
 from .profile import PROTAGONIST
 from .progress import CHAT_ROOM_TITLES, ITEMS, Status, TaskView
@@ -25,6 +20,14 @@ from .text import Type
 from .text_input import set_ime_scale
 from .ui_common import GOLD, INK, MUTED, PANEL, PAPER
 from .user_settings import UserSettings
+
+
+HOME_DIRECTIONS = {
+    pygame.K_a: (-1, 0), pygame.K_LEFT: (-1, 0),
+    pygame.K_d: (1, 0), pygame.K_RIGHT: (1, 0),
+    pygame.K_w: (0, -1), pygame.K_UP: (0, -1),
+    pygame.K_s: (0, 1), pygame.K_DOWN: (0, 1),
+}
 
 
 GUIDE_PAGES = (
@@ -41,7 +44,7 @@ GUIDE_PAGES = (
         "手機、道具欄與核心機制",
         "第 2 / 2 頁 · 手機 App、出示物品與重看說明",
         (
-            ("T", "開啟手機", "查看待辦與切換導航、使用通訊／Email／系統，或在「休息與等待」推進時間（W/S 選擇、空白/Enter 確認、A/Esc 返回）。"),
+            ("T", "開啟手機", "首頁用 WASD 或方向鍵選圖示，空白／Enter 確認。每排最左側再按 A 或 ← 收起手機。App 內按 A 或 Esc 返回。"),
             ("B", "出示隨身物品", "走到櫃檯、閘門、ATM 或影印機前按 B 開道具欄，A/D 選擇物品後按空白鍵出示或交付。"),
             ("H / O / P", "操作說明 / 設定 / 個資", "隨時按 H 重看說明，按 O 調整音量與 OpenAI API，按 P（或點右上角個人名牌）查看主角完整學籍與地址。"),
         ),
@@ -105,6 +108,7 @@ class HUD(HUDMessaging):
         self._active_ui_scale = 1.0
         self._ui_surface = None
         self.type = Type(text_scale=text_scale)
+        self._large_phone_controls = None
         self._shades = {}
         self.settings_modal = SettingsModal(
             self.user_settings,
@@ -179,6 +183,14 @@ class HUD(HUDMessaging):
 
     def set_text_scale(self, scale):
         self.type.set_text_scale(scale)
+
+    @property
+    def phone_controls(self):
+        if self.type.text_scale <= phone_art.MAX_CONTROL_SCALE:
+            return self.type
+        if self._large_phone_controls is None:
+            self._large_phone_controls = Type(text_scale=phone_art.MAX_CONTROL_SCALE)
+        return self._large_phone_controls
 
     def effective_ui_scale(self, screen_size):
         """Return the active UI scale clamped so logical HUD dimensions stay usable."""
@@ -278,6 +290,7 @@ class HUD(HUDMessaging):
             on_test=self._test_llm_connection,
         )
         self.phone.user_settings = self.user_settings
+        self.phone.sync_email_mode()
 
     def _build_phone(self):
         return Phone(
@@ -342,6 +355,10 @@ class HUD(HUDMessaging):
         self.changed = False
         if self.dialog:
             self.dialog.advance_speech(dt)
+        # Only contact the API when its features are used, never on the title screen.
+        if (self.phone.opened and self.phone.page in ("chat", "chat_room", "email", "mail_reply")
+                and self.user_settings.llm_status == "untested"):
+            self._test_llm_connection(self.user_settings)
         if self.llm.poll():
             self.changed = True
         if self.progress.phone_alert_pending:
@@ -474,6 +491,11 @@ class HUD(HUDMessaging):
                 return True
         return False
 
+    def _phone_clicked(self):
+        play_click_sfx()
+        self.changed = True
+        return True
+
     def handle_mouse_down(self, pos, button=1, mod=0):
         pos = self.to_ui_pos(pos)
         self._mouse_pos = pos
@@ -597,27 +619,23 @@ class HUD(HUDMessaging):
             if button == 3:
                 if self._phone_rect is not None and self._phone_rect.collidepoint(pos):
                     self.phone.back()
-                    self.changed = True
-                    return True
+                    return self._phone_clicked()
                 return False
             if button != 1:
                 return False
             if self._phone_close_btn is not None and self._phone_close_btn.collidepoint(pos):
                 self.modern_phone.blur_chat_input()
                 self.phone.opened = False
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if ((self._phone_home_btn is not None and self._phone_home_btn.collidepoint(pos))
                     or (self._phone_home_bar is not None and self._phone_home_bar.collidepoint(pos))):
                 self.modern_phone.blur_chat_input()
                 self.phone.go_home()
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if self._phone_back_btn is not None and self._phone_back_btn.collidepoint(pos):
                 self.modern_phone.blur_chat_input()
                 self.phone.back()
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if self._phone_body_scrollbar is not None and self._phone_body_scrollbar.inflate(10, 4).collidepoint(pos):
                 self._dragging_scroll = "phone_body"
                 self._scrub_scrollbar("phone_body", pos)
@@ -628,8 +646,7 @@ class HUD(HUDMessaging):
                     self.phone.scroll = min(self._phone_body_max, self.phone.scroll + 3)
                 else:
                     self.phone.scroll = max(0, self.phone.scroll - 3)
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if self._phone_list_scrollbar is not None and self._phone_list_scrollbar.inflate(10, 4).collidepoint(pos):
                 self._dragging_scroll = "phone_options"
                 self._scrub_scrollbar("phone_options", pos)
@@ -646,21 +663,18 @@ class HUD(HUDMessaging):
                     self.phone.scroll_options(delta, self._phone_visible_options)
                 else:
                     self.phone.move(delta)
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if self._phone_peek_rect is not None and self._phone_peek_rect.collidepoint(pos):
                 if self._phone_peek_index is not None:
                     self.phone.indices[self.phone.path[-1]] = self._phone_peek_index
                 else:
                     self.phone.move(1)
-                self.changed = True
-                return True
+                return self._phone_clicked()
             for opt_rect, opt_index in self._phone_option_hitboxes:
                 if opt_rect.collidepoint(pos):
                     self.phone.indices[self.phone.path[-1]] = opt_index
                     self.phone.choose()
-                    self.changed = True
-                    return True
+                    return self._phone_clicked()
             return False
         if button == 1:
             if self._hud_profile_btn is not None and self._hud_profile_btn.collidepoint(pos):
@@ -670,8 +684,7 @@ class HUD(HUDMessaging):
                 self.phone.opened = True
                 self.bag_open = False
                 self.modern_phone.blur_chat_input()
-                self.changed = True
-                return True
+                return self._phone_clicked()
             if self._hud_bag_btn is not None and self._hud_bag_btn.collidepoint(pos):
                 self.bag_open = True
                 self.phone.opened = False
@@ -769,9 +782,12 @@ class HUD(HUDMessaging):
                         self.modern_phone.focus_chat_input(room)
                         self.changed = True
                 return True
-            if key in (pygame.K_a, pygame.K_LEFT, pygame.K_ESCAPE):
+            if key == pygame.K_ESCAPE or (key in (pygame.K_a, pygame.K_LEFT) and self.phone.left_goes_back):
                 self.modern_phone.blur_chat_input()
                 self.phone.back()
+                self.changed = True
+            elif self.phone.page == "home" and key in HOME_DIRECTIONS:
+                self.phone.move_home(*HOME_DIRECTIONS[key])
                 self.changed = True
             elif key == pygame.K_HOME and len(self.phone.path) > 1:
                 self.modern_phone.blur_chat_input()
@@ -1023,8 +1039,11 @@ class HUD(HUDMessaging):
             badge = pygame.Rect(width - 84, height - 67, 66, 51)
             self._hud_phone_btn = badge
             phone_hover = self._is_hovered(badge)
-            self._panel(screen, badge, "#f8db92" if phone_hover else GOLD)
-            t.draw(screen, "T 手機", (badge.x + 9, badge.y + 17), 15, INK)
+            self._panel(screen, badge, "#ffecaf" if phone_hover else GOLD)
+            glyph = phone_art.icon("手機", 35)
+            screen.blit(glyph, glyph.get_rect(center=(badge.x + 22, badge.centery)))
+            key = self.phone_controls.image("T", 16, INK)
+            screen.blit(key, key.get_rect(center=(badge.right - 15, badge.centery)))
             unread = sum(not n.read for n in p.notifications)
             if unread:
                 pygame.draw.circle(screen, "#c86d50", (badge.right - 3, badge.top + 3), 11)
@@ -1088,7 +1107,7 @@ class HUD(HUDMessaging):
             pygame.draw.rect(screen, "#122c28", p_rect, border_radius=6)
             inner_p = p_rect.inflate(-4, -4)
             if inner_p.w > 0 and inner_p.h > 0:
-                scaled = pygame.transform.scale(portrait_image("protagonist"), inner_p.size)
+                scaled = portrait_image("protagonist", inner_p.size)
                 screen.blit(scaled, inner_p.topleft)
             pygame.draw.rect(screen, GOLD, p_rect, 1, border_radius=6)
             tx = p_rect.right + 12
@@ -1182,7 +1201,7 @@ class HUD(HUDMessaging):
         self._panel(screen, p_rect, PANEL, "#789d86", 10)
         inner_p = p_rect.inflate(-8, -8)
         if inner_p.w > 0 and inner_p.h > 0:
-            scaled = pygame.transform.scale(portrait_image("protagonist"), inner_p.size)
+            scaled = portrait_image("protagonist", inner_p.size)
             screen.blit(scaled, inner_p.topleft)
         role_pill = pygame.Rect(p_rect.x, p_rect.bottom + 8, p_rect.w, 24)
         self._panel(screen, role_pill, "#d8e7d3", "#9bb896", 8)
@@ -1422,16 +1441,6 @@ class HUD(HUDMessaging):
             for y in (15, 21, 27):
                 pygame.draw.line(screen, "#809586", (paper.x+5, paper.y+y), (paper.right-4, paper.y+y), 1)
 
-    def _draw_scrollbar(self, screen, track, offset, visible, total):
-        if total <= visible or track.h < 12:
-            return
-        pygame.draw.rect(screen, "#d9e1d3", track, border_radius=3)
-        thumb_h = max(18, round(track.h * visible / total))
-        span = max(0, track.h - thumb_h)
-        max_offset = max(1, total - visible)
-        thumb_y = track.y + round(span * max(0, min(offset, max_offset)) / max_offset)
-        pygame.draw.rect(screen, "#7a9782", pygame.Rect(track.x, thumb_y, track.w, thumb_h), border_radius=3)
-
     def _draw_hscrollbar(self, screen, track, offset, visible, total,
                          *, track_color="#17302a", thumb_color="#89ae97"):
         if total <= visible or track.w < 12:
@@ -1444,50 +1453,50 @@ class HUD(HUDMessaging):
         pygame.draw.rect(screen, thumb_color, pygame.Rect(thumb_x, track.y, thumb_w, track.h), border_radius=3)
 
     def _draw_phone_option(self, screen, rect, option, lines, selected, *, hovered=False):
-        t = self.type
-        bg = "#cfe5d5" if selected else ("#f3f4ea" if hovered else "#e9ecdf")
-        border = "#3c8a65" if selected else None
-        self._panel(screen, rect, bg, border, 7)
-        if not selected and hovered:
-            pygame.draw.rect(screen, "#d4ddce", rect, 1, border_radius=7)
-        if selected:
-            pygame.draw.rect(screen, "#266b4c", pygame.Rect(rect.x + 2, rect.y + 6, 4, max(8, rect.h - 12)), border_radius=2)
+        t = self.phone_controls
+        phone_art.row_background(screen, rect, selected, hovered)
         x = rect.x + 12
         if option.icon:
-            icon = pygame.Rect(x, rect.y + 8, 32, 32)
-            self._panel(screen, icon, INK, radius=7)
-            label = t.image(option.icon, 17)
-            screen.blit(label, label.get_rect(center=icon.center))
-            if option.unread:
-                pygame.draw.circle(screen, "#d14d3a", (icon.right - 2, icon.top + 2), 5)
+            center = x + 16, rect.centery
+            art = phone_art.icon(option.icon, 32)
+            if art:
+                screen.blit(art, art.get_rect(center=center))
+            elif option.icon == "完":
+                cx, cy = center
+                pygame.draw.circle(screen, "#247971", center, 14)
+                pygame.draw.lines(screen, "white", False, [(cx-7, cy), (cx-2, cy+5), (cx+7, cy-5)], 3)
+            else:
+                pygame.draw.rect(screen, phone_art.INK, (x, rect.centery - 16, 32, 32), border_radius=9)
+                label = t.image(option.icon, 16, "white")
+                screen.blit(label, label.get_rect(center=center))
             x += 43
-        right_pad = 12
+        right = rect.right - 12
         if option.badge > 0:
-            badge_text = str(min(option.badge, 99))
-            badge_img = t.image(badge_text, 12, "#ffffff")
+            badge_img = t.image(str(min(option.badge, 99)), 12, "white")
             bw = max(22, badge_img.get_width() + 12)
             badge_rect = pygame.Rect(rect.right - 10 - bw, rect.centery - 11, bw, 22)
-            pygame.draw.rect(screen, "#d14d3a", badge_rect, border_radius=11)
+            pygame.draw.rect(screen, "#dd443f", badge_rect, border_radius=11)
             screen.blit(badge_img, badge_img.get_rect(center=badge_rect.center))
-            right_pad = bw + 18
+            right = badge_rect.left - 8
         elif option.unread:
-            pygame.draw.circle(screen, "#d14d3a", (rect.right - 16, rect.centery), 5)
-            right_pad = 28
-        opt_line_h = t.scaled_size(16) + 5
-        for line_index, line in enumerate(lines):
-            t.draw(screen, t.fit(line, max(20, rect.right - x - right_pad), 16), (x, rect.y + 7 + line_index * opt_line_h), 16, INK)
+            pygame.draw.circle(screen, "#dd443f", (rect.right - 16, rect.centery), 5)
+            right -= 16
+        line_h = t.scaled_size(16) + 5
+        detail_h = t.scaled_size(12) + 5 if option.detail else 0
+        y = rect.centery - (len(lines) * line_h + detail_h) // 2
+        for line in lines:
+            image = t.image(t.fit(line, right - x, 16), 16, phone_art.INK)
+            screen.blit(image, image.get_rect(midleft=(x, y + line_h // 2)))
+            y += line_h
         if option.detail:
-            detail_color = "#a83c2b" if (option.unread or option.badge > 0) else "#657c69"
-            t.draw(screen, t.fit(option.detail, max(20, rect.right - x - right_pad), 12),
-                   (x, rect.y + 9 + len(lines) * opt_line_h), 12, detail_color)
+            color = "#a83c2b" if (option.unread or option.badge > 0) else phone_art.MUTED
+            image = t.image(t.fit(option.detail, right - x, 12), 12, color)
+            screen.blit(image, image.get_rect(midleft=(x, y + detail_h // 2)))
 
     def draw_phone(self, screen):
-        phone, t = self.phone, self.type
+        phone, t = self.phone, self.phone_controls
         view = phone.view()
-        width, height = screen.get_size()
-        case_w = min(382, max(280, width - 36))
-        case_h = min(632, max(320, height - 36))
-        case = pygame.Rect(width - case_w - 18, height - case_h - 18, case_w, case_h)
+        case, inner = phone_art.phone_rects(screen.get_size())
         self._phone_rect = case
         self._phone_back_btn = None
         self._phone_close_btn = None
@@ -1506,59 +1515,51 @@ class HUD(HUDMessaging):
         self._phone_hidden_above = 0
         self._phone_hidden_below = 0
 
-        self._panel(screen, case.move(5, 6), "#102b26", radius=28)
-        self._panel(screen, case, "#122c28", "#91ad97", 26)
-        inner = case.inflate(-18, -18)
-        self._panel(screen, inner, PAPER, radius=20)
-        if self.modern_phone.handles_page(phone.page):
+        screen.fill(phone_art.PAPER, inner)
+        self._phone_body_max = 0
+        if phone.page == "home":
+            self._phone_back_btn, self._phone_close_btn, self._phone_option_hitboxes = phone_art.home_screen(
+                screen, inner, t, self.progress, view.options, phone.index, self._is_hovered)
+            self._phone_visible_options = len(view.options)
+        elif self.modern_phone.handles_page(phone.page):
             self.modern_phone.reset_for_page(*phone.path[-1])
             cursor_visible = (int(self._pulse_time * 2) % 2) == 0
             self.modern_phone.draw(
-                screen, inner, phone, self.progress, t, self._panel,
+                screen, inner, phone, self.progress, t, self._panel, body_type=self.type,
                 pulse_time=self._pulse_time, cursor_visible=cursor_visible,
             )
-            self._phone_body_max = 0
-            return
-        t.draw(screen, f"{self.progress.minutes%1440//60:02}:{self.progress.minutes%60:02}", (inner.x + 16, inner.y + 10), 13, INK)
-        pygame.draw.rect(screen, "#122c28", (inner.centerx - 38, inner.y + 6, 76, 13), border_radius=7)
-        close_btn = pygame.Rect(inner.right - 64, inner.y + 7, 52, 20)
-        self._phone_close_btn = close_btn
-        draw_close_pill_button(screen, close_btn, t, hovered=self._is_hovered(close_btn))
-        nested = len(phone.path) > 1
-        if nested and close_btn.left - 46 >= inner.centerx + 40:
-            home_btn = pygame.Rect(close_btn.left - 44, inner.y + 7, 40, 20)
-            self._phone_home_btn = home_btn
-            draw_home_pill_button(screen, home_btn, t, hovered=self._is_hovered(home_btn))
-
-        back_btn = pygame.Rect(inner.x + 14, inner.y + 39, 34, 34)
-        self._phone_back_btn = back_btn
-        draw_back_arrow_button(screen, back_btn, hovered=self._is_hovered(back_btn))
-
-        header_x = back_btn.right + 10
-        header_w = max(80, inner.right - 16 - header_x)
-        if view.subtitle:
-            t.draw(screen, t.fit(view.title, header_w, 21), (header_x, inner.y + 36), 21, INK)
-            t.draw(screen, t.fit(view.subtitle, header_w, 13), (header_x, inner.y + 67), 13, "#647b6b")
         else:
-            t.draw(screen, t.fit(view.title, header_w, 21), (header_x, inner.y + 42), 21, INK)
-        pygame.draw.line(screen, "#d4dcce", (inner.x + 16, inner.y + 96), (inner.right - 16, inner.y + 96))
+            self._draw_phone_page(screen, inner, view)
+        phone_art.draw_case(screen, case)
 
-        content = pygame.Rect(inner.x + 16, inner.y + 106, inner.w - 32, max(120, inner.h - 140))
+    def _draw_phone_page(self, screen, inner, view):
+        phone, t = self.phone, self.phone_controls
+        nested = len(phone.path) > 1
+        self._phone_close_btn, self._phone_home_btn = phone_art.status_bar(
+            screen, inner, t, self.progress, self._is_hovered)
+        app = phone.path[1][0] if nested else phone.page
+        self._phone_back_btn, top = phone_art.app_header(
+            screen, inner, t, view.title, view.subtitle, self._is_hovered,
+            symbol=phone_art.PAGE_ICONS.get(app), height=66)
+        content = pygame.Rect(inner.x + 14, top + 10, inner.w - 28, max(120, inner.h - 140))
         options = view.options
 
         opt_line_h = t.scaled_size(16) + 5
         opt_detail_h = t.scaled_size(12) + 5
-        body_line_h = t.scaled_size(16) + max(5, round(7 * t.text_scale))
+        body_line_h = self.type.line_height(16)
 
         def measure_options(card_width):
-            wrapped = [t.wrap(option.label, max(80, card_width - 24 - (43 if option.icon else 0)), 16)[:3]
-                       for option in options]
+            wrapped = []
+            for option in options:
+                extra = 36 if option.badge else (16 if option.unread else 0)
+                text_w = card_width - 24 - (43 if option.icon else 0) - extra
+                wrapped.append(t.wrap(option.label, max(80, text_w), 16)[:3])
             height_each = max([47, *[max(47, len(lines) * opt_line_h + 16 + (opt_detail_h if option.detail else 0))
                                      for option, lines in zip(options, wrapped)]])
             return wrapped, height_each
 
         body_wrap_w = max(80, content.w - 14)
-        body_lines = len(t.wrap(view.body, body_wrap_w, 16)) if view.body else 0
+        body_lines = len(self.type.wrap(view.body, body_wrap_w, 16)) if view.body else 0
         full_body_h = body_lines * body_line_h
         gap = 10 if (body_lines and options) else 0
 
@@ -1590,12 +1591,12 @@ class HUD(HUDMessaging):
             body_overflow = full_body_h > body_height
             hint_h = 16 if (body_overflow and body_height >= 39) else 0
             text_rect = pygame.Rect(content.x, content.y, body_wrap_w if body_overflow else content.w, body_height - hint_h)
-            phone.scroll, maximum = t.paragraph(screen, view.body, text_rect, 16, INK, phone.scroll)
+            phone.scroll, maximum = self.type.paragraph(screen, view.body, text_rect, 16, phone_art.INK, phone.scroll)
             if maximum:
                 visible_lines = max(1, text_rect.h // body_line_h)
                 track = pygame.Rect(content.right - 5, text_rect.y, 5, text_rect.h)
                 self._phone_body_scrollbar = track
-                self._draw_scrollbar(screen, track, phone.scroll, visible_lines, visible_lines + maximum)
+                phone_art.scrollbar(screen, track, phone.scroll, visible_lines, visible_lines + maximum)
                 if hint_h:
                     if phone.scroll < maximum:
                         body_cue = f"▼ 下方尚有內容（滾輪 / 點擊） {phone.scroll+1}/{maximum+1}"
@@ -1604,7 +1605,7 @@ class HUD(HUDMessaging):
                     cue_rect = pygame.Rect(content.x, text_rect.bottom + 1, content.w, hint_h)
                     self._phone_body_cue_rect = cue_rect
                     t.draw(screen, t.fit(body_cue, content.w, 11), (content.x, text_rect.bottom + 2), 11,
-                           "#244d3e" if self._is_hovered(cue_rect) else "#557161")
+                           phone_art.INK if self._is_hovered(cue_rect) else phone_art.MUTED)
             body_bottom = content.y + body_height
         self._phone_body_max = maximum
 
@@ -1637,7 +1638,7 @@ class HUD(HUDMessaging):
                 peek_rect = pygame.Rect(content.x, peek_top, card_w, option_height - 6)
                 self._draw_phone_option(screen, peek_rect, options[end], labels[end], False)
                 fade = pygame.Surface(peek_clip.size, pygame.SRCALPHA)
-                paper_rgb = pygame.Color(PAPER)[:3]
+                paper_rgb = pygame.Color(phone_art.PAPER)[:3]
                 for row in range(peek_clip.h):
                     alpha = round(65 + 175 * (row / max(1, peek_clip.h - 1)))
                     pygame.draw.line(fade, (*paper_rgb, alpha), (0, row), (peek_clip.w - 1, row))
@@ -1648,11 +1649,9 @@ class HUD(HUDMessaging):
                 track_h = max(12, list_limit - 4 - top)
                 track = pygame.Rect(content.right - 5, top, 5, track_h)
                 self._phone_list_scrollbar = track
-                self._draw_scrollbar(screen, track, start, max_visible, len(options))
+                phone_art.scrollbar(screen, track, start, max_visible, len(options))
                 badge = pygame.Rect(content.x, content.bottom - 20, content.w, 20)
                 self._phone_overflow_badge = badge
-                b_hover = self._is_hovered(badge)
-                self._panel(screen, badge, "#d2e2ca" if b_hover else "#dfe8d8", "#8fb384" if b_hover else "#b2c7a7", 6)
                 hidden_below_badges = sum(o.badge for o in options[end:])
                 below_suffix = f"（含 {hidden_below_badges} 未讀）" if hidden_below_badges else ""
                 if hidden_above and hidden_below:
@@ -1661,8 +1660,7 @@ class HUD(HUDMessaging):
                     cue = f"▼ 下方還有 {hidden_below} 項{below_suffix} · 按 S / 滾輪往下 ({phone.index+1}/{len(options)})"
                 else:
                     cue = f"▲ 上方還有 {hidden_above} 項 · 按 W / 滾輪往上 ({phone.index+1}/{len(options)})"
-                cue_img = t.image(t.fit(cue, badge.w - 14, 12), 12, "#294d3f")
-                screen.blit(cue_img, cue_img.get_rect(center=badge.center))
+                phone_art.scroll_hint(screen, badge, t, cue, self._is_hovered(badge))
 
         footer = "W/S 或點擊選擇 · 空白/Enter 確認 · A/Esc 返回"
         if phone.page == "achievements":
@@ -1670,8 +1668,8 @@ class HUD(HUDMessaging):
             footer = "W/S 或滾輪捲動 · A/Esc 返回" if overflow else "A/Esc 返回"
         elif maximum:
             footer = "滾輪捲文 · 空白/Enter 確認 · A/Esc 返回"
-        t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 28), 12, "#657c69")
-        self._phone_home_bar = draw_home_indicator(
+        t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, phone_art.MUTED)
+        self._phone_home_bar = phone_art.draw_home_indicator(
             screen, inner, clickable=nested,
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),
         )
@@ -1681,7 +1679,7 @@ class HUD(HUDMessaging):
 
         Returns whether the wall is taller than the screen and scrolls.
         """
-        phone, t, unlocked = self.phone, self.type, self.progress.achievements
+        phone, t, unlocked = self.phone, self.phone_controls, self.progress.achievements
         columns, gap, pad, scroll_step = 3, 4, 6, 24
         cell_w = (content.w - gap * (columns - 1)) // columns
         text_w = cell_w - 4
@@ -1713,19 +1711,19 @@ class HUD(HUDMessaging):
             if not cell.colliderect(content):
                 continue
             has = achievement.id in unlocked
-            self._panel(screen, cell, "#fbf2d6" if has else "#e6e7de", "#d8b25a" if has else None, 9)
+            self._panel(screen, cell, "#ffefc7" if has else "#e2e9ee", "#d8b25a" if has else None, 9)
             screen.blit(badge_image(achievement.id, has, badge_size), (cell.centerx - badge_size // 2, cell.y + pad))
             y = cell.y + pad + badge_size + 4
-            name = t.image(achievement.name, name_size, INK if has else "#7d8780")
+            name = t.image(achievement.name, name_size, phone_art.INK if has else "#506078")
             screen.blit(name, name.get_rect(midtop=(cell.centerx, y)))
             for line_index, line in enumerate(lines):
-                detail = t.image(line, 11, "#657c69" if has else "#9aa29b")
+                detail = t.image(line, 11, "#775630" if has else "#5b7086")
                 screen.blit(detail, detail.get_rect(midtop=(cell.centerx, y + name_h + line_index * detail_h)))
         screen.set_clip(old_clip)
         if overflow:
             track = pygame.Rect(content.right + 5, content.y, 5, content.h)
             self._phone_body_scrollbar = track
-            self._draw_scrollbar(screen, track, offset, content.h, content.h + overflow)
+            phone_art.scrollbar(screen, track, offset, content.h, content.h + overflow)
         return overflow > 0
 
     def draw_speech_dialog(self, screen):
@@ -1757,10 +1755,9 @@ class HUD(HUDMessaging):
 
         # Left pixel-art portrait inside a crisp square frame.
         p_rect = pygame.Rect(rect.x + pad, rect.y + (rect.h - p_size) // 2, p_size, p_size)
-        raw_portrait = portrait_image(dialog.portrait or "protagonist")
         inner = p_rect.inflate(-6, -6)
         if inner.w > 0 and inner.h > 0:
-            scaled = pygame.transform.scale(raw_portrait, inner.size)
+            scaled = portrait_image(dialog.portrait or "protagonist", inner.size)
             screen.blit(scaled, inner.topleft)
         pygame.draw.rect(screen, "#160c07", p_rect.inflate(2, 2), 2)
         pygame.draw.rect(screen, "#c8964c", p_rect, 2)

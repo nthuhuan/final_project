@@ -120,7 +120,7 @@ def classroom_npcs(scenes):
             continue
         x0, y0, x1, y1 = bounds
         pos = pygame.Vector2((x0 + x1) / 2 + 1, y1 + 1)
-        npcs.append((pos, npc_sprite("right", variant, seated=True, role="student")))
+        npcs.append((pos, npc_sprite("right", variant)))
     board = next((el for el in room.root.iter() if el.get("data-kind") == "chalkboard"), None)
     screen = next((el for el in room.root.iter() if el.get("data-kind") == "projection-screen"), None)
     if board is not None:
@@ -129,7 +129,7 @@ def classroom_npcs(scenes):
         bh = float(board.get("height"))
         sy_end = float(screen.get("y")) + float(screen.get("height")) if screen is not None else by + bh
         teacher_pos = pygame.Vector2(bx - 28, (by + sy_end) / 2)
-        npcs.append((teacher_pos, npc_sprite("left", 0, seated=False, role="teacher")))
+        npcs.append((teacher_pos, npc_sprite("left", role="teacher")))
     return npcs
 LECTURE = (
     ("第一堂課說明", "老師：歡迎來到第一堂中文課。今天先說明上課規則、作業評量與加簽方式。還沒選上、想要加簽的同學，也可以先旁聽今天的說明，再依程序提出申請。"),

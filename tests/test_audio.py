@@ -26,6 +26,46 @@ class AudioTests(unittest.TestCase):
         self.addCleanup(pygame.mixer.music.set_volume, pygame.mixer.music.get_volume())
         audio.set_music_volume_percent(80)
 
+    @patch("nthu_quest.audio.play_sfx")
+    def test_phone_buttons_click_once_and_empty_space_and_scroll_are_silent(self, play):
+        ui = HUD(Progress())
+        screen = pygame.Surface((640, 480))
+        ui.draw(screen, "校園", None, pygame.Vector2(100, 100), None)
+
+        def click(rect):
+            play.reset_mock()
+            self.assertTrue(ui.handle_mouse_down(rect.center))
+            play.assert_called_once_with("action")
+            ui.draw_phone(screen)
+
+        click(ui._hud_phone_btn)
+        click(ui._phone_option_hitboxes[1][0])
+        click(ui.modern_phone._option_hitboxes[0][0])
+        click(ui.modern_phone._option_hitboxes[0][0])
+        click(ui.modern_phone._home_btn)
+        click(ui._phone_option_hitboxes[4][0])
+        play.reset_mock()
+        ui.handle_mouse_down(ui._phone_list_scrollbar.center)
+        ui.handle_mouse_up()
+        ui.phone_wheel(-1)
+        ui.handle_mouse_down(ui._phone_rect.topleft)
+        play.assert_not_called()
+        click(ui._phone_back_btn)
+        click(ui._phone_close_btn)
+
+    @patch("nthu_quest.audio.play_sfx")
+    def test_email_click_sound_requires_an_actual_submission(self, play):
+        ui = HUD(Progress())
+        ui.composer.open_email(lambda subject, body: None)
+        screen = pygame.Surface((1200, 820))
+        ui.composer.draw(screen, ui.type, ui._panel)
+        send = ui.composer._send_btn.center
+        ui.handle_mouse_down(send)
+        play.assert_not_called()
+        ui.handle_text_input("老師您好")
+        ui.handle_mouse_down(send)
+        play.assert_called_once_with("action")
+
     def test_bundled_sounds_decode_and_alarm_matches_the_flash(self):
         for name, (_, path, _) in audio._EFFECTS.items():
             sound = pygame.mixer.Sound(str(path))

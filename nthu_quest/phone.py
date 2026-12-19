@@ -8,6 +8,11 @@ from .dorm import RepairDraft
 from .profile import PROTAGONIST
 
 
+# Indices into the home options, shared by keyboard navigation and hitboxes.
+HOME_ROWS = ((0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10))
+MAIL_TEMPLATE_PAGES = ("compose", "mail_field", "mail_preview")
+
+
 ARTICLES = {
     "repair": ("宿舍燈具報修", "住宿服務 / 學生宿舍修繕系統",
                "寢室校方燈具故障，可在學生宿舍修繕系統申請，不強制登入。\n\n填寫主角學號、姓名與 Email，再填住宿地點：一二區 → 禮齋 → 禮齋 → 103 室 → 2 床。需修繕之地點可勾同住宿地點。\n\n本次選照明 → 日光燈，清楚說明開關開啟仍未亮；照片為選填。詳閱寢室陪同維修條款，確認同意，輸入驗證碼後送出。\n\n取得案件編號即完成報修，仍須等候派工維修。可用學號或案件編號查詢進度。"),
@@ -57,6 +62,7 @@ class Phone:
         self.opened = False
         self.path = [("home", None)]
         self.indices = {}
+        self._dock_center_column = 1
         self.list_offsets = {}
         self.scroll = 0
         self.exam = None
@@ -72,8 +78,21 @@ class Phone:
         self.repair_draft = RepairDraft()
 
     @property
+    def llm_configured(self):
+        return bool(self.user_settings is not None and self.user_settings.llm_configured)
+
+    @property
     def llm_enabled(self):
         return bool(self.user_settings is not None and self.user_settings.llm_enabled)
+
+    @property
+    def llm_notice(self):
+        status = self.user_settings.llm_status if self.user_settings is not None else "offline"
+        if status in ("untested", "testing"):
+            return "正在測試 AI 連線與模型…"
+        if status == "failed":
+            return "AI 測試失敗，請到設定檢查模型或重試"
+        return ""
 
     def _open_settings(self):
         if self._on_open_settings is not None:
@@ -83,9 +102,21 @@ class Phone:
         if self._on_open_chat_input is not None:
             self._on_open_chat_input(room)
 
-    def _open_free_email(self):
-        if self._on_open_free_email is not None:
-            self._on_open_free_email()
+    def _compose_option(self, verdict=None):
+        """Offer exactly one writing mode, including when replying to a rejection."""
+        if not self.llm_configured:
+            label = "修改並重新寄送" if verdict else "撰寫加簽 Email"
+            detail = "原有草稿和寄件紀錄都會保留" if verdict else "填妥後先預覽，再確認寄出"
+            return Option(label, lambda: self.go("compose"), detail, "郵")
+        if not self.llm_enabled:
+            failed = self.user_settings.llm_status == "failed"
+            detail = "測試失敗，點此檢查 API 設定" if failed else "正在測試模型，點此查看連線狀態"
+            return Option("撰寫加簽 Email", self._open_settings, detail, "郵")
+        label, detail = {
+            "impolite": ("重新寫信道歉並申請", "重新用有禮貌的語氣寫信給教授"),
+            "incomplete": ("回信補充缺少資訊", "只需補充漏掉的資訊，已給過的不用重寫"),
+        }.get(verdict, ("撰寫加簽 Email", "自行輸入主旨與內文，由教授審核回覆"))
+        return Option(label, self._on_open_free_email or self._open_settings, detail, "郵")
 
     def _room_busy(self, room):
         return bool(self._is_room_busy is not None and self._is_room_busy(room))
@@ -156,7 +187,21 @@ class Phone:
         self.indices[key] = max(lo, min(hi, idx))
         return new_offset
 
+    def sync_email_mode(self):
+        # Closing the phone with T preserves the page stack. Leave any old
+        # template open in the background only while the player is offline.
+        if self.llm_configured:
+            for i, (page, _) in enumerate(self.path):
+                if page in MAIL_TEMPLATE_PAGES:
+                    del self.path[i:]
+                    if self.page not in ("email", "mail_reply"):
+                        self.go("email")
+                    self.scroll = 0
+                    break
+
     def go(self, page, key=None):
+        if self.llm_configured and page in MAIL_TEMPLATE_PAGES:
+            page, key = "email", None
         if page == "article" and key in ARTICLES:
             self._mark_read(key)
         if page == "wait":
@@ -181,6 +226,27 @@ class Phone:
     def go_home(self):
         self.path = [("home", None)]
         self.scroll = 0
+
+    @property
+    def left_goes_back(self):
+        return self.page != "home" or self.index in (row[0] for row in HOME_ROWS)
+
+    def move_home(self, dx, dy):
+        index = self.index
+        row = next(i for i, items in enumerate(HOME_ROWS) if index in items)
+        col = HOME_ROWS[row].index(index)
+        if dx:
+            col = max(0, min(col + dx, len(HOME_ROWS[row]) - 1))
+        elif 0 <= row + dy < len(HOME_ROWS):
+            # The two inner columns share the middle dock icon. Up should
+            # return to the same column that Down came from.
+            if row == 1 and dy > 0:
+                self._dock_center_column = 1 if col < 2 else 2
+                col = (0, 1, 1, 2)[col]
+            elif row == 2 and dy < 0:
+                col = (0, self._dock_center_column, 3)[col]
+            row += dy
+        self.indices[self.path[-1]] = HOME_ROWS[row][col]
 
     def move(self, delta):
         options = self.view().options
@@ -336,9 +402,7 @@ class Phone:
                 return PhoneView("Email", "中文課加簽", "我還沒選上中文課，要先去劉炯朗館 125 旁聽第一堂課，聽老師說明上課規則與加簽方式。")
             options = []
             if not enrollment.consent and enrollment.pending_mail is None:
-                options.append(Option("撰寫加簽 Email", lambda: self.go("compose"), "填妥後先預覽，再確認寄出", "郵"))
-                if self.llm_enabled and self._on_open_free_email is not None:
-                    options.append(Option("自由撰寫加簽 Email（AI）", self._open_free_email, "自行輸入主旨與內文，由教授審核回覆", "寫"))
+                options.append(self._compose_option())
             options.extend([
                 Option("教授回覆", lambda: self.go("mail_inbox"), f"保留 {len(enrollment.replies)} 封回信", "訊"),
                 Option("已寄出的信件", lambda: self.go("mail_outbox"), f"保留 {len(enrollment.sent)} 封寄件紀錄", "郵"),
@@ -394,11 +458,8 @@ class Phone:
                 title = "同意加簽"
             else:
                 options = []
-                if self.llm_enabled and self._on_open_free_email is not None:
-                    label = "重新寫信道歉並申請（AI）" if verdict == "impolite" else "回信補充缺少資訊（AI）"
-                    detail = "重新用有禮貌的語氣寫信給教授" if verdict == "impolite" else "只需補充漏掉的資訊，已給過的不用重寫"
-                    options.append(Option(label, self._open_free_email, detail))
-                options.append(Option("修改並重新寄送", lambda: self.go("compose"), "原有草稿和寄件紀錄都會保留"))
+                if not enrollment.consent and enrollment.pending_mail is None:
+                    options.append(self._compose_option(verdict))
                 options.append(Option("查看加簽說明", lambda: self.go("article", "chinese"), "確認信件內容與程序"))
                 title = "態度遭拒" if verdict == "impolite" else "請補充資料"
             return PhoneView(title, TEACHER, reply.body, options)
@@ -572,7 +633,8 @@ class Phone:
                              "停下後按空白鍵可與門、櫃檯、機器互動\n"
                              "B：開啟道具欄，A/D 選物品後按空白鍵出示或交付\n\n"
                              "【手機、個人資料與時間】\n"
-                             "T：開啟／收起手機（W/S 選擇、空白/Enter 確認、A/Esc 返回、底部橫條回首頁）\n"
+                             "T：開啟／收起手機。首頁用 WASD 或方向鍵選圖示，在每排最左側按 A 或 ← 收起。\n"
+                             "空白／Enter 確認。App 內用 W/S 選擇，A／←／Esc 返回，底部橫條回首頁。\n"
                              "P：開啟主角個人資料卡（姓名、學號、系級、學校與宿舍地址）\n"
                              "H：隨時開啟全螢幕操作指南\n"
                              "所有已開始的任務可同時進行，遊戲會自動存檔。")

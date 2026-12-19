@@ -1,6 +1,7 @@
 """Full-screen Settings modal (BGM volume + OpenAI API) and Gmail-style Email composer."""
 import pygame
 
+from .audio import play_click_sfx
 from .course import TEACHER
 from .profile import PROTAGONIST
 from .text_input import TextField, read_clipboard_text, set_ime_input_rect as _set_ime_rect
@@ -46,6 +47,8 @@ class SettingsModal:
         self.status_message = ""
         self.status_ok = True
         self._confirm_clear_key = False
+        if self.settings.llm_status == "failed":
+            self.set_test_status(f"測試失敗：{self.settings.llm_error}", ok=False)
 
     def close(self, *, save=True):
         self.editing = None
@@ -67,6 +70,7 @@ class SettingsModal:
         self.status_message = ""
 
     def _commit_edit(self):
+        previous = self.settings.openai_api_key, self.settings.openai_model
         if self.editing == "api_key":
             self.settings.openai_api_key = self.field.text.strip()
             self.status_message = "已更新 API Key（未填時將使用原本離線流程）。"
@@ -77,6 +81,10 @@ class SettingsModal:
             self.status_ok = True
         self.editing = None
         self.field = None
+        if previous != (self.settings.openai_api_key, self.settings.openai_model):
+            self.settings.reset_llm_check()
+            if self.settings.llm_configured and self._on_test is not None:
+                self._on_test(self.settings)
         if self._on_save is not None:
             self._on_save(self.settings)
 
@@ -117,10 +125,12 @@ class SettingsModal:
         if self._volume_bar_rect is not None and self._volume_bar_rect.inflate(0, 12).collidepoint(pos):
             self.index = 0
             self._set_volume_from_x(pos[0])
+            play_click_sfx()
             return True
         for idx, (key_name, rect) in enumerate(self._row_rects):
             if rect.collidepoint(pos):
                 self.index = idx
+                play_click_sfx()
                 if key_name == "api_key":
                     self._begin_edit("api_key")
                 elif key_name == "model":
@@ -172,6 +182,7 @@ class SettingsModal:
                 return True
             self._confirm_clear_key = False
             self.settings.openai_api_key = ""
+            self.settings.reset_llm_check()
             self.status_message = "已清除 API Key，將使用原本離線流程。"
             self.status_ok = True
             if self._on_save is not None:
@@ -200,7 +211,7 @@ class SettingsModal:
             elif item == "model":
                 self._begin_edit("model")
             elif item == "test":
-                if not self.settings.llm_enabled:
+                if not self.settings.llm_configured:
                     self.set_test_status("尚未填寫 OpenAI API Key，目前為原本離線模式。", False)
                 elif self._on_test is not None:
                     self.set_test_status("正在測試 OpenAI API 連線…", True)
@@ -223,8 +234,16 @@ class SettingsModal:
         panel_fn(screen, rect, PAPER, "#91ad97", 18)
 
         t.draw(screen, t.fit("遊戲設定", rect.w - 56, 25), (rect.x + 28, rect.y + 20), 25, INK)
-        mode_text = "AI 互動模式已啟用（OpenAI）" if self.settings.llm_enabled else "目前為原本離線流程（未填 API Key）"
-        t.draw(screen, t.fit(mode_text, rect.w - 56, 14), (rect.x + 28, rect.y + 54), 14, "#2d6a4f" if self.settings.llm_enabled else MUTED)
+        status = self.settings.llm_status
+        mode_text = {
+            "offline": "目前使用離線流程（未填 API Key）",
+            "untested": "AI 尚未啟用，使用前會自動測試連線",
+            "testing": "正在測試 API Key 和模型，通過後會自動啟用 AI",
+            "failed": "AI 未啟用，請檢查 API Key 或更換模型後重試",
+            "ready": "AI 互動模式已啟用（OpenAI）",
+        }[status]
+        color = {"ready": "#2d6a4f", "failed": "#a4382c"}.get(status, MUTED)
+        t.draw(screen, t.fit(mode_text, rect.w - 56, 14), (rect.x + 28, rect.y + 54), 14, color)
         pygame.draw.line(screen, "#d4dcce", (rect.x + 28, rect.y + 78), (rect.right - 28, rect.y + 78))
 
         rows = [
@@ -333,7 +352,7 @@ class TextComposerModal:
                    provided_info=(), missing_hint=()):
         self.opened = True
         self.mode = "email"
-        self.title = "撰寫新郵件"
+        self.title = "撰寫加簽 Email"
         self.subtitle = f"收件人：{TEACHER} <chinese-prof@nthu.edu.tw>"
         self.fields = [
             ("主旨", TextField(initial_subject, multiline=False, max_length=100)),
@@ -396,9 +415,12 @@ class TextComposerModal:
             return False
         if self._send_btn is not None and self._send_btn.collidepoint(pos):
             self._submit()
+            if not self.opened:
+                play_click_sfx()
             return True
         if self._cancel_btn is not None and self._cancel_btn.collidepoint(pos):
             self.close()
+            play_click_sfx()
             return True
         shift = bool(mod & pygame.KMOD_SHIFT)
         for idx, (rect, font) in enumerate(zip(self._field_rects, self._field_fonts)):
@@ -487,7 +509,7 @@ class TextComposerModal:
         # Top compose header bar (dark NTHU forest green like Gmail compose header)
         header = pygame.Rect(rect.x, rect.y, rect.w, 48)
         pygame.draw.rect(screen, PANEL, header, border_top_left_radius=16, border_top_right_radius=16)
-        t.draw(screen, "新郵件 · 校園信箱", (header.x + 20, header.y + 12), 18, "#f3f1e6")
+        t.draw(screen, self.title, (header.x + 20, header.y + 12), 18, "#f3f1e6")
 
         cancel_btn = pygame.Rect(header.right - 92, header.y + 9, 76, 30)
         self._cancel_btn = cancel_btn
@@ -562,15 +584,15 @@ class TextComposerModal:
         body_inner = body_box.inflate(-18, -14)
         body_font = t.font(16)
         placeholder = (
-            "請輸入給教授的信件內容…（保持基本禮貌，並提供年級、科系、學號、姓名與修課理由即可）"
+            "請向教授說明修課理由，並附上上方的學生資料。"
             if not self.provided_info else
-            "延續先前的對話補充缺少的資訊即可（已提供的項目不用重寫）…"
+            "請補充缺少的資料，已提供的項目不用重寫。"
         )
         body_caret = self.fields[1][1].render(
             screen, body_inner, body_font,
             active=self.active_field == 1,
             text_color=INK,
-            placeholder=placeholder,
+            placeholder=t.fit(placeholder, body_inner.w, 16),
             cursor_visible=cursor_visible,
         )
 

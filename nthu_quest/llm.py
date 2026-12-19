@@ -191,13 +191,17 @@ def call_openai_chat(api_key, model, messages, *, json_mode=True, timeout=DEFAUL
             data = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as err:
         detail = ""
+        error_code = ""
         try:
             err_body = json.loads(err.read().decode("utf-8", errors="ignore"))
             detail = err_body.get("error", {}).get("message", "")
+            error_code = err_body.get("error", {}).get("code", "")
         except Exception:
             detail = ""
         if err.code == 401:
             raise RuntimeError("API Key 無效或未授權（401），請檢查設定。") from err
+        if err.code == 404 or error_code == "model_not_found":
+            raise RuntimeError("找不到模型或沒有使用權限，請在設定更換模型後重試。") from err
         if err.code == 429:
             raise RuntimeError("API 額度不足或請求過於頻繁（429）。") from err
         raise RuntimeError(f"OpenAI API 錯誤（HTTP {err.code}）{('：' + detail) if detail else ''}") from err
@@ -394,7 +398,9 @@ class LLMManager:
                 json_mode=True,
                 timeout=30.0,
             )
-            _extract_json(raw)
+            result = _extract_json(raw)
+            if not isinstance(result, dict) or result.get("ok") is not True:
+                raise ValueError("模型未正確回應測試，請確認模型支援 JSON 回覆。")
             return f"連線成功（模型：{model}）"
 
         def finish(value, error):

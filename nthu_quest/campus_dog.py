@@ -1,12 +1,12 @@
 """A campus dog that wanders the authored ground paths between junctions."""
 from collections import deque
-from functools import lru_cache
 from random import Random
 
 import pygame
 
 from .achievements import WOOF_WOOF
 from .places import NEARBY
+from .player_art import character_frame
 from .road_navigation import BRIDGE_PATH
 
 
@@ -83,32 +83,10 @@ class CampusDog:
             progress.unlock_achievement(WOOF_WOOF)
 
     def render(self):
-        return _dog_sprite(self.left, int(self.time * 9) % 4, self.pause > 0)
-
-
-@lru_cache(maxsize=16)
-def _dog_sprite(left, frame, idle):
-    """Floppy ears, white socks and the red collar from the badge."""
-    dog = pygame.Surface((21, 14), pygame.SRCALPHA)
-    colors = {"#": "#372936", "b": "#87462d", "t": "#ca763b", "g": "#f1ad58",
-              "w": "#fff1ce", "r": "#df4839", "y": "#ffdb64"}
-    stride = 0 if idle else (0, 1, 0, -1)[frame]
-    bob = int(bool(stride))
-
-    def paint(x, y, rows):
-        for j, row in enumerate(rows):
-            for i, pixel in enumerate(row):
-                if pixel != ".":
-                    dog.set_at((x + i, y + j), colors[pixel])
-
-    # Opposing pairs of legs, with the far pair in shadow.
-    for x in (7 + stride, 12 - stride):
-        paint(x, 10 - bob, ("###", "#b#", "#t#", "###"))
-    for x in (4 - stride, 10 + stride):
-        paint(x, 10, ("#tt#", "#gt#", "#ww#", ".###"))
-    paint(0, 3 + (0, 1, 2, 1)[frame], (".##...", "#ww#..", "#gt#..", ".#gt##", "..#tt#"))
-    paint(3, 5 - bob, ("..#######....", ".#ggggggg##..", "#gttttttttr#.",
-                        "#gttttttttry#", "#tttttttttww#", ".#ttwwwwwww#.", "..##.####w#.."))
-    paint(10, 1 - bob, ("..######...", ".#tggggg#..", "#bbtgggg#..", "#bbbtg#g#..",
-                         "#bbbtg#g###", "#bbbtgwwww#", ".##btwww##.", "..#rrr###..", "..##ry#...."))
-    return pygame.transform.flip(dog, True, False) if left else dog
+        idle = self.pause > 0
+        tick = int(self.time * 9)
+        frame = tick % 4
+        # The third idle frame blinks. Keep wagging without blinking every cycle.
+        if idle and frame == 2 and tick % 28 != 2:
+            frame = 0
+        return character_frame("dog", frame, int(idle), flip=self.left)
