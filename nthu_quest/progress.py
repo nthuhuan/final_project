@@ -9,6 +9,7 @@ from .student_card import StudentCardMission
 from .dorm import DormRepairMission
 from .profile import PROTAGONIST
 from .achievements import ACHIEVEMENTS
+from .settings import DEFAULT_REAL_SECONDS_PER_GAME_MINUTE
 
 
 # Display order in the phone; every task id in the game comes from here.
@@ -232,6 +233,7 @@ class Progress:
     """Owns world state; tracking a task never enables or disables its actions."""
 
     def __init__(self, first=None, atm=None, notebook=None):
+        self.real_seconds_per_game_minute = DEFAULT_REAL_SECONDS_PER_GAME_MINUTE
         self.first = first if first is not None else FirstQuest()
         self.atm = atm if atm is not None else ATMQuest()
         self.notebook = notebook if notebook is not None else NotebookQuest()
@@ -289,13 +291,29 @@ class Progress:
     def time_label(self):
         return self.clock_label(self.minutes)
 
-    def advance(self, minutes=15):
+    def advance_elapsed(self, seconds):
+        """Consume accumulated real seconds and return the unused fraction of a game minute."""
+        # Avoid losing a tick to floating-point drift when adding frame milliseconds.
+        rate = self.real_seconds_per_game_minute
+        minutes = int(round(seconds / rate, 12))
+        if minutes:
+            self.advance(minutes)
+        return round(seconds - minutes * rate, 9)
+
+    def advance(self, minutes):
         if minutes < 0:
             raise ValueError("遊戲時間不能倒退。")
-        self.minutes += minutes
-        self.english.tick(self)
-        self.enrollment.tick(self)
-        self.card.tick(self)
+        target = self.minutes + minutes
+        # Long frames, offline time and phone rests can cross multiple deadlines.
+        deadlines = (self.english.dispatch_at, self.english.arrival_at,
+                     self.enrollment.reply_at, self.enrollment.review_at,
+                     self.card.loss_at, self.card.ready_at)
+        milestones = {t for t in deadlines if t is not None and self.minutes < t < target}
+        for minute in sorted(milestones) + [target]:
+            self.minutes = minute
+            self.english.tick(self)
+            self.enrollment.tick(self)
+            self.card.tick(self)
 
     def schedule_card_loss(self, delay=None):
         if delay is None:
@@ -542,7 +560,6 @@ class Progress:
     def acknowledge_class(self, scene, expected_segment):
         if not self.first.acknowledge(scene, expected_segment):
             return False
-        self.advance(10)
         if self.first.completed:
             self.activate("notebook")
             self.activate("enrollment")
@@ -579,7 +596,6 @@ class Progress:
             return "這本 60 元喔，你身上現金好像不夠耶。\n（看來得先去郵局 ATM 領錢——已新增 ATM 領錢待辦）"
         self.cash -= 60
         self.notebook.completed = True
-        self.advance(5)
         self.notify("購買筆記本完成", "已支付 60 元，買到了上課用的筆記本。")
         return "收你 60 元，謝謝光臨！筆記本放進你的道具欄囉。"
 
@@ -594,7 +610,6 @@ class Progress:
         self.cash += 500
         self.inventory.add("cash")
         self.atm.completed = True
-        self.advance(5)
         self.notify("ATM 領錢完成", "已取得 500 元現金，可以返回需要現金的地方。")
         if self.resume_after_atm:
             self.tracked = self.resume_after_atm

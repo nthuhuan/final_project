@@ -1,6 +1,7 @@
 """Small, editable map settings, resolved relative to the project directory."""
 import json
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 SETTINGS_PATH = Path(__file__).resolve().parents[1] / "map-settings.json"
@@ -9,6 +10,10 @@ DEFAULT_INDOOR_SCALE = 2.5
 MIN_INDOOR_SCALE = 0.5
 MAX_INDOOR_SCALE = 6.0
 DEFAULT_MOVE_SPEED = 87.75
+DEFAULT_REAL_SECONDS_PER_GAME_MINUTE = 8.0
+DEFAULT_DIALOGUE_CHARS_PER_SECOND = 20.0
+DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS = 0.7
+DEFAULT_SIDESTEP_START_MS = 100
 DEFAULT_PLANE_SPEED = 120.0
 DEFAULT_PLANE_SCALE = 1.0
 DEFAULT_PLANE_START = (1.0, 0.80)
@@ -94,6 +99,40 @@ def load_move_speed(filename=SETTINGS_PATH):
     return _load_positive_number("move_speed", DEFAULT_MOVE_SPEED, filename)
 
 
+def load_real_seconds_per_game_minute(filename=SETTINGS_PATH):
+    return _load_positive_number("real_seconds_per_game_minute", DEFAULT_REAL_SECONDS_PER_GAME_MINUTE, filename)
+
+
+def load_dialogue_chars_per_second(filename=SETTINGS_PATH):
+    return _load_positive_number("dialogue_chars_per_second", DEFAULT_DIALOGUE_CHARS_PER_SECOND, filename)
+
+
+@dataclass(frozen=True)
+class OlooMotion:
+    acceleration_strength: float = 1.0
+    coast_strength: float = 1.0
+    brake_strength: float = 1.0
+    top_speed_multiplier: float = 3.0
+
+
+def load_oloo_motion(filename=SETTINGS_PATH):
+    defaults = OlooMotion()
+    top = _load_positive_number("oloo_top_speed_multiplier", defaults.top_speed_multiplier, filename)
+    if top < 1:
+        raise ValueError(f"地圖設定 {filename} 的 oloo_top_speed_multiplier 不可低於步行速度 1 倍。")
+    return OlooMotion(
+        acceleration_strength=_load_positive_number("oloo_acceleration_strength", defaults.acceleration_strength, filename),
+        coast_strength=_load_positive_number("oloo_coast_strength", defaults.coast_strength, filename),
+        brake_strength=_load_positive_number("oloo_brake_strength", defaults.brake_strength, filename),
+        top_speed_multiplier=top,
+    )
+
+
+def load_oloo_off_road_decel_seconds(filename=SETTINGS_PATH):
+    """Time to slow from top speed to walking speed while riding off road."""
+    return _load_positive_number("oloo_off_road_decel_seconds", DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS, filename)
+
+
 def load_plane_speed(filename=SETTINGS_PATH):
     """Distance on screen in pixels per second, independent of camera zoom."""
     return _load_positive_number("plane_speed", DEFAULT_PLANE_SPEED, filename)
@@ -123,6 +162,14 @@ def load_plane_route(filename=SETTINGS_PATH):
     if start == end:
         raise ValueError(f"地圖設定 {filename} 的 plane_start 和 plane_end 不可相同。")
     return start, end
+
+
+def load_sidestep_start_ms(filename=SETTINGS_PATH):
+    """Start offset within the bundled 745 ms sidestep recording."""
+    value = _load_value("sidestep_start_ms", DEFAULT_SIDESTEP_START_MS, filename)
+    if isinstance(value, bool) or not isinstance(value, (float, int)) or not 0 <= value <= 700:
+        raise ValueError(f"地圖設定 {filename} 的 sidestep_start_ms 必須是 0 到 700 之間的毫秒數。")
+    return float(value)
 
 
 def load_audio_volumes(defaults, filename=SETTINGS_PATH):

@@ -130,6 +130,5 @@ class DormRepairMission:
         self.receipt = RepairReceipt(f"DR-{progress.minutes//1440+1:04}-103", progress.minutes, draft)
         progress.inventory.add("repair_receipt")
         progress.chats.note_repair_submitted()
-        progress.advance(5)
         progress.notify("宿舍報修已受理", "已取得修繕編號與受理回條，燈具仍等待維修；紀錄可在手機與道具欄重看。")
         return self.receipt.render()

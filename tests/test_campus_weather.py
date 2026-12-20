@@ -364,7 +364,7 @@ class AmbientAudioTests(unittest.TestCase):
 
 
 class GameLoopTests(unittest.TestCase):
-    def test_events_unlock_in_the_game_and_pause_when_the_phone_opens(self):
+    def test_phone_keeps_campus_and_audio_running_without_moving_player(self):
         pygame.init()
         self.addCleanup(pygame.init)
         campus = campus_map()
@@ -372,6 +372,11 @@ class GameLoopTests(unittest.TestCase):
                      if campus.can_move(p, p + (4, 0), radius=1))
         wind, plane = gust(), CampusPlane(Random(1))
         wind.update = Mock(wraps=wind.update)
+        wind.apply = Mock(wraps=wind.apply)
+        wind.draw = Mock(wraps=wind.draw)
+        wind.sync_audio = Mock()
+        plane.sync_audio = Mock()
+        dogs = Mock(dogs=[])
         plane.summon = Mock(wraps=plane.summon)
         plane.update = Mock(wraps=plane.update)
         worlds = []
@@ -382,24 +387,32 @@ class GameLoopTests(unittest.TestCase):
                 worlds.append(self)
 
         summon = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F9)
-        events = [[summon], [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)], [summon],
-                  [pygame.event.Event(pygame.QUIT)]]
+        phone = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)
+        events = [[summon], [phone], [summon], [], [phone], [pygame.event.Event(pygame.QUIT)]]
         with patch.object(game, "CampusMap", return_value=campus), \
              patch.object(game, "Progress", RecordingProgress), \
              patch.object(game, "WindGust", return_value=wind), \
              patch.object(game, "CampusPlane", return_value=plane), \
+             patch.object(game.CampusDogs, "spawn", return_value=dogs), \
+             patch.object(game.Oloo, "update_parked") as parked, \
              patch.object(game, "start_background_music", return_value=False), \
              patch.object(pygame.time, "Clock") as clock, \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", side_effect=lambda: defaultdict(bool)), \
-             patch.object(pygame.key, "get_focused", return_value=True):
+             patch.object(pygame.key, "get_focused", side_effect=[True, True, True, False, True, True]):
             clock.return_value.tick.return_value = 16
             game.main(["--scene", "campus", "--at", str(start.x), str(start.y), "--no-card-loss"])
         self.assertTrue({"strong_wind", "hawaii_jet"} <= worlds[-1].achievements)
         plane.summon.assert_called_once()
+        self.assertEqual(wind.apply.call_count, 2)
+        self.assertEqual(wind.draw.call_count, 5)
+        self.assertEqual(dogs.update.call_count, 5)
+        self.assertEqual(parked.call_count, 5)
         for event in (wind, plane):
+            active = [True, True, True, False, True, True]
             self.assertEqual([c.kwargs["enabled"] for c in event.update.call_args_list],
-                             [True, False, False, False])
+                             active)
+            self.assertEqual([c.kwargs["audible"] for c in event.sync_audio.call_args_list], active)
 
 
 if __name__ == "__main__":

@@ -157,6 +157,7 @@ class Navigator:
         self._traditional_reason = None
         self._approach_point = None
         self._destination_projections = {}
+        self._scooter_projection = None
 
     def clear(self):
         self.mode = "traditional"
@@ -177,10 +178,17 @@ class Navigator:
             if pygame.Vector2(position).distance_to(spawn) <= 1:
                 preferred = "path149"
                 break
-        key = (id(network), tuple(position), preferred)
+        rental = getattr(s, "oloo", None)
+        # A scooter can be directly underneath the elevated road.
+        level = rental.parked_level if rental and rental.navigation_target and position == rental.parked else None
+        key = (id(network), tuple(position), preferred, level)
+        if level:
+            # A gust can move the destination every frame. Only keep its latest projection.
+            if self._scooter_projection is None or self._scooter_projection[0] != key:
+                self._scooter_projection = (key, network.project(position, level=level))
+            return self._scooter_projection[1]
         if key not in self._destination_projections:
-            self._destination_projections[key] = network.project(
-                position, target=True, preferred_path=preferred)
+            self._destination_projections[key] = network.project(position, target=True, preferred_path=preferred)
         return self._destination_projections[key]
 
     def _plan_road(self, network, start, position):

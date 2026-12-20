@@ -17,7 +17,7 @@ import pygame
 from nthu_quest import game
 from nthu_quest.achievements import ACHIEVEMENTS
 from nthu_quest.badge_art import badge_image, badge_path
-from nthu_quest.campus_dog import CampusDog
+from nthu_quest.campus_dog import CampusDogs
 from nthu_quest.course import CLASS_SCENE, GOOD_MAIL, LECTURE, MailDraft
 from nthu_quest.dorm import CAPTCHA, DESCRIPTION, RESIDENCE, ROOM_SCENE, RepairDraft
 from nthu_quest.hud import HUD
@@ -451,21 +451,49 @@ class SaveTests(unittest.TestCase):
 
     def test_dog_encounter_needs_a_clear_path_on_the_same_level_and_survives_reload(self):
         campus = campus_map()
-        dog = CampusDog.spawn(campus, Random(1))
+        pair = CampusDogs.spawn(campus, Random(1))
+        dog, companion = pair.dogs
         p = Progress()
         near = dog.position + (-11, 7)
-        dog.update(0.1, dog.position + (NEARBY + 1, 0), p)
+        pair.update(0.1, dog.position + (NEARBY + 1, 0), p)
         with patch.object(campus, "elevation", "bridge"):
-            dog.update(0.1, near, p)
+            pair.update(0.1, near, p)
         with patch.object(campus, "can_move", return_value=False):
-            dog.update(0.1, near, p)
+            pair.update(0.1, near, p)
         self.assertFalse(p.achievements)
-        dog.update(0.1, near, p)
+        pair.update(0.1, near, p)
         self.assertEqual(p.achievements, {"woof_woof"})
         loaded = self.reload(p)
         self.assertEqual(loaded.achievements, {"woof_woof"})
-        dog.update(0.1, near, loaded)
+        pair.update(0.1, companion.position, loaded)
         self.assertEqual([n.title for n in loaded.notifications if n.badge], ["解鎖成就：汪汪汪"])
+
+    def test_either_dog_can_greet_the_player(self):
+        campus = campus_map()
+        for index in (0, 1):
+            pair = CampusDogs.spawn(campus, Random(1))
+            dog, other = pair.dogs[index], pair.dogs[1-index]
+            self.assertGreater(dog.position.distance_to(other.position), NEARBY)
+            p = Progress()
+            pair.update(0.1, dog.position, p)
+            self.assertEqual(p.achievements, {"woof_woof"})
+            self.assertGreater(dog.pause, other.pause)
+
+    def test_dogs_take_turns_leading_and_stopping(self):
+        pair = CampusDogs.spawn(campus_map(), Random(1))
+        first, second = pair.dogs
+        p = Progress()
+        leads, stops = set(), set()
+        for _ in range(300):
+            pair.update(0.1, (0, 0), p)
+            gap = first.distance - second.distance
+            if abs(gap) > 10:
+                leads.add(gap > 0)
+            if first.moving != second.moving:
+                stops.add(first.moving)
+            self.assertLess(first.position.distance_to(second.position), 40)
+        self.assertEqual(leads, {True, False})
+        self.assertEqual(stops, {True, False})
 
     def test_dog_wanders_on_walkable_roads_even_when_player_is_on_bridge(self):
         campus = campus_map()
@@ -473,16 +501,18 @@ class SaveTests(unittest.TestCase):
         destinations = []
         with patch.object(campus, "elevation", "bridge"):
             for seed in (0, 1):
-                dog = CampusDog.spawn(campus, Random(seed))
-                start = dog.position.copy()
+                pair = CampusDogs.spawn(campus, Random(seed))
+                start = pair.dogs[0].position.copy()
                 for _ in range(350):
-                    before = dog.position.copy()
-                    dog.update(0.1, (0, 0), p)
-                    self.assertLessEqual(before.distance_to(dog.position), 2.501)
-                    self.assertTrue(campus._stand_at_level(dog.position, 1, "ground"))
+                    before = [dog.position.copy() for dog in pair.dogs]
+                    pair.update(0.1, (0, 0), p)
+                    for pos, dog in zip(before, pair.dogs):
+                        self.assertLessEqual(pos.distance_to(dog.position), 2.501)
+                        self.assertTrue(campus._stand_at_level(dog.position, 1, "ground"))
                     self.assertEqual(campus.elevation, "bridge")
-                self.assertGreater(start.distance_to(dog.position), 100)
-                destinations.append(dog.position)
+                for dog in pair.dogs:
+                    self.assertGreater(start.distance_to(dog.position), 100)
+                destinations.append(pair.dogs[0].position)
         self.assertNotEqual(*destinations)
 
     def test_unlocked_achievements_survive_a_reload_without_a_second_announcement(self):

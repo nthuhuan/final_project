@@ -68,11 +68,13 @@ class CharacterArtTests(unittest.TestCase):
         cast = [npc_sprite(variant=i) for i in range(6)]
         cast.extend([npc_sprite("left", role="teacher"), PlayerArt().render(seated=True)])
         self.assertEqual(len({pixels(actor) for actor in cast}), 8)
-        for idle in (0, 1):
+        for row in range(3):
             for i in range(4):
-                dog = character_frame("dog", i, idle)
-                self.assertGreater(dog.get_bounding_rect().width, 12)
-                self.assertEqual(dog.get_at((0, 0)).a, 0)
+                dogs = [character_frame(name, i, row) for name in ("dog", "dog_spotted")]
+                self.assertNotEqual(pixels(dogs[0]), pixels(dogs[1]))
+                for dog in dogs:
+                    self.assertGreater(dog.get_bounding_rect().width, 12)
+                    self.assertEqual(dog.get_at((0, 0)).a, 0)
         for size in ((48, 48), (142, 142)):
             portraits = [portrait_image(role, size) for role in ROLES]
             self.assertTrue(all(face.get_size() == size for face in portraits))

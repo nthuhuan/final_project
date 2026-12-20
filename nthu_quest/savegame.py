@@ -9,7 +9,7 @@ import time
 
 import pygame
 
-from .achievements import ACHIEVEMENT_IDS
+from .achievements import ACHIEVEMENT_IDS, OLOO_SCOOTER
 from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
 from .places import PLACES
@@ -17,8 +17,6 @@ from .progress import ITEMS, TASK_IDS, Notification
 
 SAVE_PATH = Path(__file__).resolve().parents[1] / "savegame.json"
 SAVE_VERSION = 1
-# Scheme A: 1 real second offline = 1 in-game minute.
-OFFLINE_MINUTES_PER_SECOND = 1.0
 VALID_TASKS = frozenset(TASK_IDS)
 VALID_FACINGS = frozenset({"up", "down", "left", "right"})
 
@@ -80,6 +78,7 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
         "version": SAVE_VERSION,
         "saved_at": float(time.time() if saved_at is None else saved_at),
         "remainder_seconds": max(0.0, float(remainder_seconds)),
+        "oloo": scenes.oloo.dump() if hasattr(scenes, "oloo") else None,
         "player": {
             "scene": scenes.scene,
             "position": [float(scenes.player.position.x), float(scenes.player.position.y)],
@@ -213,30 +212,6 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             "repair_draft": _repair_draft_to_dict(phone.repair_draft),
         },
     }
-
-
-def _advance_offline_chronologically(progress, advance_minutes):
-    """Advance game minutes step-by-step through due events so notification timestamps stay in order."""
-    if advance_minutes <= 0:
-        return
-    target = progress.minutes + advance_minutes
-    while progress.minutes < target:
-        candidates = []
-        e, en, c = progress.english, progress.enrollment, progress.card
-        if e.family == "packing" and e.dispatch_at is not None and progress.minutes < e.dispatch_at <= target:
-            candidates.append(e.dispatch_at)
-        if e.family in {"packing", "shipped"} and e.arrival_at is not None and progress.minutes < e.arrival_at <= target:
-            candidates.append(e.arrival_at)
-        if en.pending_mail is not None and en.reply_at is not None and progress.minutes < en.reply_at <= target:
-            candidates.append(en.reply_at)
-        if en.submitted and not en.approved and en.review_at is not None and progress.minutes < en.review_at <= target:
-            candidates.append(en.review_at)
-        if c.loss_at is not None and not c.lost and progress.minutes < c.loss_at <= target:
-            candidates.append(c.loss_at)
-        if c.paid and not c.ready and c.ready_at is not None and progress.minutes < c.ready_at <= target:
-            candidates.append(c.ready_at)
-        next_step = min(candidates) if candidates else target
-        progress.advance(next_step - progress.minutes)
 
 
 def apply_state(data, scenes, progress, phone, player_art, *, now=None):
@@ -449,13 +424,17 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
             scenes.player._contact_normal = None
             scenes.player._contact_map = None
         scenes.begin_frame()
+    if hasattr(scenes, "oloo"):
+        scenes.oloo.restore(data.get("oloo"), scenes.player, scenes.scene == "campus")
+        if scenes.oloo.riding:
+            progress.unlock_achievement(OLOO_SCOOTER, announce=False)
     facing = player_data.get("facing")
     if facing in VALID_FACINGS:
         player_art.facing = facing
 
     pre_offline_notifications = len(progress.notifications)
 
-    # Advance offline waiting time (1 real second = 1 game minute).
+    # Carry unfinished real seconds across play sessions.
     remainder = max(0.0, float(data.get("remainder_seconds", 0.0)))
     saved_at = data.get("saved_at")
     now_ts = time.time() if now is None else float(now)
@@ -464,16 +443,9 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
             and not isinstance(saved_at, bool)
             and math.isfinite(saved_at)):
         elapsed_seconds = max(0.0, now_ts - float(saved_at)) + remainder
-        total_minutes = elapsed_seconds * OFFLINE_MINUTES_PER_SECOND
-        advance_minutes = int(math.floor(total_minutes))
-        remainder = (total_minutes - advance_minutes) / OFFLINE_MINUTES_PER_SECOND
-        if advance_minutes > 0:
-            _advance_offline_chronologically(progress, advance_minutes)
-        else:
-            # Ensure any event already due at the exact saved minute still triggers.
-            progress.english.tick(progress)
-            progress.enrollment.tick(progress)
-            progress.card.tick(progress)
+        # Trigger events already due at the saved minute before catching up.
+        progress.advance(0)
+        remainder = progress.advance_elapsed(elapsed_seconds)
 
     return remainder, pre_offline_notifications
 

@@ -241,7 +241,6 @@ class EnrollmentMission:
         self.sent.append(SentMail(progress.minutes, draft, missing))
         self.pending_mail = len(self.sent)-1
         self.reply_at = progress.minutes+30
-        progress.advance(5)
         progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
         return "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
 
@@ -262,7 +261,6 @@ class EnrollmentMission:
         mail_index = len(self.sent) - 1
         self.pending_mail = mail_index
         self.reply_at = progress.minutes + 30
-        progress.advance(5)
         progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
         return mail_index, "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
 
@@ -402,7 +400,6 @@ class EnrollmentMission:
         self.submitted = True
         self.reason = reason
         self.review_at = progress.minutes+60
-        progress.advance(5)
         progress.notify("中文課正式加簽已送出", "等待教師審核，稍後請回加簽系統確認結果。")
         return "正式申請已送出，等待教師審核。老師的同意 Email 與申請紀錄都已保留。"
 

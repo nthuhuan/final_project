@@ -165,6 +165,7 @@ class SidestepGameLoopTest(unittest.TestCase):
 
     def test_rapid_five_space_presses_in_game_loop_retrigger_five_times(self):
         triggers = []
+        audio_starts = []
 
         class RecordingPlayer(Player):
             def start_sidestep(self, direction=(0, 0)):
@@ -194,7 +195,7 @@ class SidestepGameLoopTest(unittest.TestCase):
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
              patch.object(game, "play_sfx") as action, \
-             patch.object(game, "play_sidestep_sfx") as play_sfx, \
+             patch.object(game, "play_sidestep_sfx", side_effect=lambda: audio_starts.append(len(triggers))) as play_sfx, \
              patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, s) for s in states]), \
@@ -212,6 +213,7 @@ class SidestepGameLoopTest(unittest.TestCase):
             ],
         )
         self.assertEqual(play_sfx.call_count, 5)
+        self.assertEqual(audio_starts, [0, 1, 2, 3, 4])
         action.assert_not_called()
 
     def test_space_in_phone_modal_does_not_trigger_sidestep(self):

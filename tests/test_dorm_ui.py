@@ -186,7 +186,7 @@ class DormWorldTests(unittest.TestCase):
         self.assertEqual(frames[1][2:], (True, False))
         self.assertEqual(frames[2][2:], (True, True))
         self.assertEqual(frames[4], frames[3])
-        self.assertEqual(record['p'].minutes, 585)
+        self.assertEqual(record['p'].minutes, 540)
         self.assertEqual(record['p'].started, {'campus', 'english', 'repair'})
 
     def test_real_game_confirms_record_freezes_at_ending_and_restarts_from_desk(self):

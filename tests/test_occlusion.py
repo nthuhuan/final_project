@@ -17,6 +17,9 @@ from nthu_quest.art_types import ART_SCALE, Prop
 from nthu_quest.camera import Camera
 from nthu_quest.campus_renderer import CampusRenderer, OCCLUSION_FADE_SECONDS
 from nthu_quest.map_manager import CampusMap
+from nthu_quest.oloo import Oloo
+from nthu_quest.oloo_art import MINT, PUSH_FOOT_Y, pushing_sprite
+from nthu_quest.player_art import PlayerArt
 from nthu_quest.road_navigation import RoadRoute
 from nthu_quest.settings import (
     DEFAULT_OCCLUDER_OPACITY,
@@ -47,6 +50,26 @@ class OccluderTranslucencyTests(unittest.TestCase):
                 encoding="utf-8",
             )
             return CampusMap(path)
+
+    def test_pushing_tucks_scooter_at_building_edge_and_unfolds_in_clear(self):
+        campus = self._scene('<g inkscape:label="buildings"><rect id="house" '
+                             'x="60" y="100" width="260" height="550"/></g>')
+        renderer = CampusRenderer(campus, player_scale=1.4, occluder_opacity=.35)
+        rental = renderer.oloo = Oloo(campus)
+        rental.mode = "pushing"
+        walker = PlayerArt().image
+        normal = renderer._scale_actor(pushing_sprite(walker, "down"))
+        clear = renderer._pushing_actor(walker, (101, 100))
+        self.assertEqual(pygame.image.tobytes(clear, "RGBA"), pygame.image.tobytes(normal, "RGBA"))
+        for x in (82, 82.5, 88):
+            close = renderer._pushing_actor(walker, (x, 100))
+            mint = [(i, j) for i in range(close.get_width()) for j in range(close.get_height())
+                    if close.get_at((i, j)) == pygame.Color(MINT)]
+            self.assertTrue(mint)
+            for i, j in mint:
+                point = ((round(x * ART_SCALE) - close.get_width() // 2 + i) // ART_SCALE,
+                         (100 * ART_SCALE - round(PUSH_FOOT_Y * renderer.player_scale) + j) // ART_SCALE)
+                self.assertFalse(renderer.built_mask.get_at(point))
 
     def test_occluder_opacity_setting_validation(self):
         configured = load_occluder_opacity()

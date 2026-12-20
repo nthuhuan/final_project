@@ -10,6 +10,18 @@ from nthu_quest.progress import Inventory, Progress, Status
 
 
 class ProgressTests(unittest.TestCase):
+    def test_frame_time_accumulates_to_one_minute_and_triggers_due_events(self):
+        p = Progress()
+        p.schedule_card_loss(1)
+        remaining = 0.0
+        for _ in range(499):
+            remaining = p.advance_elapsed(remaining + 0.016)
+        self.assertEqual(p.minutes, 540)
+        self.assertFalse(p.card.lost)
+        self.assertEqual(p.advance_elapsed(remaining + 0.016), 0)
+        self.assertEqual(p.minutes, 541)
+        self.assertTrue(p.card.lost)
+
     def test_items_are_unique_and_selection_survives_other_items_being_removed(self):
         bag = Inventory(("student_card", "bank_card", "transit_card"))
         bag.select("bank_card")
@@ -37,6 +49,7 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(p.tracked, "notebook")
         p.buy_notebook(); p.buy_notebook(); p.withdraw()
         self.assertEqual((p.cash, p.bank), (440, 500))
+        self.assertEqual(p.minutes, 540)
         self.assertIn("notebook", p.inventory)
         self.assertTrue(p.notebook.completed)
 

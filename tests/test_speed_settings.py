@@ -10,12 +10,70 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 import pygame
 from nthu_quest.settings import (
-    DEFAULT_MOVE_SPEED, load_move_speed, load_plane_route, load_plane_scale, load_plane_speed,
+    DEFAULT_MOVE_SPEED, OlooMotion, load_dialogue_chars_per_second, load_move_speed,
+    load_oloo_motion, load_oloo_off_road_decel_seconds,
+    load_plane_route, load_plane_scale, load_plane_speed, load_real_seconds_per_game_minute,
 )
 from nthu_quest.player import Player
 
 
 class SpeedSettingsTests(unittest.TestCase):
+    def test_dialogue_speed_default_override_and_validation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_dialogue_chars_per_second(path), 20)
+            path.write_text('{"dialogue_chars_per_second": 12.5}', encoding="utf-8")
+            self.assertEqual(load_dialogue_chars_per_second(path), 12.5)
+            for value in (0, -1, True, "8", None, math.inf, math.nan):
+                path.write_text(json.dumps({"dialogue_chars_per_second": value}), encoding="utf-8")
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "dialogue_chars_per_second"):
+                    load_dialogue_chars_per_second(path)
+
+    def test_game_clock_default_override_and_validation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_real_seconds_per_game_minute(path), 8)
+            path.write_text("{}", encoding="utf-8")
+            self.assertEqual(load_real_seconds_per_game_minute(path), 8)
+            path.write_text('{"real_seconds_per_game_minute": 2.5}', encoding="utf-8")
+            self.assertEqual(load_real_seconds_per_game_minute(path), 2.5)
+            for value in (0, -1, True, "8", None, math.inf, math.nan):
+                path.write_text(json.dumps({"real_seconds_per_game_minute": value}), encoding="utf-8")
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "real_seconds_per_game_minute"):
+                    load_real_seconds_per_game_minute(path)
+
+    def test_oloo_motion_defaults_independent_overrides_and_validation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_oloo_motion(path), OlooMotion())
+            path.write_text('{"oloo_brake_strength":2.5}', encoding="utf-8-sig")
+            self.assertEqual(load_oloo_motion(path), OlooMotion(brake_strength=2.5))
+            values = {"oloo_acceleration_strength": 2, "oloo_coast_strength": .3,
+                      "oloo_brake_strength": 1.5, "oloo_top_speed_multiplier": 4}
+            path.write_text(json.dumps(values), encoding="utf-8")
+            self.assertEqual(load_oloo_motion(path), OlooMotion(2, .3, 1.5, 4))
+            for key in values:
+                for value in (0, -1, True, "1", None, math.inf, math.nan):
+                    path.write_text(json.dumps({key: value}), encoding="utf-8")
+                    with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, key):
+                        load_oloo_motion(path)
+            path.write_text('{"oloo_top_speed_multiplier":0.9}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "oloo_top_speed_multiplier"):
+                load_oloo_motion(path)
+
+    def test_oloo_off_road_deceleration_settings(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_oloo_off_road_decel_seconds(path), .7)
+            path.write_text("{}", encoding="utf-8")
+            self.assertEqual(load_oloo_off_road_decel_seconds(path), .7)
+            path.write_text('{"oloo_off_road_decel_seconds": 1.4}', encoding="utf-8-sig")
+            self.assertEqual(load_oloo_off_road_decel_seconds(path), 1.4)
+            for value in (0, -1, True, "1", None, math.inf, math.nan):
+                path.write_text(json.dumps({"oloo_off_road_decel_seconds": value}), encoding="utf-8")
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "oloo_off_road_decel_seconds"):
+                    load_oloo_off_road_decel_seconds(path)
+
     def test_speed_setting_legacy_default_and_validation(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "settings.json"

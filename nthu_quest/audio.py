@@ -1,9 +1,11 @@
 """Stream the music and play short, independently retriggerable effects."""
+from array import array
 from pathlib import Path
 import sys
 
 import pygame
 
+from .settings import DEFAULT_SIDESTEP_START_MS
 from .user_settings import DEFAULT_BGM_REFERENCE_GAIN, DEFAULT_BGM_VOLUME_PERCENT, clamp_volume_percent
 
 AUDIO_DIR = Path(__file__).resolve().parents[1] / "assets" / "audio"
@@ -77,7 +79,26 @@ def set_music_volume_percent(percent):
     _sync_effect_volumes()
 
 
-def start_background_music(volume_percent=None, *, volumes=None):
+def _sidestep_from(sound, start_ms):
+    """Trim decoded mixer frames once, preserving the original Ogg file."""
+    rate, bits, channels = pygame.mixer.get_init()
+    skip = round(rate * start_ms / 1000)
+    if skip == 0:
+        return sound
+    raw = sound.get_raw()[skip * channels * (abs(bits) // 8):]
+    if not raw:
+        return sound
+    if bits == -16:
+        # A short ramp prevents a click if the chosen offset cuts a waveform.
+        samples = array("h", raw)
+        frames = min(round(rate * .002), len(samples) // channels)
+        for i in range(frames * channels):
+            samples[i] = round(samples[i] * (i // channels) / frames)
+        raw = samples.tobytes()
+    return pygame.mixer.Sound(buffer=raw)
+
+
+def start_background_music(volume_percent=None, *, volumes=None, sidestep_start_ms=DEFAULT_SIDESTEP_START_MS):
     """Start one continuous loop; audio failures must not prevent playing."""
     global _volume_percent, _muted, _volumes
     _volumes = DEFAULT_AUDIO_VOLUMES if volumes is None else volumes
@@ -89,6 +110,8 @@ def start_background_music(volume_percent=None, *, volumes=None):
     if pygame.mixer.get_init() is None:
         print("無法播放背景音樂：音訊裝置未初始化。", file=sys.stderr)
         return False
+    # Decode once per mixer session, outside the first sidestep frame.
+    _load_sound("sidestep", start_ms=sidestep_start_ms)
     try:
         pygame.mixer.music.load(str(BGM_PATH))
         pygame.mixer.music.set_volume(_gain("bgm"))
@@ -99,11 +122,12 @@ def start_background_music(volume_percent=None, *, volumes=None):
     return True
 
 
-def _load_sound(name):
+def _load_sound(name, *, start_ms=0):
     _, path, _ = _EFFECTS[name]
     if name not in _sounds:
         try:
-            _sounds[name] = pygame.mixer.Sound(str(path))
+            sound = pygame.mixer.Sound(str(path))
+            _sounds[name] = _sidestep_from(sound, start_ms) if name == "sidestep" else sound
         except (pygame.error, OSError) as error:
             _sounds[name] = None
             print(f"無法載入音效 {path.name}：{error}", file=sys.stderr)

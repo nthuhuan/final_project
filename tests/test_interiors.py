@@ -635,6 +635,7 @@ class FoodCourtSceneTests(unittest.TestCase):
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m),
              pygame.event.Event(pygame.WINDOWFOCUSLOST)],
             [pygame.event.Event(pygame.WINDOWFOCUSGAINED),
+             pygame.event.Event(pygame.KEYDOWN, key=pygame.K_m),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_2)],

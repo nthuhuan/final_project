@@ -47,14 +47,15 @@ class WindGust:
                 self.duration = self.remaining = self.rng.uniform(*self.DURATION)
                 self.elapsed = 0.0
 
-    def apply(self, player, campus, progress, dt, direction=(0, 0)):
+    def apply(self, player, campus, progress, dt, direction=(0, 0), *, speed_scale=1.0, drift=None):
         """Combine wind and input before collisions; walls cannot cause alternating pushes."""
         before = player.position.copy()
-        drift = self.direction * player.speed * self.STRENGTH if self.active else pygame.Vector2()
+        if drift is None:
+            drift = self.direction * player.speed * self.STRENGTH if self.active else pygame.Vector2()
         if player.sidestepping:
             player.update_sidestep(dt, campus, drift=drift)
         else:
-            player.move(direction, dt, campus, drift=drift)
+            player.move(direction, dt, campus, drift=drift, speed_scale=speed_scale)
         # A wind entirely blocked by a wall does not count, even if the player
         # walks along that wall. Moving against the wind also counts as being blown.
         if self.active and abs((player.position - before).dot(self.direction)) > 1e-7:

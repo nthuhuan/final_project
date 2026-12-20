@@ -68,7 +68,7 @@ class CourseTests(unittest.TestCase):
         e = p.enrollment; e.course_known = True
         draft = replace(MailDraft(**GOOD_MAIL), introduction="missing", course="unspecified", request="greeting")
         e.send_mail(p, draft)
-        p.advance(24)
+        p.advance(29)
         self.assertFalse(e.replies)
         p.advance(1)
         self.assertFalse(e.consent)
@@ -103,7 +103,7 @@ class CourseTests(unittest.TestCase):
         self.assertEqual(e.review_at, due)
         e.confirm_timetable(p)
         self.assertFalse(e.confirmed)
-        p.advance(54)
+        p.advance(59)
         self.assertFalse(e.approved)
         p.advance(1)
         self.assertTrue(e.approved)

@@ -201,6 +201,16 @@ class Player:
             remaining = delta * (1 - low)
             normal = self._wall_normal(self.position, campus, delta)
             if normal is None:
+                # Moving away from a slanted wall can still hit the next
+                # pixel before clearing the current row. Keep the unblocked
+                # component, still checking the whole path to it.
+                if remaining.x and remaining.y:
+                    for axis in (0, 1):
+                        via = self.position.copy()
+                        via[axis] += remaining[axis]
+                        if can_move_to(via):
+                            commit_position(via)
+                            break
                 self._contact_normal = None
                 break
             self._contact_map, self._contact_normal = campus, normal

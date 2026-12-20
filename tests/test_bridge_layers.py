@@ -19,6 +19,8 @@ from nthu_quest.interior import InteriorMap
 from nthu_quest.map_assets import indoor_map_path
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.navigation import Navigator
+from nthu_quest.campus_weather import WindGust
+from nthu_quest.oloo import Oloo
 from nthu_quest.player import Player
 from nthu_quest.scenes import SceneManager
 from shared_maps import campus_map, interior_map
@@ -80,6 +82,22 @@ class BridgeLayerTests(unittest.TestCase):
             player.move((1, 0), .1, campus)
         self.assertLess(player.position.x, 105)
         self.assertEqual(player.elevation, "bridge")
+
+    def test_parked_scooter_uses_its_own_elevation_in_wind(self):
+        campus = self.campus()
+        campus.oloo_lines = [((20, 20), (40, 20))]
+        rental = Oloo(campus)
+        campus.elevation = "bridge"
+        rental.park(Player((100, 100), radius=1, speed=45))
+        campus.elevation = "ground"
+        wind = WindGust()
+        wind.remaining = 3
+        wind.direction.update(1, 0)
+        for _ in range(10):
+            rental.update_parked(.1, wind)
+        self.assertTrue(100 < rental.parked.x < 105)
+        self.assertEqual(rental.parked_level, "bridge")
+        self.assertEqual(campus.elevation, "ground")
 
     def test_north_gate_enters_bridge_and_exits_to_upper_road(self):
         campus = self.campus()

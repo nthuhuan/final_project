@@ -16,7 +16,7 @@ from nthu_quest import audio
 from nthu_quest.course import AFTER_CLASS_STORY, GOOD_MAIL, MailDraft
 from nthu_quest.hud import HUD
 from nthu_quest.progress import Progress
-from nthu_quest.settings import load_audio_volumes
+from nthu_quest.settings import load_audio_volumes, load_sidestep_start_ms
 
 
 class AudioTests(unittest.TestCase):
@@ -56,6 +56,46 @@ class AudioTests(unittest.TestCase):
         with patch.object(pygame.mixer, "Channel") as channel:
             self.assertTrue(audio.loop_sfx("plane", gain=0.5, pan=0.5))
             channel.return_value.set_volume.assert_called_with(0.05, 0.1)
+
+    def test_sidestep_offset_validation_and_legacy_default(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "map-settings.json"
+            self.assertEqual(load_sidestep_start_ms(path), 100)
+            for value in (0, 85.5, 120, 700):
+                path.write_text(json.dumps({"sidestep_start_ms": value}), encoding="utf-8")
+                self.assertEqual(load_sidestep_start_ms(path), value)
+            for value in (True, "95", -1, 701, float("nan"), None):
+                path.write_text(json.dumps({"sidestep_start_ms": value}), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "sidestep_start_ms"):
+                    load_sidestep_start_ms(path)
+
+    def test_sidestep_offset_skips_whole_frames_only_once_and_preserves_the_tail(self):
+        self.addCleanup(pygame.mixer.music.stop)
+        rate, bits, channels = pygame.mixer.get_init()
+        frame_bytes = abs(bits) // 8 * channels
+        original = pygame.mixer.Sound(str(audio.SIDESTEP_SFX_PATH)).get_raw()
+        for ms in (100, 0, 120.5, 700):
+            audio.start_background_music(80, sidestep_start_ms=ms)
+            sound = audio._sounds["sidestep"]
+            expected = original[round(ms * rate / 1000) * frame_bytes:]
+            actual = sound.get_raw()
+            self.assertEqual(len(actual), len(expected))
+            ramp = round(rate * .002) * frame_bytes if ms else 0
+            self.assertTrue(actual[ramp:] == expected[ramp:])
+            for _ in range(2):
+                self.assertTrue(audio.play_sidestep_sfx())
+                self.assertIs(pygame.mixer.Channel(0).get_sound(), sound)
+
+    def test_sidestep_is_decoded_before_first_input_even_when_muted(self):
+        self.addCleanup(pygame.mixer.music.stop)
+        self.assertTrue(audio.start_background_music(0))
+        self.assertIsNotNone(audio._sounds.get("sidestep"))
+        with patch.object(pygame.mixer, "Sound") as decode:
+            self.assertFalse(audio.play_sidestep_sfx())
+            audio.set_music_volume_percent(80)
+            self.assertTrue(audio.play_sidestep_sfx())
+            self.assertTrue(audio.play_sidestep_sfx())
+            decode.assert_not_called()
 
     def test_silent_music_does_not_disable_effects_or_f8(self):
         self.addCleanup(pygame.mixer.music.stop)
@@ -218,6 +258,18 @@ class AudioTests(unittest.TestCase):
                 ui.draw_speech_dialog(screen)
                 self.assertEqual(ui._speech_box_rect, rect)
                 self.assertEqual(play.call_count, 3)
+
+    @patch("nthu_quest.hud.play_sfx")
+    def test_dialogue_speed_scales_first_character_and_punctuation(self, play):
+        ui = HUD(Progress())
+        for speed in (10, 40):
+            ui.dialogue_chars_per_second = speed
+            ui.present("測試", "甲，乙。丙", kind="speech")
+            for intervals, count in ((0.9, 0), (0.1, 1), (1, 2), (2.3, 2), (0.1, 3),
+                                     (1, 4), (3.9, 4), (0.1, 5)):
+                ui.begin_frame(intervals / speed)
+                self.assertEqual(ui.dialog.revealed, count)
+        self.assertEqual(play.call_count, 6)
 
     def test_skipping_speech_and_event_dialogs_never_play_a_backlog(self):
         ui = HUD(Progress())

@@ -15,6 +15,7 @@ TWO_ONE_SLOPE = Achievement("two_one_slope", "唉呦我去", "從二一坡滑下
 WOOF_WOOF = Achievement("woof_woof", "汪汪汪", "在校園遇到小狗")
 STRONG_WIND = Achievement("strong_wind", "(風)好大受不了啦", "被風吹走")
 HAWAII_JET = Achievement("hawaii_jet", "校長夏威夷專機", "看到高為元的飛機")
+OLOO_SCOOTER = Achievement("oloo_scooter", "我阿嬤都比你快", "騎上 oloo 滑板車")
 
 
 # Display order on the phone's achievement page.
@@ -36,5 +37,6 @@ ACHIEVEMENTS = (
     WOOF_WOOF,
     STRONG_WIND,
     HAWAII_JET,
+    OLOO_SCOOTER,
 )
 ACHIEVEMENT_IDS = frozenset(achievement.id for achievement in ACHIEVEMENTS)

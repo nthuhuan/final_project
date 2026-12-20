@@ -108,7 +108,6 @@ class EnglishMission:
             return "學生證遺失，需要先補發再核對身分領包裹。"
         self.family = "collected"
         progress.inventory.add("ielts_original")
-        progress.advance(5)
         progress.notify("包裹已領取", "取得 IELTS 成績單正本，學生證已歸還。")
         return "身分核對完成，已領到成績單正本；學生證保留在道具欄。"
 
@@ -133,7 +132,6 @@ class EnglishMission:
         progress.inventory.add("ielts_copy")
         progress.inventory.add("english_form")
         self.printed = True
-        progress.advance(5)
         progress.notify("免修文件備齊", "已取得成績單影本與申請單，請到綜二 R206 正式交件。")
         return "已支付 2 元，取得成績單影本及申請單；成績單正本與電子票證已取回。"
 
@@ -158,7 +156,6 @@ class EnglishMission:
         progress.inventory.remove("english_form")
         progress.inventory.add("english_receipt")
         self.accepted = True
-        progress.advance(10)
         progress.notify("英文免修正式受理", "成績單正本與學生證已歸還；申請審查中，受理回條已放入道具欄。")
         return ("承辦人逐一檢核學生證、成績單正本與影本，以及申請單。\n"
                 "申請已正式受理！已繳交影本與申請單，正本與學生證歸還。取得受理回條，目前審查中。")

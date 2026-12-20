@@ -42,7 +42,6 @@ class StudentCardMission:
         self.reported = True
         if p.cash < 200 and not p.atm.completed:
             p.activate("atm")
-        p.advance(5)
         p.notify("學生證已掛失", "原卡已停用。接著到行政大樓自動繳費機繳交 200 元補卡費。")
         return "掛失已正式送出，原學生證停止使用。卡內 0 元，不退費；獨立電子票證仍可使用。"
 
@@ -61,7 +60,6 @@ class StudentCardMission:
             day += 1
         self.ready_at = day*1440+13*60
         p.inventory.add("card_payment_receipt")
-        p.advance(5)
         p.notify("學生證補發費繳費完成", "已支付 200 元，取得繳費收據。新卡預計下一個工作日下午 13:00 可領。")
         return "已支付補卡費 200 元，列印繳費收據。請等下一個工作日下午，再到駐警隊發卡中心領新卡。"
 
@@ -77,7 +75,6 @@ class StudentCardMission:
         self.completed = True
         p.inventory.add("student_card")
         self.blocked.clear()
-        p.advance(5)
         p.notify("學生證已補發", "已領到新學生證，可以繼續入館、領包裹或英文免修交件，已準備的文件不需重做。")
         if p.resume_after_card and p.tracked == "card":
             p.tracked = p.resume_after_card

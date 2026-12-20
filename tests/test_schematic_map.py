@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 
 import pygame
 
-from nthu_quest.camera import Camera
+from nthu_quest.camera import Camera, MapView
 from nthu_quest.map_manager import CampusMap
 from nthu_quest.road_navigation import RoadRoute
 from nthu_quest.schematic_map import CampusSchematicMap
@@ -40,6 +40,47 @@ class SchematicMapTests(unittest.TestCase):
         self.assertFalse(cam.overview)
         self.assertEqual(cam.blend, 0.0)
         self.assertEqual(cam.velocity, 0.0)
+
+    def test_keyboard_and_drag_pan_a_clamped_floor_plan_and_recenter_on_reopen(self):
+        camera = Camera(follow_zoom=6)
+        viewport = pygame.Rect(0, 0, 800, 600)
+        camera.toggle_instant((400, 300))
+        def project():
+            return camera.transform((800, 600), (400, 300), viewport)
+        scale, start = project()
+        self.assertGreater(scale, 1.5)
+        view = camera.map_view
+        view.pan((1, 0), .05, viewport)
+        _, left = project()
+        self.assertAlmostEqual(left.x, start.x - 30)
+        view.mouse(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(100, 100)))
+        view.mouse(pygame.event.Event(pygame.MOUSEMOTION, pos=(130, 120)))
+        view.mouse(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1))
+        view.mouse(pygame.event.Event(pygame.MOUSEMOTION, pos=(200, 200)))
+        self.assertEqual(project()[1], start + (0, 20))
+        for _ in range(100):
+            view.pan((-1, -1), .1, viewport)
+        self.assertEqual(project()[1], (0, 0))
+        camera.toggle_instant()
+        camera.toggle_instant((400, 300))
+        self.assertEqual(project()[1], start)
+
+    def test_floor_wheel_keeps_cursor_on_world_point_and_limits_zoom(self):
+        camera = Camera(follow_zoom=6)
+        camera.toggle_instant((400, 300))
+        viewport = pygame.Rect(0, 0, 800, 600)
+        mouse = pygame.Vector2(500, 310)
+        def scroll(amount):
+            camera.map_view.mouse(pygame.event.Event(pygame.MOUSEWHEEL, y=amount, pos=mouse))
+            return camera.transform((800, 600), (400, 300), viewport)
+        scale, origin = scroll(0)
+        point = (mouse - origin) / scale
+        larger, shifted = scroll(1)
+        self.assertGreater(larger, scale)
+        self.assertEqual(point * larger + shifted, mouse)
+        self.assertAlmostEqual(scroll(-1)[0], scale)
+        self.assertAlmostEqual(scroll(-100)[0], scale / 2)
+        self.assertAlmostEqual(scroll(100)[0], scale * 3)
 
     def test_schematic_map_renders_buildings_roads_player_and_navigation_route(self):
         with TemporaryDirectory() as directory:
@@ -83,6 +124,29 @@ class SchematicMapTests(unittest.TestCase):
             px, py = smap._project_point(player_pos)
             player_color = screen.get_at((round(px), round(py)))
             self.assertEqual(player_color[:3], pygame.Color(CampusSchematicMap.PLAYER_COLOR)[:3])
+
+            view = MapView((150, 150))
+            atlas = smap._map_surface
+            self.assertGreater(atlas.get_height(), viewport.h)
+            for _ in range(30):
+                view.pan((1, 1), .1, viewport)
+            smap.draw(screen, viewport, player_pos, view=view, parked_oloo=(275, 275))
+            self.assertIs(atlas, smap._map_surface)
+            self.assertEqual(smap._project_point((300, 300)), smap._map_rect.bottomright)
+            center = tuple(map(round, smap._project_point((275, 275))))
+            self.assertEqual(screen.get_at(center), pygame.Color(smap.OLOO_COLOR))
+
+            view = MapView((150, 150))
+            cursor = (550, 370)
+            for steps in (1, 2, -10, 10):
+                view.mouse(pygame.event.Event(pygame.MOUSEWHEEL, y=steps, pos=cursor))
+                scale, origin = smap.draw(screen, viewport, (150, 150), view=view, route=route,
+                                          target=target, parked_oloo=(160, 160))
+                self.assertIs(atlas, smap._map_surface)
+                self.assertGreaterEqual(scale, smap._fit)
+                self.assertLessEqual(scale, 6 * smap._fit)
+                self.assertEqual(screen.get_at(tuple(map(round, smap._project_point((150, 150))))),
+                                 pygame.Color(smap.PLAYER_COLOR))
 
             # Resize triggers clean rebuild without error
             resized = pygame.Surface((800, 600))

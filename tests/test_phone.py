@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/".deps"))
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame
-from nthu_quest import phone_art
+from nthu_quest import inventory_art, phone_art
 from nthu_quest.phone import Phone
 from nthu_quest.profile import PROTAGONIST
 from nthu_quest.progress import ITEMS, Progress
@@ -43,6 +43,17 @@ class PhoneTests(unittest.TestCase):
         self.choose(phone, "選擇 IELTS 6.5"); self.choose(phone, "確認送出申請表")
         self.assertTrue(p.english.form_filed)
         self.assertNotIn("查看相關辦理說明", [o.label for o in phone.view().options])
+
+    def test_rest_skips_time_and_preserves_event_timestamps(self):
+        p = Progress()
+        phone = Phone(p)
+        p.schedule_card_loss(15)
+        phone.go("wait")
+        self.choose(phone, "休息一小時")
+        self.assertEqual(p.minutes, 600)
+        self.assertEqual(p.notifications[-1].time, 555)
+        self.choose(phone, "休息三小時")
+        self.assertEqual(p.minutes, 780)
 
     def test_chat_history_and_notification_history_remain_available_after_waiting(self):
         p = Progress(); phone = Phone(p)
@@ -310,6 +321,33 @@ class PhoneTests(unittest.TestCase):
         before_scroll = phone.scroll
         ui.phone_wheel(-1)
         self.assertGreater(phone.scroll, before_scroll)
+
+    def test_inventory_icons_and_controls_fit_at_large_text_scale(self):
+        pygame.init()
+        p = Progress()
+        icons = set()
+        for item in ITEMS:
+            p.inventory.add(item)
+            icon = inventory_art.icon(item, 64)
+            self.assertGreater(icon.get_bounding_rect().width, 0)
+            icons.add(pygame.image.tostring(icon, "RGBA"))
+        self.assertEqual(len(icons), len(ITEMS))
+
+        ui = HUD(p, text_scale=2.5)
+        for size in ((640, 480), (857, 586), (1200, 820)):
+            screen = pygame.Surface(size)
+            for i in range(len(ITEMS)):
+                p.inventory.index = i
+                ui.draw_inventory(screen)
+                self.assertGreaterEqual(ui._bag_rect.top, size[1] // 2)
+                self.assertIn(i, [idx for _, idx in ui._bag_slot_hitboxes])
+                controls = [ui._bag_close_btn, ui._bag_use_btn, ui._bag_overflow_badge,
+                            ui._bag_scrollbar, ui._bag_left_peek, ui._bag_right_peek]
+                controls.extend(rect for rect, _ in ui._bag_slot_hitboxes)
+                controls = [rect for rect in controls if rect is not None]
+                for idx, rect in enumerate(controls):
+                    self.assertTrue(ui._bag_rect.contains(rect))
+                    self.assertEqual(rect.collidelist(controls[:idx]), -1)
 
     def test_inventory_window_uses_lookahead_and_hud_renders_overflow_indicators(self):
         pygame.init()

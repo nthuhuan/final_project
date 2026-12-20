@@ -20,7 +20,7 @@ from nthu_quest.hud import HUD
 from nthu_quest.phone import Phone
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.progress import Progress
-from nthu_quest.savegame import OFFLINE_MINUTES_PER_SECOND, load_game, save_game
+from nthu_quest.savegame import load_game, save_game
 
 
 class _StubMap:
@@ -174,8 +174,7 @@ class SaveGameTests(unittest.TestCase):
         self.assertEqual(phone2.card_refund, "none")
         self.assertEqual(phone2.repair_draft, phone1.repair_draft)
 
-    def test_offline_waiting_completes_parcel_enrollment_and_card_at_one_min_per_second(self):
-        self.assertEqual(OFFLINE_MINUTES_PER_SECOND, 1.0)
+    def test_offline_waiting_completes_parcel_enrollment_and_card_at_eight_seconds_per_minute(self):
         p1 = Progress()
         for i in range(len(LECTURE)):
             p1.acknowledge_class(CLASS_SCENE, i)
@@ -197,8 +196,8 @@ class SaveGameTests(unittest.TestCase):
 
             p2 = Progress()
             ui2 = HUD(p2)
-            # Reopen 90 real seconds later => +90 in-game minutes.
-            loaded, _, pre_count = load_game(save_path, _StubScenes(), p2, ui2.phone, PlayerArt(), now=5090.0)
+            # Reopen 720 real seconds later => +90 in-game minutes.
+            loaded, _, pre_count = load_game(save_path, _StubScenes(), p2, ui2.phone, PlayerArt(), now=5720.0)
             ui2._notification_count = pre_count
             with patch("nthu_quest.hud.play_sfx") as play:
                 ui2.begin_frame(0.016)
@@ -247,7 +246,7 @@ class SaveGameTests(unittest.TestCase):
         p1.activate("atm")
         p1.withdraw()
         p1.card.pay(p1)  # ready_at = next workday 13:00
-        needed_seconds = p1.card.ready_at - p1.minutes
+        needed_seconds = (p1.card.ready_at - p1.minutes) * 8
 
         with TemporaryDirectory() as tmp:
             save_path = Path(tmp) / "savegame.json"
@@ -263,7 +262,7 @@ class SaveGameTests(unittest.TestCase):
         p1 = Progress()
         with TemporaryDirectory() as tmp:
             save_path = Path(tmp) / "savegame.json"
-            # Two 0.6s offline spans should accumulate into 1 full game minute.
+            # 0.6s + 7.6s should accumulate into 1 full game minute with 0.2s left.
             save_game(save_path, _StubScenes(), p1, Phone(p1), PlayerArt(), saved_at=200.0)
             p2 = Progress()
             _, rem, _ = load_game(save_path, _StubScenes(), p2, Phone(p2), PlayerArt(), now=200.6)
@@ -271,7 +270,7 @@ class SaveGameTests(unittest.TestCase):
             self.assertAlmostEqual(rem, 0.6, places=5)
             save_game(save_path, _StubScenes(), p2, Phone(p2), PlayerArt(), saved_at=300.0, remainder_seconds=rem)
             p3 = Progress()
-            _, rem2, _ = load_game(save_path, _StubScenes(), p3, Phone(p3), PlayerArt(), now=300.6)
+            _, rem2, _ = load_game(save_path, _StubScenes(), p3, Phone(p3), PlayerArt(), now=307.6)
             self.assertEqual(p3.minutes, p1.minutes + 1)
             self.assertAlmostEqual(rem2, 0.2, places=5)
 
@@ -378,7 +377,7 @@ class SaveGameTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             save_path = Path(tmp) / "savegame.json"
             # First session: open game, trigger family shipping + schedule card loss, then quit at t=1000.
-            def run_session(argv, now_ts, mutate=None):
+            def run_session(argv, now_ts, mutate=None, frame_ms=0, rate=8.0):
                 frame = 0
 
                 def events():
@@ -390,6 +389,8 @@ class SaveGameTests(unittest.TestCase):
                     return [pygame.event.Event(pygame.QUIT)]
 
                 with patch.object(sys, "argv", argv), \
+                     patch.object(game, "load_real_seconds_per_game_minute", return_value=rate), \
+                     patch.object(pygame.time, "Clock", return_value=Mock(tick=lambda fps: frame_ms)), \
                      patch.object(game, "INDOOR_SCENES", ()), \
                      patch.object(game, "CampusMap", return_value=StubCampus()), \
                      patch.object(game, "InteriorMap", return_value=Mock()), \
@@ -409,21 +410,26 @@ class SaveGameTests(unittest.TestCase):
                 p.english.send_address(p)
                 p.card.loss_at = p.minutes + 40
 
-            run_session(["main.py", "--save-file", str(save_path)], 1000.0, mutate=start_waits)
+            run_session(["main.py", "--save-file", str(save_path)], 1000.0, mutate=start_waits, frame_ms=2500)
             self.assertTrue(save_path.is_file())
+            self.assertEqual(json.loads(save_path.read_text(encoding="utf-8"))["remainder_seconds"], 5)
 
-            # Second session 85s later: parcel arrived (+80) and scheduled card loss (+40) triggered!
-            run_session(["main.py", "--save-file", str(save_path)], 1085.0)
+            # 5 seconds in play + 675 offline make 85 game minutes.
+            run_session(["main.py", "--save-file", str(save_path)], 1675.0)
             resumed = captured[-1]
             self.assertEqual(resumed.english.family, "arrived")
             self.assertTrue(resumed.card.lost)
             self.assertEqual(resumed.minutes, 540 + 85)
 
             # Third session with --new-game ignores existing save.
-            run_session(["main.py", "--save-file", str(save_path), "--new-game"], 1100.0)
+            run_session(["main.py", "--save-file", str(save_path), "--new-game"], 1700.0)
             fresh = captured[-1]
             self.assertEqual(fresh.english.family, "new")
             self.assertEqual(fresh.minutes, 540)
+
+            # A custom 2s rate applies both to the 3s offline and the 1s live frame.
+            run_session(["main.py", "--save-file", str(save_path)], 1703.0, frame_ms=1000, rate=2)
+            self.assertEqual(captured[-1].minutes, 542)
 
 
 if __name__ == "__main__":

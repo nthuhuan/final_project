@@ -130,6 +130,22 @@ def _transform(points, matrix):
              (matrix.b*p.x + matrix.d*p.y + matrix.f)*SCALE) for p in points]
 
 
+def _oloo_lines(root):
+    """Only single, open straight lines in the station layer describe parking rows."""
+    for layer in root.findall("{*}g"):
+        if layer.get("id") != "campus-oloo" and layer.get(LABEL) != "oloo 站點":
+            continue
+        for element, style, matrix, _ in _elements(layer, transform=root.get("transform", "")):
+            tag = element.tag.rsplit("}", 1)[-1]
+            if tag not in ("path", "line", "polyline") or style["stroke"] == "none":
+                continue
+            _, _, lines = _geometry(element, style, matrix, construction=True)
+            if len(lines) == 1:
+                points, closed = lines[0]
+                if not closed and len(points) == 2:
+                    yield tuple(points)
+
+
 def _stroke_polygons(subpaths, width, style, resolution):
     """Outline strokes before transforming, including rotated/nonuniform scales."""
     half = width / 2
@@ -243,6 +259,15 @@ def _geometry(element, style, matrix, construction=False, stroke_only=False):
     return fills, strokes, lines
 
 
+def _close_road_pinholes(mask):
+    """Fill only single pixels surrounded by road on all four sides."""
+    neighbors = pygame.Mask(mask.get_size())
+    neighbors.draw(mask, (1, 0))
+    for offset in ((-1, 0), (0, 1), (0, -1)):
+        neighbors = neighbors.overlap_mask(mask, offset)
+    mask.draw(neighbors, (0, 0))
+
+
 def _paint(surface, mask, bounds, color, opacity):
     color = Color(color)
     rgba = (color.red, color.green, color.blue, round(color.alpha*opacity))
@@ -279,6 +304,7 @@ class CampusMap:
         if len(viewbox) != 4 or viewbox[:2] != [0, 0] or min(viewbox[2:]) <= 0:
             raise ValueError("This map loader expects a positive viewBox starting at 0,0.")
         self.size = (round(viewbox[2] * SCALE), round(viewbox[3] * SCALE))
+        self.oloo_lines = tuple(_oloo_lines(root))
         self.checkpoints = read_checkpoints(root, self.size, "互動點")
         self.surface = pygame.Surface(self.size)
         self.surface.fill("white")
@@ -327,6 +353,10 @@ class CampusMap:
                 stroke = _fill_mask(strokes, bounds, union=True)
                 mask = fill.copy()
                 mask.draw(stroke, (0, 0))
+                if kind == "road":
+                    # Diagonal raster seams can otherwise snag a collision
+                    # disk. Apply before barriers and construction exclusions.
+                    _close_road_pinholes(mask)
                 identifier = element.get("id", "")
                 bridge_rail = kind == BARRIERS and identifier in BRIDGE_RAILS
                 bridge_deck = kind == "小徑" and identifier == BRIDGE_PATH

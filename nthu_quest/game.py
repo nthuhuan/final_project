@@ -7,6 +7,7 @@ import sys
 
 import pygame
 
+from .achievements import OLOO_SCOOTER
 from .ui_common import cjk_font_path
 from .audio import (
     DEFAULT_AUDIO_VOLUMES, play_sfx, play_sidestep_sfx, set_music_volume_percent,
@@ -18,23 +19,30 @@ from .player import Player
 from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .camera import Camera
 from .places import PlaceWatcher
-from .campus_dog import CampusDog
+from .campus_dog import CampusDogs
 from .campus_weather import CampusPlane, WindGust
 from .slope import SlopeSlide
 from .campus_renderer import CampusRenderer
 from .interior import InteriorMap, IndoorRenderer
 from .player_art import PlayerArt
+from .oloo import Oloo
+from .oloo_art import riding_sprite
 from .scenes import INDOOR_SCENES, SceneManager
 from .schematic_map import CampusSchematicMap
 from .settings import (
     load_audio_volumes,
+    load_dialogue_chars_per_second,
     load_indoor_scale,
     load_move_speed,
+    load_oloo_motion,
+    load_oloo_off_road_decel_seconds,
     load_occluder_opacity,
     load_plane_route,
     load_plane_scale,
     load_plane_speed,
     load_player_scale,
+    load_real_seconds_per_game_minute,
+    load_sidestep_start_ms,
     load_text_scale,
     load_ui_scale,
 )
@@ -294,15 +302,22 @@ def _run(argv):
         enable_windows_dpi_awareness()
         os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
         os.environ.setdefault("SDL_IME_SHOW_UI", "1")
+    # Request ~5.8 ms mixer blocks at 44.1 kHz before SDL opens the device.
+    pygame.mixer.pre_init(buffer=256)
     pygame.init()
     try:
         ui_scale = load_ui_scale()
         text_scale = load_text_scale()
         player_scale = load_player_scale()
+        seconds_per_minute = load_real_seconds_per_game_minute()
+        dialogue_speed = load_dialogue_chars_per_second()
+        oloo_motion = load_oloo_motion()
+        oloo_decel_seconds = load_oloo_off_road_decel_seconds()
         plane_speed = load_plane_speed()
         plane_scale = load_plane_scale()
         plane_start, plane_end = load_plane_route()
         audio_volumes = load_audio_volumes(DEFAULT_AUDIO_VOLUMES)
+        sidestep_start_ms = load_sidestep_start_ms()
         occluder_opacity = load_occluder_opacity()
         load_indoor_scale()
     except (ValueError, OSError, KeyError) as error:
@@ -346,6 +361,8 @@ def _run(argv):
         scenes.reset()
         report_loading("正在初始化場景畫面", "建立校園繪圖引擎")
         renderer = CampusRenderer(campus)
+        oloo = scenes.oloo = renderer.oloo = Oloo(
+            campus, motion=oloo_motion, off_road_decel_seconds=oloo_decel_seconds)
         renderer.player_scale = player_scale
         renderer.occluder_opacity = occluder_opacity
         indoor_items = list({"foodcourt-1f": interior, **interiors}.items())
@@ -381,11 +398,12 @@ def _run(argv):
             raise SystemExit("預覽座標必須是有限數字。")
         player.position.update(args.at)
     if args.overview:
-        scenes.camera.toggle_instant()
+        scenes.camera.toggle_instant(player.position)
 
     # Offline render previews must never use a player's saved API credentials.
     user_settings = UserSettings() if args.smoke_test else load_user_settings()
     progress = Progress(FirstQuest(), ATMQuest(), NotebookQuest())
+    progress.real_seconds_per_game_minute = seconds_per_minute
 
     def persist_user_settings(settings_obj):
         try:
@@ -394,6 +412,8 @@ def _run(argv):
             pass
 
     ui = HUD(progress)
+    ui.dialogue_chars_per_second = dialogue_speed
+    ui.oloo = oloo
     ui.set_ui_scale(ui_scale)
     ui.set_text_scale(text_scale)
     ui.configure_settings(
@@ -408,9 +428,9 @@ def _run(argv):
     save_path = args.save_file if args.save_file is not None else SAVE_PATH
     save_enabled = args.save_file is not None or not dev_flags
     loaded_save = False
-    offline_remainder = 0.0
+    remainder_seconds = 0.0
     if save_enabled and not args.new_game:
-        loaded_save, offline_remainder, pre_offline_notes = load_game(
+        loaded_save, remainder_seconds, pre_offline_notes = load_game(
             save_path, scenes, progress, ui.phone, player_art)
         if loaded_save:
             ui._notification_count = pre_offline_notes
@@ -450,7 +470,7 @@ def _run(argv):
     ui.on_use_item = world.use_item
     places = PlaceWatcher(campus)
     slope = SlopeSlide(campus)
-    dog = CampusDog.spawn(campus)
+    campus_dogs = CampusDogs.spawn(campus)
     wind = WindGust()
     plane = CampusPlane(speed=plane_speed, scale=plane_scale, start=plane_start, end=plane_end)
     class_npcs = classroom_npcs(scenes) if CLASS_SCENE in indoor_renderers else []
@@ -469,12 +489,12 @@ def _run(argv):
             return
         try:
             save_game(save_path, scenes, progress, ui.phone, player_art,
-                      remainder_seconds=offline_remainder)
+                      remainder_seconds=remainder_seconds)
         except OSError:
             pass
 
     music_available = not args.smoke_test and start_background_music(
-        user_settings.bgm_volume_percent, volumes=audio_volumes
+        user_settings.bgm_volume_percent, volumes=audio_volumes, sidestep_start_ms=sidestep_start_ms
     )
     text_input_enabled = False
 
@@ -491,15 +511,31 @@ def _run(argv):
                 pygame.key.set_repeat(0)
 
     def scene_switched(origin):
-        """Every portal, elevator or stair trip costs 15 game minutes."""
         player_art.cancel_sidestep(clear_afterimages=True)
         world.on_scene_changed(origin)
-        progress.advance(15)
         if not ui.modal:
             world.on_scene_entered()
 
+    def before_travel(scene, checkpoint):
+        if oloo.riding or not world.before_travel(scene, checkpoint):
+            return False
+        if oloo.pushing:
+            oloo.park(player)
+        return True
+
+    def scooter_action():
+        nonlocal save_dirty
+        if not oloo.space(player):
+            return False
+        if oloo.pushing:
+            oloo.facing = player_art.facing
+        save_dirty = True
+        return True
+
     while running:
         dt = clock.tick(60)/1000
+        if not progress.finished:
+            remainder_seconds = progress.advance_elapsed(remainder_seconds + dt)
         autosave_timer += dt
         scenes.begin_frame()
         ui.begin_frame(dt)
@@ -510,6 +546,7 @@ def _run(argv):
         # Pump SDL first, then use one movement snapshot for Space and walking.
         events = pygame.event.get()
         keys = pygame.key.get_pressed()
+        braking = keys[pygame.K_SPACE]
         movement = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                     int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
         for event in events:
@@ -531,8 +568,14 @@ def _run(argv):
                 else:
                     pygame.key.stop_text_input()
             elif event.type == pygame.WINDOWFOCUSLOST:
+                if scenes.camera.map_view:
+                    scenes.camera.map_view.drag_start = None
                 scenes.focus_lost()
                 ui.focus_lost()
+            elif (scenes.camera.overview and not ui.modal and
+                  event.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION, pygame.MOUSEWHEEL)):
+                if scenes.camera.map_view:
+                    scenes.camera.map_view.mouse(event)
             elif event.type == pygame.TEXTINPUT:
                 ui.handle_text_input(event.text)
             elif event.type == pygame.TEXTEDITING:
@@ -585,19 +628,43 @@ def _run(argv):
                         and key in (pygame.K_a, pygame.K_LEFT) and ui.phone.left_goes_back)
                 ):
                     continue
+                if scenes.camera.overview and not ui.modal and not scenes.floor_menu_open:
+                    if key in (pygame.K_m, pygame.K_ESCAPE):
+                        scenes.camera.toggle_instant()
+                    elif key == pygame.K_g:
+                        oloo.toggle_navigation(None if scenes.indoors else player.position)
+                    continue
                 if key == pygame.K_SPACE:
                     if ui.settings_modal.opened or ui.composer.opened or ui.dialog or ui.profile_open or ui.guide_open or ui.phone.opened:
                         handled = scenes.press_space(item_action=ui.activate)
                     elif ui.bag_open:
                         handled = scenes.press_space(item_action=lambda: world.use_item(progress.inventory.selected))
+                    elif oloo.riding:
+                        braking = True  # Include a short tap released within this frame.
+                        continue
+                    elif (not scenes.indoors and not slope.active and not player.sidestepping
+                          and oloo.handles_space(player, any(movement))
+                          and (any(movement) or not scenes.nearby_checkpoint())):
+                        handled = scenes.press_space(item_action=scooter_action)
                     else:
                         fresh_space = not scenes._space_down
-                        handled = scenes.press_space(world.interact, before_travel=world.before_travel,
+                        handled = scenes.press_space(world.interact, before_travel=before_travel,
                                                      moving=any(movement) or player.sidestepping or slope.active)
-                        if fresh_space and not handled and not scenes.floor_menu_open and not scenes.transitioned:
+                        if (fresh_space and not handled and not scenes.floor_menu_open
+                                and not scenes.transitioned and not oloo.pushing):
                             sidestep_requests += 1
                     if handled and not args.smoke_test:
                         play_sfx("action")
+                elif key == pygame.K_f and not ui.modal and not ui.changed and not scenes.indoors:
+                    if not scenes.transitioned and not slope.active and oloo.toggle_ride(player):
+                        if oloo.riding:
+                            progress.unlock_achievement(OLOO_SCOOTER)
+                        player.cancel_sidestep()
+                        player_art.cancel_sidestep()
+                        sidestep_requests = 0
+                        save_dirty = True
+                        if not args.smoke_test:
+                            play_sfx("action")
                 elif scenes.floor_menu_open:
                     if key in (pygame.K_w, pygame.K_UP):
                         scenes.move_floor_selection(-1)
@@ -609,10 +676,10 @@ def _run(argv):
                     summon_plane = True
                 elif ui.key(key, getattr(event, "mod", 0)):
                     continue
+                elif key == pygame.K_g:
+                    oloo.toggle_navigation(None if scenes.indoors else player.position)
                 elif key == pygame.K_m:
-                    scenes.camera.toggle_instant()
-                elif key == pygame.K_ESCAPE and scenes.camera.overview:
-                    scenes.camera.toggle_instant()
+                    scenes.camera.toggle_instant(player.position)
         sync_text_input_mode()
         if ui.text_input_active:
             imm_text, imm_cursor = read_windows_ime_composition()
@@ -623,27 +690,36 @@ def _run(argv):
         before = player.position.copy()
         scene_before_move = scenes.scene
         direction = (0, 0)
-        can_control = (
+        scene_active = (
             pygame.key.get_focused()
             and not scenes.transitioned
             and not scenes.floor_menu_open
-            and not ui.modal
-            and not ui.changed
             and not progress.finished
         )
-        outdoor_active = can_control and not scenes.indoors
+        input_active = scene_active and not ui.modal and not ui.changed
+        if input_active and scenes.camera.map_view:
+            scenes.camera.map_view.pan(movement, dt, viewport)
+        can_control = input_active and not scenes.camera.overview
+        # Phone navigation consumes input, but the visible campus keeps moving.
+        outdoor_active = (scene_active and not scenes.indoors and not scenes.camera.overview
+                          and not ui.pauses_campus)
         wind.update(dt, enabled=outdoor_active)
-        sky_active = outdoor_active and not scenes.camera.overview
-        if summon_plane and sky_active:
+        if outdoor_active:
+            oloo.update_parked(dt, wind)
+        if summon_plane and outdoor_active:
             plane.summon(viewport)
-        plane.update(dt, viewport, enabled=sky_active)
-        if can_control and not scenes.indoors and slope.update(player, progress, dt):
+        plane.update(dt, viewport, enabled=outdoor_active)
+        if can_control and oloo.riding:
+            direction = oloo.ride(player, movement, dt, wind, progress, braking=braking)
+        elif can_control and not scenes.indoors and not oloo.pushing and slope.update(player, progress, dt):
             player_art.cancel_sidestep()
             direction = player.position - before
         elif can_control:
             direction = movement
-            if sidestep_requests:
+            if sidestep_requests and not oloo.pushing:
                 for _ in range(sidestep_requests):
+                    if not args.smoke_test:
+                        play_sidestep_sfx()
                     step_dir, stationary = player.start_sidestep(direction)
                     progress.sidesteps += 1
                     player_art.trigger_sidestep(
@@ -652,9 +728,10 @@ def _run(argv):
                         position=player.position,
                         duration=player.SIDESTEP_DURATION,
                     )
-                    if not args.smoke_test:
-                        play_sidestep_sfx()
-            if not scenes.indoors:
+            if oloo.pushing or (not scenes.indoors and oloo.roads is not None
+                                and oloo.roads.crossing_fengyun_landing(player, direction)):
+                oloo.roads.move(player, direction, dt, wind, progress)
+            elif not scenes.indoors:
                 wind.apply(player, scenes.active_map, progress, dt, direction)
             elif player.sidestepping:
                 player.update_sidestep(dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
@@ -664,16 +741,19 @@ def _run(argv):
             if check_stairs is not None and check_stairs(before):
                 scene_switched(scene_before_move)
         else:
+            oloo.velocity.update(0, 0)
             player.cancel_sidestep()
             player_art.cancel_sidestep(clear_afterimages=True)
         moved = scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
         player_art.update(direction, dt, moving=moved, position=player.position)
+        if oloo.pushing:
+            oloo.face_movement(direction)
         if not scenes.indoors:
             progress.visited |= places.at(player.position)
-            if dog is not None:
-                if can_control:
-                    dog.update(dt, player.position, progress)
-                renderer.npcs = [(dog.position, dog.render())]
+            if campus_dogs is not None:
+                if outdoor_active:
+                    campus_dogs.update(dt, player.position, progress)
+                renderer.npcs = [(dog.position, dog.render()) for dog in campus_dogs.dogs]
         progress.check_completion()
         # Menu presses mark the save dirty but are written at most every 2 s;
         # scene changes save at once and walking is captured every 5 s.
@@ -695,9 +775,9 @@ def _run(argv):
         camera = scenes.camera
         camera.update(dt)
         campus_schematic = not scenes.indoors and camera.overview
-        wind.sync_audio(audible=can_control and not scenes.indoors and not args.smoke_test)
-        plane.sync_audio(viewport, audible=can_control and not scenes.indoors
-                         and not campus_schematic and not args.smoke_test)
+        outdoor_audible = outdoor_active and not args.smoke_test
+        wind.sync_audio(audible=outdoor_audible)
+        plane.sync_audio(viewport, audible=outdoor_audible)
         if campus_schematic:
             schematic_map.draw(
                 screen,
@@ -706,6 +786,8 @@ def _run(argv):
                 route=world.navigator.road_route,
                 target=target,
                 pulse_time=ui._pulse_time,
+                parked_oloo=oloo.parked,
+                view=camera.map_view,
             )
             if ui.modal or scenes.floor_menu_open:
                 prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
@@ -717,6 +799,8 @@ def _run(argv):
             active_renderer = indoor_renderers[scenes.scene] if scenes.indoors else renderer
             render_pos = world.seat_chair if (world.seated_in_class and world.seat_chair is not None) else player.position
             render_sprite = player_art.render(seated=world.seated_in_class, sliding=slope.active)
+            if oloo.riding:
+                render_sprite = riding_sprite(oloo.facing)
             active_renderer.afterimages = None if world.seated_in_class else player_art.render_afterimages()
             zoom, origin = active_renderer.draw(screen, camera, render_pos, viewport, render_sprite)
             active_seat = world.seat if (scenes.scene == CLASS_SCENE and not progress.first.completed) else None
@@ -725,14 +809,20 @@ def _run(argv):
                          if scenes.indoors and hasattr(active_renderer, "stair_dim_state") else None)
             draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, small_font, world.desk, active_seat, stair_dim=stair_dim, ui_scale=ui_scale, player_scale=player_scale, seats=active_seats)
             if not scenes.indoors:
-                if can_control:
+                if outdoor_active:
                     wind.draw(screen, viewport)
-                plane.draw(screen, viewport, progress if can_control else None)
+                plane.draw(screen, viewport, progress if outdoor_active else None)
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
             if prompt and can_control and (any(movement) or player.sidestepping):
                 prompt = "停下後再按" + prompt if prompt.startswith("空白鍵") else "停下後按空白鍵互動"
+            if not scenes.indoors and not slope.active:
+                prompt = oloo.prompt(player, prompt, any(movement) or player.sidestepping)
             ui.navigation_position = world.navigator.arrow_position
-            ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)
+            if camera.overview and not ui.modal and not scenes.floor_menu_open:
+                hint = small_font.render("方向鍵 / 左鍵拖曳平移　滾輪縮放　M / Esc 關閉地圖", True, "#f3f1e6", "#1a332d")
+                screen.blit(hint, hint.get_rect(midbottom=(viewport.centerx, viewport.bottom - 8)))
+            else:
+                ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)
             if scenes.floor_menu_open:
                 ui.draw_floor_menu(screen, scenes)
         pygame.display.flip()

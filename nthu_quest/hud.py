@@ -8,13 +8,14 @@ from .achievements import ACHIEVEMENTS
 from .audio import play_click_sfx, play_sfx
 from .badge_art import badge_image
 from .phone import Phone
-from . import phone_art
+from . import inventory_art, phone_art
 from .phone_modern_ui import ModernPhoneController
 from .portraits import portrait_image
 from .profile import PROTAGONIST
 from .progress import CHAT_ROOM_TITLES, ITEMS, Status, TaskView
 from .hud_llm import HUDMessaging
 from .llm import LLMManager
+from .settings import DEFAULT_DIALOGUE_CHARS_PER_SECOND
 from .settings_ui import SettingsModal, TextComposerModal
 from .text import Type
 from .text_input import set_ime_scale
@@ -35,9 +36,9 @@ GUIDE_PAGES = (
         "歡迎來到清大校園 · 操作說明",
         "第 1 / 2 頁 · 移動、互動與校園導航",
         (
-            ("WASD / 方向鍵", "移動角色", "在校園與建築室內自由走動，探索各館舍與教室。"),
+            ("WASD / 方向鍵", "移動角色 · F 上下車", "按 G 導航到最近的 oloo 站或保留車，再按取消。站旁按空白鍵免費借車，牽到道路或小徑按 F 上車。"),
             ("空白鍵", "互動 / 閃身步", "移動中按空白鍵會朝移動方向閃身。停下後再按可與附近的門、櫃檯或機器互動，附近沒有互動對象時則左右交替閃身。"),
-            ("M / F8", "地圖 / 聲音", "M 立即切換校園簡圖（含道路、館舍與導航路線）或室內樓層平面圖。F8 靜音或恢復背景音樂與音效。"),
+            ("M / F8", "地圖 / 聲音", "M 開啟地圖並停下角色，滾輪縮放，方向鍵或滑鼠左鍵拖曳平移。M 或 Esc 關閉。F8 靜音或恢復背景音樂與音效。"),
         ),
     ),
     (
@@ -52,9 +53,6 @@ GUIDE_PAGES = (
 )
 
 
-LETTER_TIME = 0.05
-
-
 @dataclass
 class Dialog:
     title: str
@@ -66,16 +64,16 @@ class Dialog:
     portrait: str = ""
     progress_badge: str = ""
     revealed: int = 0
-    delay: float = LETTER_TIME
+    delay: float = 1.0  # In character intervals, including the first character.
 
     @property
     def typing(self):
         return self.kind == "speech" and self.revealed < len(self.body)
 
-    def advance_speech(self, dt):
+    def advance_speech(self, dt, chars_per_second):
         if not self.typing:
             return
-        self.delay -= dt
+        self.delay -= dt * chars_per_second
         voice = None
         while self.typing and self.delay <= 1e-9:
             char = self.body[self.revealed]
@@ -85,11 +83,11 @@ class Dialog:
                 base = {"teacher": 0, "protagonist": 2}.get(self.portrait, 1)
                 voice = f"voice_{base + ord(char) % 2}"
             if char in "。！？!?…":
-                self.delay += 0.20
+                self.delay += 4.0
             elif char in "，、；：,\n":
-                self.delay += 0.12
+                self.delay += 2.4
             elif not char.isspace():
-                self.delay += LETTER_TIME
+                self.delay += 1.0
         # After a slow frame catch the text up without playing a burst of notes.
         if voice:
             play_sfx(voice)
@@ -99,6 +97,8 @@ class HUD(HUDMessaging):
     def __init__(self, progress, *, user_settings=None, llm=None, on_volume_change=None,
                  on_save_settings=None, on_use_item=None, ui_scale=1.0, text_scale=1.0):
         self.progress = progress
+        self.dialogue_chars_per_second = DEFAULT_DIALOGUE_CHARS_PER_SECOND
+        self.oloo = None
         self.user_settings = user_settings if user_settings is not None else UserSettings()
         self.llm = llm if llm is not None else LLMManager()
         self._on_volume_change = on_volume_change
@@ -324,9 +324,13 @@ class HUD(HUDMessaging):
         self.changed = True
 
     @property
+    def pauses_campus(self):
+        return (self.guide_open or self.profile_open or self.bag_open or self.dialog is not None
+                or self.settings_modal.opened or (self.composer.opened and not self.phone.opened))
+
+    @property
     def modal(self):
-        return (self.guide_open or self.profile_open or self.phone.opened or self.bag_open
-                or self.dialog is not None or self.settings_modal.opened or self.composer.opened)
+        return self.phone.opened or self.pauses_campus
 
     def open_profile(self):
         self.guide_open = False
@@ -354,7 +358,7 @@ class HUD(HUDMessaging):
     def begin_frame(self, dt):
         self.changed = False
         if self.dialog:
-            self.dialog.advance_speech(dt)
+            self.dialog.advance_speech(dt, self.dialogue_chars_per_second)
         # Only contact the API when its features are used, never on the title screen.
         if (self.phone.opened and self.phone.page in ("chat", "chat_room", "email", "mail_reply")
                 and self.user_settings.llm_status == "untested"):
@@ -921,7 +925,12 @@ class HUD(HUDMessaging):
         width, height = screen.get_size()
         task = p.task(p.tracked)
         hint = None
-        if p.ending_available:
+        if self.oloo and self.oloo.navigation_target:
+            name = self.oloo.navigation_target[2]
+            action = "按空白鍵牽車，或在道路上按 F 再騎。" if self.oloo.parked else "停在站旁按空白鍵免費借車。"
+            task = TaskView("oloo", name, Status.ACTIVE, action)
+            hint = "G 恢復任務導航"
+        elif p.ending_available:
             task = TaskView("ending", "回宿舍整理紀錄", Status.ACTIVE, "所有待辦已完成！回禮齋 103 室左下角 2 床書桌查看校園生活紀錄。")
         elif p.ready_to_return_home:
             task = TaskView("return_home", "回宿舍休息整理", Status.ACTIVE, "校內待辦都完成了！回禮齋 103 室左下角 2 床書桌整理校園生活紀錄。")
@@ -1025,7 +1034,14 @@ class HUD(HUDMessaging):
             hint_h = max(30, t.scaled_size(14) + 12)
             rect = pygame.Rect(18, height - hint_h - 16, max(120, width - hint_right), hint_h)
             self._panel(screen, rect, PANEL, radius=8)
-            hint = t.fit("WASD / 方向鍵 移動   空白 互動 / 閃身步   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
+            controls = "WASD / 方向鍵 移動   空白 互動 / 閃身步"
+            if self.oloo and self.oloo.riding:
+                controls = "WASD / 方向鍵 騎乘   空白 煞車   F 下車"
+            elif self.oloo and self.oloo.pushing:
+                controls = "WASD / 方向鍵 牽車   空白 放手 / 還車   F 上車"
+            elif self.oloo and (scene_title == "校園" or self.oloo.parked is not None or self.oloo.navigation_target):
+                controls += "   G " + ("取消找車" if self.oloo.navigation_target else "找 oloo")
+            hint = t.fit(controls + "   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
             hint_img = t.image(hint, 14, MUTED)
             screen.blit(hint_img, hint_img.get_rect(midleft=(30, rect.centery)))
         if not self.phone.opened and not self.bag_open:
@@ -1033,8 +1049,10 @@ class HUD(HUDMessaging):
             self._hud_bag_btn = bag_badge
             bag_hover = self._is_hovered(bag_badge)
             self._panel(screen, bag_badge, "#2f574a" if bag_hover else PANEL, GOLD if bag_hover else "#789d86")
-            bag_lbl = t.image("B 道具", 15, GOLD if bag_hover else PAPER)
-            screen.blit(bag_lbl, bag_lbl.get_rect(center=bag_badge.center))
+            backpack = inventory_art.icon("bag", 36)
+            screen.blit(backpack, backpack.get_rect(center=(bag_badge.x + 23, bag_badge.centery)))
+            key = self.phone_controls.image("B", 16, GOLD if bag_hover else PAPER)
+            screen.blit(key, key.get_rect(center=(bag_badge.right - 15, bag_badge.centery)))
 
             badge = pygame.Rect(width - 84, height - 67, 66, 51)
             self._hud_phone_btn = badge
@@ -1252,167 +1270,147 @@ class HUD(HUDMessaging):
         t.draw(screen, t.fit(note, max(80, ok_btn.left - (rect.x + 24) - 12), 12),
                (rect.x + 24, rect.bottom - 37), 12, "#5a7364")
 
-    def _draw_inventory_slot(self, screen, slot, item, selected, *, hovered=False):
-        p, t = self.progress, self.type
-        bg = "#3c5c48" if selected else ("#335447" if hovered else "#2b4a3f")
-        border = GOLD if selected else ("#84aa92" if hovered else None)
-        self._panel(screen, slot, bg, border, 7)
-        icon = pygame.Rect(slot.centerx - 18, slot.y + 9, 36, 32)
-        self.draw_item_icon(screen, item, icon)
-        label = t.image(t.fit(p.item_label(item), max(16, slot.w - 10), 14), 14, GOLD if selected else PAPER)
-        screen.blit(label, label.get_rect(midtop=(slot.centerx, slot.y + 52)))
+    def _draw_inventory_slot(self, screen, slot, item, selected):
+        t = self.phone_controls
+        hover = self._is_hovered(slot)
+        fill = "#475c45" if selected else ("#386b60" if hover else phone_art.HEADER)
+        line = phone_art.GOLD if selected else ("#ade5ca" if hover else "#417165")
+        pygame.draw.rect(screen, phone_art.STATUS, slot.move(0, 3), border_radius=12)
+        pygame.draw.rect(screen, fill, slot, border_radius=12)
+        pygame.draw.rect(screen, line, slot, 3 if selected else 1, border_radius=12)
+        size = min(64, slot.h - 32)
+        pic = inventory_art.icon(item, size)
+        center = slot.centerx, slot.y + (slot.h - 26) // 2
+        shadow = pygame.Rect(0, 0, size * 3 // 4, 6)
+        shadow.center = (slot.centerx, center[1] + size * 7 // 16)
+        pygame.draw.ellipse(screen, "#203c39", shadow)
+        screen.blit(pic, pic.get_rect(center=center))
+        label = self.progress.item_label(item)
+        if t.font(14).size(label)[0] > slot.w - 10:
+            label = inventory_art.SHORT_LABELS.get(item, ITEMS[item][0])
+        name = t.image(t.fit(label, slot.w - 10, 14), 14, phone_art.GOLD if selected else "white")
+        screen.blit(name, name.get_rect(center=(slot.centerx, slot.bottom - 15)))
+        if selected:
+            x, y = slot.x + 13, slot.y + 13
+            pygame.draw.polygon(screen, phone_art.GOLD, [(x-5, y), (x, y-5), (x+5, y), (x, y+5)])
 
-    def _draw_inventory_peek(self, screen, peek_clip, ghost_slot, item, direction, *, hovered=False):
-        if peek_clip.w < 12 or peek_clip.h < 12:
-            return
-        old_clip = screen.get_clip()
-        screen.set_clip(peek_clip.clip(old_clip))
-        self._draw_inventory_slot(screen, ghost_slot, item, False)
-        fade = pygame.Surface(peek_clip.size, pygame.SRCALPHA)
-        panel_rgb = pygame.Color(PANEL)[:3]
-        denom = max(1, peek_clip.w - 1)
-        for col in range(peek_clip.w):
-            ratio = (col / denom) if direction == "right" else (1.0 - col / denom)
-            alpha = round(65 + 175 * ratio)
-            pygame.draw.line(fade, (*panel_rgb, alpha), (col, 0), (col, peek_clip.h - 1))
-        screen.blit(fade, peek_clip.topleft)
-        screen.set_clip(old_clip)
-        if peek_clip.w >= 24:
-            cx, cy = peek_clip.center
-            pygame.draw.circle(screen, "#264d40" if hovered else "#1a352d", (cx, cy), 12)
-            pygame.draw.circle(screen, GOLD if hovered else "#789d86", (cx, cy), 12, 2 if hovered else 1)
-            if direction == "right":
-                tri = [(cx - 3, cy - 5), (cx - 3, cy + 5), (cx + 5, cy)]
-            else:
-                tri = [(cx + 3, cy - 5), (cx + 3, cy + 5), (cx - 5, cy)]
-            pygame.draw.polygon(screen, GOLD, tri)
+    def _inventory_arrow(self, screen, rect, direction, enabled):
+        if not enabled:
+            return None
+        hover = self._is_hovered(rect)
+        pygame.draw.rect(screen, phone_art.GOLD if hover else phone_art.HEADER, rect, border_radius=10)
+        x, y = rect.center
+        dx = 4 * direction
+        pygame.draw.lines(screen, phone_art.NAVY if hover else phone_art.GOLD, False,
+                          [(x-dx, y-8), (x+dx, y), (x-dx, y+8)], 3)
+        return rect
 
     def draw_inventory(self, screen):
-        p, t = self.progress, self.type
-        width, height = screen.get_size()
+        p, t = self.progress, self.phone_controls
         bag = p.inventory
         total = len(bag.items)
-        panel_w = max(280, width - 36)
-        inner_w = panel_w - 32
-        gap = 8
-        base_slots = max(4, min(8, inner_w // 90))
-        overflow = total > base_slots
-        panel_h = 218 if overflow else 188
-        rect = pygame.Rect(18, height - panel_h - 16, panel_w, panel_h)
-        self._bag_rect = rect
-        self._panel(screen, rect, PANEL, "#668574")
-
-        title_y = rect.y + (12 if overflow else 14)
-        t.draw(screen, f"隨身道具  {bag.index + 1 if total else 0}/{total}", (rect.x + 20, title_y), 22)
-        close_btn = pygame.Rect(rect.right - 78, title_y + 1, 62, 26)
-        self._bag_close_btn = close_btn
-        c_hover = self._is_hovered(close_btn)
-        self._panel(screen, close_btn, "#386050" if c_hover else "#2b4f42", GOLD if c_hover else "#6b8f7a", 7)
-        c_img = t.image("× 收起", 13, GOLD if c_hover else PAPER)
-        screen.blit(c_img, c_img.get_rect(center=close_btn.center))
-
-        hint_avail = max(60, close_btn.left - (rect.x + 178) - 10)
-        hint = t.image(t.fit("A / D 或點擊選擇   空白 / 再點出示", hint_avail, 14), 14, MUTED)
-        screen.blit(hint, hint.get_rect(midright=(close_btn.left - 12, close_btn.centery)))
-
+        width = min(screen.get_width() - 32, max(576, 48 + total * 126), 1008)
+        width -= width % 2
+        inner = width - 48
+        capacity = min(8, max(3, (inner + 8) // 110))
+        overflow = total > capacity
+        visible = max(1, capacity - 1 if overflow else min(total, capacity))
+        start = bag.window(visible)
+        end = min(total, start + visible)
+        self._bag_visible_slots = visible
+        self._bag_hidden_left = start
+        self._bag_hidden_right = total - end
         self._bag_slot_hitboxes = []
-        self._bag_left_peek = None
-        self._bag_right_peek = None
-        self._bag_scrollbar = None
-        self._bag_overflow_badge = None
-        self._bag_use_btn = None
-        self._bag_visible_slots = 0
-        self._bag_hidden_left = 0
-        self._bag_hidden_right = 0
+        self._bag_left_peek = self._bag_right_peek = None
+        self._bag_scrollbar = self._bag_overflow_badge = self._bag_use_btn = None
 
-        row_x = rect.x + 16
-        slot_y = rect.y + (47 if overflow else 53)
-        slot_h = 84 if overflow else 85
+        compact = screen.get_height() < 550
+        row_top, row_height = (52, 74) if compact else (60, 100)
+        rect = pygame.Rect(0, 0, width, row_top + row_height + (96 if overflow else 82))
+        rect.midbottom = (screen.get_width() // 2, screen.get_height() - 14)
+        self._bag_rect = rect
+        screen.blit(inventory_art.tray(rect.size), rect)
+        left, right, cy = rect.x + 24, rect.right - 24, rect.y + row_top // 2 + 5
+        backpack = inventory_art.icon("bag", 32 if compact else 36)
+        screen.blit(backpack, backpack.get_rect(midleft=(left, cy)))
+        title = t.image("隨身道具", 18, "#fff7df")
+        title_rect = title.get_rect(midleft=(left + 43, cy))
+        screen.blit(title, title_rect)
+        screen.blit(title, title_rect.move(1, 0))
+        counter = t.image(f"{bag.index+1 if total else 0} / {total}", 14, phone_art.GOLD)
+        counter_rect = counter.get_rect(midleft=(title_rect.right + 12, cy))
+        screen.blit(counter, counter_rect)
+        close = pygame.Rect(right - 74, cy - 14, 74, 28)
+        self._bag_close_btn = close
+        hover = self._is_hovered(close)
+        pygame.draw.rect(screen, phone_art.GOLD if hover else "#39645b", close, border_radius=12)
+        text = t.image("B 收起", 13, phone_art.NAVY if hover else "white")
+        screen.blit(text, text.get_rect(center=close.center))
 
-        if not overflow:
-            visible_slots = base_slots
-            self._bag_visible_slots = visible_slots
-            bag.window(visible_slots)
-            slot_w = max(48, (inner_w - gap * (visible_slots - 1)) // visible_slots)
-            for idx, item in enumerate(bag.items):
-                slot = pygame.Rect(row_x + idx * (slot_w + gap), slot_y, slot_w, slot_h)
-                self._draw_inventory_slot(screen, slot, item, idx == bag.index, hovered=self._is_hovered(slot))
-                self._bag_slot_hitboxes.append((slot, idx))
-            desc_y = rect.y + 153
-        else:
-            visible_slots = max(3, base_slots - 1)
-            self._bag_visible_slots = visible_slots
-            start = bag.window(visible_slots)
-            end = min(total, start + visible_slots)
-            hidden_left = start
-            hidden_right = total - end
-            self._bag_hidden_left = hidden_left
-            self._bag_hidden_right = hidden_right
-            has_left = hidden_left > 0
-            has_right = hidden_right > 0
-            n_peeks = int(has_left) + int(has_right)
-            total_gaps = (visible_slots - 1 + n_peeks) * gap
-            slot_w = max(52, int((inner_w - total_gaps) / (visible_slots + n_peeks * 0.48)))
-            rem = max(0, inner_w - total_gaps - visible_slots * slot_w)
-            if n_peeks == 2:
-                left_peek_w = rem // 2
-                right_peek_w = rem - left_peek_w
-            else:
-                left_peek_w = rem if has_left else 0
-                right_peek_w = rem if has_right else 0
-
-            if has_left and left_peek_w >= 12:
-                left_clip = pygame.Rect(row_x, slot_y, left_peek_w, slot_h)
-                left_ghost = pygame.Rect(left_clip.right - slot_w, slot_y, slot_w, slot_h)
-                self._draw_inventory_peek(screen, left_clip, left_ghost, bag.items[start - 1], "left",
-                                          hovered=self._is_hovered(left_clip))
-                self._bag_left_peek = left_clip
-
-            slots_x = row_x + (left_peek_w + gap if has_left else 0)
-            for offset_i, item in enumerate(bag.items[start:end]):
-                index = start + offset_i
-                slot = pygame.Rect(slots_x + offset_i * (slot_w + gap), slot_y, slot_w, slot_h)
-                self._draw_inventory_slot(screen, slot, item, index == bag.index, hovered=self._is_hovered(slot))
-                self._bag_slot_hitboxes.append((slot, index))
-
-            if has_right and right_peek_w >= 12:
-                right_clip = pygame.Rect(row_x + inner_w - right_peek_w, slot_y, right_peek_w, slot_h)
-                right_ghost = pygame.Rect(right_clip.left, slot_y, slot_w, slot_h)
-                self._draw_inventory_peek(screen, right_clip, right_ghost, bag.items[end], "right",
-                                          hovered=self._is_hovered(right_clip))
-                self._bag_right_peek = right_clip
-
-            track = pygame.Rect(row_x, slot_y + slot_h + 7, inner_w, 5)
-            self._bag_scrollbar = track
-            self._draw_hscrollbar(screen, track, start, visible_slots, total)
-
-            badge = pygame.Rect(row_x, track.bottom + 7, inner_w, 22)
+        hint_end = close.x - 14
+        if overflow:
+            cues = []
+            if start:
+                cues.append(f"← {start} 項")
+            if end < total:
+                cues.append(f"{total-end} 項 →")
+            cue = t.image("    ".join(cues), 13, phone_art.GOLD)
+            badge = cue.get_rect(midright=(hint_end - 10, cy)).inflate(20, 8)
             self._bag_overflow_badge = badge
-            b_hover = self._is_hovered(badge)
-            self._panel(screen, badge, "#355e4f" if b_hover else "#2b4f42", GOLD if b_hover else "#789d86", 6)
-            if hidden_left and hidden_right:
-                cue = f"← 左側 {hidden_left} 項 · → 右側還有 {hidden_right} 項 ({bag.index + 1}/{total})"
-            elif hidden_right:
-                cue = f"→ 右側還有 {hidden_right} 項 · 按 D / 滾輪往右滑 ({bag.index + 1}/{total})"
-            else:
-                cue = f"← 左側還有 {hidden_left} 項 · 按 A / 滾輪往左滑 ({bag.index + 1}/{total})"
-            cue_img = t.image(t.fit(cue, badge.w - 16, 13), 13, GOLD)
-            screen.blit(cue_img, cue_img.get_rect(center=badge.center))
-            desc_y = rect.y + 184
+            pygame.draw.rect(screen, "#386b60" if self._is_hovered(badge) else "#2b4f42",
+                             badge, border_radius=9)
+            screen.blit(cue, cue.get_rect(center=badge.center))
+            hint_end = badge.left - 14
+        space = hint_end - counter_rect.right - 10
+        for hint in ("A / D 或滾輪選擇　再點一次出示", "A / D 或滾輪選擇", "A / D 選擇"):
+            if t.font(13).size(hint)[0] <= space:
+                text = t.image(hint, 13, "#bfddd0")
+                screen.blit(text, text.get_rect(midright=(hint_end, cy)))
+                break
 
-        if bag.selected:
-            use_btn = pygame.Rect(rect.right - 122, desc_y - 4, 106, 28)
-            self._bag_use_btn = use_btn
-            u_hover = self._is_hovered(use_btn)
-            self._panel(screen, use_btn, "#f8db92" if u_hover else GOLD, "#b89643", 8)
-            u_img = t.image("出示 / 交付", 14, INK)
-            screen.blit(u_img, u_img.get_rect(center=use_btn.center))
+        row = pygame.Rect(left, rect.y + row_top, inner, row_height)
+        if overflow:
+            # Leave both arrow lanes in place so items never jump under the cursor.
+            arrow = pygame.Rect(row.left, row.centery - 26, 32, 52)
+            self._bag_left_peek = self._inventory_arrow(screen, arrow, -1, start > 0)
+            self._bag_right_peek = self._inventory_arrow(screen, arrow.move(inner - 32, 0), 1, end < total)
+            row.inflate_ip(-80, 0)
+            track = pygame.Rect(left, row.bottom + 10, inner, 6)
+            self._bag_scrollbar = track
+            self._draw_hscrollbar(screen, track, start, visible, total)
+        for i, item in enumerate(bag.items[start:end]):
+            x = row.x + (row.w + 8) * i // visible
+            x2 = row.x + (row.w + 8) * (i+1) // visible - 8
+            slot = pygame.Rect(x, row.y, x2-x, row.h)
+            self._draw_inventory_slot(screen, slot, item, start+i == bag.index)
+            self._bag_slot_hitboxes.append((slot, start+i))
+        if not bag.selected:
+            empty = t.image("目前沒有隨身道具", 16, "#bfddd0")
+            screen.blit(empty, empty.get_rect(center=row.center))
+            return
 
-            description = ITEMS[bag.selected][1]
-            if bag.selected == "notebook" and p.notebook.completed:
-                description = "已完成付款；下次上課可以使用。"
-            desc_w = max(80, use_btn.left - (rect.x + 20) - 14)
-            t.draw(screen, t.fit(description, desc_w, 16), (rect.x + 20, desc_y), 16, MUTED)
+        detail = pygame.Rect(left, rect.bottom - 70, inner, 52)
+        use = pygame.Rect(right - 144, detail.y + 4, 144, 44)
+        self._bag_use_btn = use
+        pygame.draw.rect(screen, "#ad683a", use.move(0, 3), border_radius=10)
+        pygame.draw.rect(screen, "#ffedab" if self._is_hovered(use) else phone_art.GOLD,
+                         use, border_radius=10)
+        text = t.image("空白  出示／交付", 14, phone_art.NAVY)
+        screen.blit(text, text.get_rect(center=use.center))
+
+        description = ITEMS[bag.selected][1]
+        label = p.item_label(bag.selected)
+        if bag.selected == "notebook" and p.notebook.completed:
+            description = "已完成付款，下次上課可以使用。"
+        elif bag.selected == "student_card":
+            label += f"  ·  {PROTAGONIST.name}  ·  {PROTAGONIST.student_id}"
+            description = "用於校園門禁、圖書館入館與身分核對。"
+        detail_width = use.x - left - 12
+        name = t.image(t.fit(label, detail_width, 16), 16, phone_art.GOLD)
+        screen.blit(name, name.get_rect(midleft=(left, detail.centery - 12)))
+        size = 14 if t.font(14).size(description)[0] <= detail_width else 13
+        text = t.image(t.fit(description, detail_width, size), size, "#d4eade")
+        screen.blit(text, text.get_rect(midleft=(left, detail.centery + 13)))
 
     def draw_ending(self, screen):
         p, t = self.progress, self.type
@@ -1426,20 +1424,6 @@ class HUD(HUDMessaging):
         t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 18, INK)
         t.draw(screen, t.fit("把紀錄收進書桌，準備迎接接下來的大學生活。", rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
         t.draw(screen, t.fit("按 N 開始新遊戲　·　關閉視窗離開", rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
-
-    def draw_item_icon(self, screen, item, rect):
-        if item in {"student_card", "bank_card", "transit_card", "cash"}:
-            color = {"student_card": "#95cda4", "bank_card": "#82b9cf", "transit_card": GOLD, "cash": "#8cbd89"}[item]
-            pygame.draw.rect(screen, color, rect.inflate(8, -7), border_radius=3)
-            pygame.draw.rect(screen, INK, (rect.x+2, rect.y+9, 10, 12), border_radius=2)
-            pygame.draw.line(screen, INK, (rect.x+17, rect.y+12), (rect.right-1, rect.y+12), 2)
-            pygame.draw.line(screen, INK, (rect.x+17, rect.y+20), (rect.right-1, rect.y+20), 2)
-        else:
-            paper = rect.inflate(-9, 0)
-            pygame.draw.rect(screen, GOLD if item == "notebook" else PAPER, paper, border_radius=2)
-            pygame.draw.line(screen, "#809586", (paper.x+5, paper.y+8), (paper.right-4, paper.y+8), 2)
-            for y in (15, 21, 27):
-                pygame.draw.line(screen, "#809586", (paper.x+5, paper.y+y), (paper.right-4, paper.y+y), 1)
 
     def _draw_hscrollbar(self, screen, track, offset, visible, total,
                          *, track_color="#17302a", thumb_color="#89ae97"):

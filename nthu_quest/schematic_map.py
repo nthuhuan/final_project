@@ -2,6 +2,7 @@
 import math
 import pygame
 
+from .camera import MapView
 from .ui_common import cjk_font_path
 
 
@@ -74,6 +75,7 @@ class CampusSchematicMap:
     ROUTE_INNER = "#ffe470"
     PLAYER_COLOR = "#e04f47"
     TARGET_COLOR = "#f5c542"
+    OLOO_COLOR = "#38e2b0"
 
     def __init__(self, campus, scenes=None, *, ui_scale=1.0, text_scale=1.0):
         self.campus = campus
@@ -159,16 +161,15 @@ class CampusSchematicMap:
             max(80, card.w - 24),
             max(80, card.h - header_h - footer_h),
         )
-        scale = min(map_rect.w / max(1, self._bounds.w), map_rect.h / max(1, self._bounds.h))
-        drawn_w = self._bounds.w * scale
-        drawn_h = self._bounds.h * scale
-        origin = pygame.Vector2(
-            map_rect.x + (map_rect.w - drawn_w) / 2.0,
-            map_rect.y + (map_rect.h - drawn_h) / 2.0,
-        )
+        fit_x, fit_y = map_rect.w / self._bounds.w, map_rect.h / self._bounds.h
+        # Leave room for horizontal panning on wide screens without excessive
+        # magnification on ultrawide displays.
+        fit = min(fit_x, fit_y)
+        scale = max(MapView.ZOOM * fit, min(1.12 * fit_x, 2.8 * fit))
         self._map_rect = map_rect
+        self._fit = fit
+        self._base_scale = scale
         self._scale = scale
-        self._origin = origin
 
         base = pygame.Surface(viewport.size)
         base.fill(self.BG_COLOR)
@@ -179,9 +180,11 @@ class CampusSchematicMap:
         pygame.draw.rect(base, self.CARD_BORDER, local_card, 2, border_radius=14)
         pygame.draw.rect(base, "#162d28", local_map, border_radius=10)
 
-        # Shift origin into base-local coordinates while rendering the static layer.
-        orig_origin = self._origin.copy()
-        self._origin = orig_origin - pygame.Vector2(viewport.topleft)
+        # Cache the enlarged map separately so panning only moves one blit.
+        frame = base
+        base = pygame.Surface((math.ceil(self._bounds.w * scale), math.ceil(self._bounds.h * scale)))
+        base.fill("#162d28")
+        self._origin = pygame.Vector2()
 
         # 1. Terrain base & natural zones
         if hasattr(self.campus, "terrain_mask"):
@@ -240,8 +243,8 @@ class CampusSchematicMap:
                 self._draw_shape_mask(base, shape.mask, shape.bounds, fill)
 
         # 4. Building labels with priority ordering & overlap avoidance
-        key_font = self._font(11)
-        normal_font = self._font(9)
+        key_font = self._font(15)
+        normal_font = self._font(13)
         landmarks = getattr(self.campus, "landmarks", {})
         priority_index = {name: i for i, name in enumerate(PRIORITY_BUILDINGS)}
 
@@ -251,7 +254,14 @@ class CampusSchematicMap:
             return (0 if is_key else 1, priority_index.get(name, 999), -lm.bounds.w * lm.bounds.h, name)
 
         placed = []
-        label_clip = local_map.inflate(-8, -8)
+        label_clip = base.get_rect().inflate(-8, -8)
+        rows = getattr(self.campus, "oloo_lines", ())
+        for start, end in rows:
+            center = self._project_point(pygame.Vector2(start).lerp(end, .5))
+            dot = pygame.draw.circle(base, "#124c46", center, 6)
+            pygame.draw.circle(base, self.OLOO_COLOR, center, 4)
+            placed.append(dot)
+        station_dots = placed.copy()
         for name, lm in sorted(landmarks.items(), key=sort_key):
             if not name or name.lower().startswith("unknown") or name.startswith(("path", "rect", "polygon")):
                 continue
@@ -266,6 +276,13 @@ class CampusSchematicMap:
             pad_y = 2 if is_key else 1
             pill = img.get_rect(center=(round(center[0]), round(center[1]))).inflate(pad_x * 2, pad_y * 2)
             pill = pill.clamp(label_clip)
+            if any(pill.inflate(4, 3).colliderect(dot) for dot in station_dots):
+                # Keep the adjacent building's name readable beside the station.
+                for dy in (-pill.h, pill.h):
+                    candidate = pill.move(0, dy)
+                    if label_clip.contains(candidate) and candidate.inflate(4, 3).collidelist(placed) == -1:
+                        pill = candidate
+                        break
             if any(pill.inflate(4, 3).colliderect(other) for other in placed):
                 continue
             placed.append(pill)
@@ -278,13 +295,19 @@ class CampusSchematicMap:
                 base.blit(bg, pill.topleft)
             base.blit(img, img.get_rect(center=pill.center))
 
-        # Restore screen-space origin
-        self._origin = orig_origin
+        self._map_surface = base
+        self._crop_key = None
+        self._crop = None
+        base = frame
+        self._labels = placed
 
         # 5. Header title & footer legend
         title_img = title_font.render("國立清華大學 · 校園簡圖", True, "#f3f1e6")
+        hint_img = sub_font.render("方向鍵 / 左鍵拖曳平移　滾輪縮放　G 找 oloo　M / Esc 關閉地圖", True, "#a9c5b4")
+        if title_img.get_width() + hint_img.get_width() + 48 > local_card.w:
+            title_img = title_font.render("校園簡圖", True, "#f3f1e6")
+            hint_img = sub_font.render("拖曳平移　滾輪縮放　G 找車　M 關閉", True, "#a9c5b4")
         base.blit(title_img, (local_card.x + 18, local_card.y + (header_h - title_img.get_height()) // 2))
-        hint_img = sub_font.render("M / Esc 關閉地圖", True, "#a9c5b4")
         base.blit(hint_img, hint_img.get_rect(midright=(local_card.right - 18, local_card.y + header_h // 2)))
 
         legend_y = local_map.bottom + footer_h // 2
@@ -295,6 +318,8 @@ class CampusSchematicMap:
             (self.ROUTE_INNER, "導航路線"),
             (self.PLAYER_COLOR, "目前位置"),
         )
+        if rows:
+            legend_items += ((self.OLOO_COLOR, "oloo"),)
         for color, label in legend_items:
             swatch = pygame.Rect(lx, legend_y - 5, 14, 10)
             pygame.draw.rect(base, color, swatch, border_radius=3)
@@ -304,16 +329,40 @@ class CampusSchematicMap:
             lx = swatch.right + 6 + txt.get_width() + 18
 
         self._base_surface = base
-        self._cache_key = (viewport.size, self.ui_scale, self.text_scale)
+        self._cache_key = (tuple(viewport), self.ui_scale, self.text_scale)
 
-    def draw(self, screen, viewport, player_position, *, route=None, target=None, pulse_time=0.0):
-        key = (viewport.size, self.ui_scale, self.text_scale)
+    def _blit_map(self, screen, ratio):
+        if math.isclose(ratio, 1):
+            screen.blit(self._map_surface, self._origin)
+            return
+        # Scale just the visible crop, never a full six-times enlarged atlas.
+        area = self._map_rect.move(-self._origin)
+        source = pygame.Rect(math.floor(area.x / ratio), math.floor(area.y / ratio),
+                             math.ceil(area.w / ratio) + 2, math.ceil(area.h / ratio) + 2)
+        source = source.clip(self._map_surface.get_rect())
+        size = (round(source.w * ratio), round(source.h * ratio))
+        if self._crop_key != (source, size):
+            self._crop = pygame.transform.smoothscale(self._map_surface.subsurface(source), size)
+            self._crop_key = (source, size)
+        screen.blit(self._crop, self._origin + pygame.Vector2(source.topleft) * ratio)
+
+    def draw(self, screen, viewport, player_position, *, route=None, target=None, pulse_time=0.0,
+             parked_oloo=None, view=None):
+        key = (tuple(viewport), self.ui_scale, self.text_scale)
         if self._base_surface is None or self._cache_key != key:
             self._build_base(viewport)
         screen.blit(self._base_surface, viewport.topleft)
 
         prev_clip = screen.get_clip()
         screen.set_clip(self._map_rect)
+        if view is None:
+            view = MapView(player_position if player_position is not None else self._bounds.center)
+        self._scale = view.scale(self._map_rect, self._fit, self._base_scale)
+        offset = view.origin(self._bounds, self._map_rect, self._scale)
+        top_left = offset + pygame.Vector2(self._bounds.topleft) * self._scale
+        self._origin = pygame.Vector2(round(top_left.x), round(top_left.y))
+        ratio = self._scale / self._base_scale
+        self._blit_map(screen, ratio)
 
         # Draw live navigation route on top of the schematic road network
         route_pts = []
@@ -363,6 +412,26 @@ class CampusSchematicMap:
             pygame.draw.rect(screen, self.TARGET_COLOR, pill, border_radius=7)
             pygame.draw.rect(screen, "#3b2c0c", pill, 2, border_radius=7)
             screen.blit(lbl, lbl.get_rect(center=pill.center))
+
+        if parked_oloo is not None and self._map_rect.collidepoint(self._project_point(parked_oloo)):
+            center = self._project_point(parked_oloo)
+            label = self._font(10).render("我的 oloo", True, "#ffffff")
+            rect = label.get_rect().inflate(12, 6)
+            for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1)):
+                rect.center = (round(center[0] + dx * (rect.w / 2 + 16)),
+                               round(center[1] + dy * (rect.h / 2 + 16)))
+                local = rect.move(-self._origin)
+                label_area = pygame.Rect(round(local.x / ratio), round(local.y / ratio),
+                                         math.ceil(rect.w / ratio), math.ceil(rect.h / ratio))
+                if self._map_rect.contains(rect) and label_area.collidelist(self._labels) == -1:
+                    break
+            rect.clamp_ip(self._map_rect)
+            pygame.draw.line(screen, "#124c46", center, rect.center, 3)
+            pygame.draw.circle(screen, "#124c46", center, 14)
+            pygame.draw.circle(screen, self.OLOO_COLOR, center, 12)
+            pygame.draw.rect(screen, "#124c46", rect, border_radius=4)
+            pygame.draw.rect(screen, self.OLOO_COLOR, rect, 1, border_radius=4)
+            screen.blit(label, label.get_rect(center=rect.center))
 
         # Draw player current position marker with subtle pulse ring
         if player_position is not None:

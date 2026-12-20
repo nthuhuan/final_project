@@ -19,6 +19,7 @@ from .special_art import special_ground, special_props
 from .path_materials import GroundMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
+from .oloo_art import PUSH_FOOT_Y, parked_sprite, pushing_sprite, station_signs, station_vehicles
 from .settings import load_forest_coverage
 from .map_manager import BRIDGE_PATH, BRIDGE_RAILS
 
@@ -59,7 +60,7 @@ class CampusRenderer:
         self.forest_coverage = load_forest_coverage()
         self.prop_cells = defaultdict(list)
         self.ground_cells = defaultdict(list)
-        self.props = []
+        self.props = list(station_signs(getattr(campus, "oloo_lines", ())))
         self.specials = {}
         self.decks = {}
         self.overview = None
@@ -67,6 +68,7 @@ class CampusRenderer:
         self.terrain_only = False
         self.navigation_route = None
         self.npcs = []
+        self.oloo = None
         self.bridge_shape = None
         self.bridge_props = []
         self.ground_materials = GroundMaterials(campus)
@@ -288,6 +290,33 @@ class CampusRenderer:
         h = max(1, round(sprite.get_height() * self.player_scale))
         return pygame.transform.scale(sprite, (w, h))
 
+    def _pushing_actor(self, walker, position):
+        """Fit the scooter beside the walker without painting over a building."""
+        facing = self.oloo.facing
+        pose = pushing_sprite(walker, facing)
+        actor = self._scale_actor(pose)
+        feet = round(position[0] * S), round(position[1] * S)
+        rect = actor.get_rect(midtop=(feet[0], feet[1] - round(PUSH_FOOT_Y * self.player_scale)))
+        # Extract only this sprite's patch, retaining sub-tile offsets at odd pixels.
+        patch = pygame.Rect(rect.x // S, rect.y // S, rect.w // S + 2, rect.h // S + 2)
+        local = _part(self.built_mask, (0, 0), patch)
+        if not local.count():
+            return actor
+        cover = pygame.Mask(rect.size)
+        cover.draw(local.scale((patch.w * S, patch.h * S)), (patch.x * S - rect.x, patch.y * S - rect.y))
+        body = pygame.Surface(pose.get_size(), pygame.SRCALPHA)
+        body.blit(walker, walker.get_rect(midbottom=(pose.get_width() // 2, PUSH_FOOT_Y)))
+        body = self._scale_actor(body)
+        extra = pygame.mask.from_surface(actor)
+        extra.erase(pygame.mask.from_surface(body), (0, 0))
+        if cover.overlap(extra, (0, 0)):
+            actor = self._scale_actor(pushing_sprite(walker, facing, tucked=True))
+            actor.blit(cover.to_surface(setcolor=(0, 0, 0, 0), unsetcolor="white"),
+                       (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            body.blit(_mask_image(cover), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+            actor.blit(body, (0, 0))
+        return actor
+
     def _prop_mask(self, prop):
         key = id(prop.image)
         mask = self._prop_masks.get(key)
@@ -352,11 +381,23 @@ class CampusRenderer:
                     if 0 <= px < probe_rect.w and 0 <= py < probe_rect.h:
                         probe_mask.set_at((px, py), 1)
         keys = set()
+        # A row can be behind a tall roof while the player is beside its
+        # uncovered end. Reveal the whole row when approaching the station.
+        nearby_scooters = [p for p in props if p.kind in ("oloo-sign", "oloo")
+                           and p.rect.colliderect(player_rect.move(native.topleft).inflate(160, 160))]
         for prop in props:
             if prop.depth <= position[1]:
                 continue
             if id(prop) in ignored_ids or prop.kind == "construction-mist":
                 continue
+            if prop.occluder_id in self._building_footprints and nearby_scooters:
+                for scooter in nearby_scooters:
+                    if prop.depth <= scooter.depth or not prop.rect.colliderect(scooter.rect):
+                        continue
+                    offset = scooter.rect.x - prop.rect.x, scooter.rect.y - prop.rect.y
+                    if self._prop_mask(prop).overlap(self._prop_mask(scooter), offset):
+                        keys.add(self._occluder_key(prop))
+                        break
             local = prop.rect.move(-native.x, -native.y)
             if not local.colliderect(probe_rect):
                 continue
@@ -419,13 +460,32 @@ class CampusRenderer:
             draw_road_glow(image, self.navigation_route, S, pygame.Vector2(-native.x, -native.y),
                            bridge_mask=bridge_mask)
         props = self.visible_props(native, terrain_only=terrain_only)
+        if self.oloo is not None and not terrain_only:
+            for vehicle in station_vehicles(self.oloo.stations, native):
+                insort_right(props, vehicle, key=lambda prop: prop.depth)
+            pos = self.oloo.parked
+            if pos is not None:
+                sprite = self._scale_actor(parked_sprite(self.oloo.facing))
+                bounds = sprite.get_rect(midbottom=tuple(map(round, pos * S)))
+                if native.colliderect(bounds):
+                    kind = "npc" if self.oloo.parked_level == "ground" else "oloo"
+                    insort_right(props, Prop(sprite, bounds, pos.y, kind, "parked-oloo"),
+                                 key=lambda prop: prop.depth)
         bridge_prop_ids = {id(prop) for prop in self.bridge_props}
-        scaled_player = (self._scale_actor(player_image) if scale_actor else player_image) if player_image is not None else None
+        pushing = self.oloo is not None and self.oloo.pushing and position is not None and player_image is not None
+        if pushing:
+            scaled_player = self._pushing_actor(player_image, position)
+        else:
+            scaled_player = self._scale_actor(player_image) if scale_actor else player_image
         player_rect = None
         behind = set()
         if scaled_player is not None and position is not None:
             player_rect = scaled_player.get_rect(midbottom=(round(position[0]*S)-native.x,
                                                             round(position[1]*S)-native.y))
+            if pushing:
+                # The near wheel can extend below the feet. Keep the walker
+                # fixed at the collision point through every change of heading.
+                player_rect.y += player_rect.h - round(PUSH_FOOT_Y * self.player_scale)
             behind = self._panels_behind_player(props, position, player_rect.move(native.topleft))
 
         def blit_masked(sprite, rect, on_ground=underneath):
@@ -543,7 +603,7 @@ class CampusRenderer:
         world = pygame.Rect(math.floor(corner.x), math.floor(corner.y),
                             math.ceil(viewport.w/zoom)+2, math.ceil(viewport.h/zoom)+2)
         # A low follow zoom still needs live route geometry across the viewport.
-        if zoom >= .8 or (self.navigation_route is not None and not self.terrain_only):
+        if zoom >= .8 or ((self.navigation_route is not None or self.oloo is not None) and not self.terrain_only):
             # The overview and its actor patch always use the same still frame.
             animation_time = 0.0 if self.terrain_only else pygame.time.get_ticks() / 1000
             image = self._region(world, position, player_image,

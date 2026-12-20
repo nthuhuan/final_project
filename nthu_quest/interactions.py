@@ -46,6 +46,9 @@ class WorldActions:
         p, s, e = self.progress, self.scenes, self.progress.english
         if p.finished:
             return None
+        rental = getattr(s, "oloo", None)
+        if rental and rental.navigation_target:
+            return rental.navigation_target
         if (p.ending_available or p.ready_to_return_home) and self.desk is not None:
             return ROOM_SCENE, self.desk, "禮齋 103 · 左下角 2 床書桌"
         if p.tracked == "campus" and not p.first.completed:
@@ -375,7 +378,6 @@ class WorldActions:
                 self.present("圖書館入口", "請先補發學生證，再回來入館。其他物品已保留。")
             elif item == "student_card":
                 s.enter_scene(*gate)
-                p.advance(5)
                 self.present("圖書館", "學生證核對完成，歡迎入館。學生證仍保留在道具欄。")
             else:
                 self.present("圖書館入口", "請出示學生證。這項物品已保留，沒有交出。")

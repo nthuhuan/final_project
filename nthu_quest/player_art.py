@@ -12,6 +12,7 @@ _FRAME_SIZE = {
     "slide": (24, 24),
     "classroom": (16, 24),
     "dog": (21, 14),
+    "dog_spotted": (21, 14),
 }
 _DIRECTION_ROW = {"down": 0, "right": 1, "left": 1, "up": 2}
 
