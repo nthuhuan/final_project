@@ -11,6 +11,15 @@ import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
 from .building_styles import BUILDING_STYLES, UNKNOWN_BUILDING
+from .delta_art import delta_props
+from .general_23_art import general_props
+from .general_4_art import general_4_props
+from .humanities_art import humanities_props
+from .li_dorm_art import li_dorm_props
+from .liu_art import liu_props
+from .macronix_art import macronix_props
+from .physics_art import physics_props
+from .xin_dorm_art import xin_dorm_props
 
 
 WALLS = {
@@ -54,7 +63,7 @@ def _contains(ring, point):
                for a, b in zip(ring, ring[1:]+ring[:1])) % 2
 
 
-def _front_edges(rings, height):
+def _front_edges(rings, height, drift=2):
     for index, ring in enumerate(rings):
         pairs = list(zip(ring, ring[1:]+ring[:1]))
         area = sum(a.cross(b) for a, b in pairs)
@@ -66,7 +75,7 @@ def _front_edges(rings, height):
             if edge.length_squared() < 4:
                 continue
             normal = pygame.Vector2(edge.y, -edge.x)*winding
-            if normal.dot(pygame.Vector2(2, height)) > 0:
+            if normal.dot(pygame.Vector2(drift, height)) > 0:
                 yield a, b, normal.normalize()
 
 
@@ -445,12 +454,48 @@ def building_props(shape):
     rings = _rings(shape)
     if not rings:
         return []
+    if shape.name == "台達館":
+        props = delta_props(shape, rings)
+        if props:
+            return props
+    if shape.name == "人文社會學院":
+        props = humanities_props(shape, rings)
+        if props:
+            return props
+    if shape.name == "劉炯朗館":
+        props = liu_props(shape, rings, _native_mask(shape.mask))
+        if props:
+            return props
+    if shape.name == "物理館":
+        props = physics_props(shape, rings)
+        if props:
+            return props
     profile = BUILDING_STYLES.get(shape.name, UNKNOWN_BUILDING)
+    if shape.name in ("第二綜合大樓", "第三綜合大樓"):
+        mask = _native_mask(shape.mask)
+        return general_props(shape, mask, profile, _roof_layout(mask, rings),
+                             _front_edges(rings, 1, drift=0))
     height = 5+FLOOR_HEIGHT*profile.floors
     origin = pygame.Vector2(shape.bounds.topleft)*ART_SCALE
     props = []
     mask = _native_mask(shape.mask)
+    if shape.name == "第四綜合大樓":
+        props = general_4_props(shape, mask)
+        if props:
+            return props
+    if shape.name == "學習資源中心":
+        props = macronix_props(shape, mask)
+        if props:
+            return props
     roof = _roof(mask, rings, profile, shape.id)
+    if shape.name == "信齋":
+        props = xin_dorm_props(shape, rings, mask, roof)
+        if props:
+            return props
+    if shape.name == "禮齋":
+        props = li_dorm_props(shape, rings, mask, roof)
+        if props:
+            return props
     occluder = ("building", shape.id)
     # Short edge panels vary their depth with the supporting ground edge.
     for edge_index, (a, b, normal) in enumerate(_front_edges(rings, height)):

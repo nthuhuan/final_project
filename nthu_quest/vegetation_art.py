@@ -143,6 +143,57 @@ def water_texture(seconds):
     return _water_frame(int(seconds * _WATER_FPS) % _WATER_FRAMES)
 
 
+def _lawn_texture(rng):
+    """Close-cut turf with fine, interleaved flecks of grass and earth."""
+    width, height = 512, 384
+    tile = pygame.Surface((width, height))
+    tile.fill("#95a171")
+
+    def dab(x, y, color, length=1):
+        x, y = x % width, y % height
+        tile.fill(color, (x, y, length, 1))
+        if x + length > width:
+            tile.fill(color, (0, y, x + length - width, 1))
+
+    # Scatter related colours around each centre, leaving grass visible
+    # between the flecks even in the most worn spots.
+    patches = (
+        (13, ("#819362", "#8b9b69", "#91a26c")),
+        (12, ("#899966", "#96a670", "#a1ab7b")),
+        (10, ("#9c986e", "#a8a47b", "#ada77e")),
+        (5, ("#938361", "#ac9775", "#b6a581")),
+    )
+    for _ in range(620):
+        x, y = rng.randrange(width), rng.randrange(height)
+        limit, palette = rng.choice(patches)
+        radius = rng.randint(4, limit)
+        for _ in range(radius * 7):
+            px = x + rng.randrange(radius) - rng.randrange(radius)
+            py = y + rng.randrange(radius) - rng.randrange(radius)
+            color = rng.choice(palette)
+            dab(px, py, color, rng.randint(1, 4))
+            if rng.random() < .6:
+                dab(px+1, py-1, color, 2)
+
+    # Short blades catch light just above their darker roots.
+    blades = (
+        ("#748555", "#a5b47c"),
+        ("#859364", "#adb782"),
+        ("#8e9666", "#b6b587"),
+        ("#887e5a", "#bca882"),
+    )
+    for _ in range(6200):
+        x, y = rng.randrange(width), rng.randrange(height)
+        shade, tip = rng.choice(blades)
+        for _ in range(rng.randint(1, 3)):
+            dab(x, y, shade, rng.randint(1, 2))
+            dab(x+rng.randint(-1, 1), y-1, tip, rng.randint(1, 2))
+            x += rng.randint(2, 4)
+            y += rng.randint(-2, 2)
+
+    return tile
+
+
 @lru_cache(maxsize=16)
 def make_texture(kind):
     """Return an opaque, repeating material tile on the shared art grid."""
@@ -151,8 +202,9 @@ def make_texture(kind):
     if kind == "water":
         return water_texture(0)
     rng = random.Random(seed_for("ground/" + kind))
+    if kind == "lawn":
+        return _lawn_texture(rng)
     palettes = {
-        "lawn": ("#78934e", "#668443", "#91a45a", "#afba70", "#496d3d"),
         "forest": ("#69604c", "#5c5644", "#756951", "#887557", "#514d3e"),
         "road": ("#666b7c", "#5a6070", "#777b8b", "#8a8b96", "#50596a"),
         "path": ("#717473", "#626966", "#858574", "#9f9675", "#b0a17c"),
@@ -215,23 +267,6 @@ def make_texture(kind):
             _pixel(tile, "#625d50", x, y, 3, 2)
             _pixel(tile, "#807663", x + 1, y, 1, 1)
         return tile
-
-    # Broad, jagged grass islands prevent the lawn becoming uniform noise.
-    for _ in range(60):
-        _patch(tile, rng, rng.choice(palette[1:3]), rng.randrange(TILE_SIZE), rng.randrange(TILE_SIZE),
-               rng.randrange(4, 12), rng.randrange(3, 9))
-    for _ in range(600):
-        x, y = rng.randrange(TILE_SIZE), rng.randrange(TILE_SIZE)
-        shade = rng.choice(palette[1:])
-        _pixel(tile, shade, x, y, 1, rng.randrange(2, 5))
-        _pixel(tile, palette[2], x + 1, y - 1, 1, 2)
-        if rng.random() < .6:
-            _pixel(tile, palette[3], x - 1, y, 1, 2)
-    if kind == "lawn":
-        for _ in range(8):
-            x, y = rng.randrange(TILE_SIZE), rng.randrange(TILE_SIZE)
-            _pixel(tile, "#d8cf8f", x, y, 2, 1)
-    return tile
 
 
 def _leaf_blob(surface, color, center, width, height):
