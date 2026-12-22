@@ -1,4 +1,5 @@
 """HUD side of the optional OpenAI features: free-text chats and add-course emails."""
+from .strings import tr
 from .llm import build_progress_context, build_room_context
 from .progress import CHAT_ROOM_TITLES
 
@@ -12,7 +13,7 @@ class HUDMessaging:
             return
         settings.begin_llm_check()
         self.modern_phone.blur_chat_input()
-        self.settings_modal.set_test_status("正在測試 OpenAI API 連線…")
+        self.settings_modal.set_test_status(tr('hud_llm.test_llm_connection_01'))
 
         def done(value, error):
             # The player may have edited the key/model or removed it while
@@ -23,7 +24,7 @@ class HUDMessaging:
                 return
             settings.finish_llm_check(error)
             if error is not None:
-                self.settings_modal.set_test_status(f"測試失敗：{settings.llm_error}", ok=False)
+                self.settings_modal.set_test_status(tr('hud_llm.done_01', llm_error=(settings.llm_error)), ok=False)
             else:
                 self.settings_modal.set_test_status(value, ok=True)
             self.changed = True
@@ -60,7 +61,7 @@ class HUDMessaging:
 
         def done(result, error):
             if error is not None:
-                messages.append(("系統", f"（無法取得 AI 回覆：{error}。你仍可使用下方原本選項繼續流程。）"))
+                messages.append(("系統", tr('hud_llm.done_02', error=(error))))
             else:
                 messages.append((result["speaker"], result["reply"]))
                 self.progress.signal_phone_message()
@@ -68,7 +69,7 @@ class HUDMessaging:
                     self.progress.english.apply_llm_action(self.progress, result["action"])
                 viewing_room = self.phone.opened and self.phone.path[-1] == ("chat_room", room)
                 if not viewing_room:
-                    self.progress.notify(f"{result['speaker']}傳來訊息", result["reply"])
+                    self.progress.notify(tr('hud_llm.done_03', value=(result['speaker'])), result["reply"])
             if self.phone.path[-1] == ("chat_room", room):
                 self.phone.scroll = 100000
                 self.modern_phone.scroll_chat_to_bottom()
@@ -100,7 +101,7 @@ class HUDMessaging:
 
         def submit(subject, body):
             mail_index, msg = en.send_free_mail(self.progress, subject, body)
-            self.phone.show_result("Email", msg)
+            self.phone.show_result(tr('phone.email_title'), msg)
             self.changed = True
             if mail_index is not None:
                 context = build_progress_context(self.progress)

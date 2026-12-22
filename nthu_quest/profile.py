@@ -1,66 +1,67 @@
 """Protagonist personal profile shared across HUD, phone apps, forms, kiosk, and AI prompts."""
+from .strings import tr
 from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
 class StudentProfile:
-    name: str = "林程桓"
-    gender: str = "男性"
-    student_id: str = "191104029"
-    department: str = "資工系"
-    department_full: str = "資訊工程學系"
-    grade: str = "一年級"
-    email: str = "191104029@gapp.nthu.edu.tw"
-    school_name: str = "國立清華大學"
-    school_address: str = "300044 新竹市光復路二段101號"
+    name: str = tr('profile.name_01')
+    gender: str = tr('profile.gender_01')
+    student_id: str = tr('profile.student_id_01')
+    department: str = tr('profile.department_01')
+    department_full: str = tr('profile.department_full_01')
+    grade: str = tr('profile.grade_01')
+    email: str = tr('profile.email_01')
+    school_name: str = tr('profile.school_name_01')
+    school_address: str = tr('profile.school_address_01')
     dorm_area: str = "一二區"
     dorm_building: str = "禮齋"
-    dorm_floor: str = "一樓"
-    dorm_room: str = "103"
-    dorm_bed: str = "2"
-    english_cert: str = "IELTS 6.5"
+    dorm_floor: str = tr('profile.dorm_floor_01')
+    dorm_room: str = tr('profile.dorm_room_01')
+    dorm_bed: str = tr('profile.dorm_bed_01')
+    english_cert: str = tr('profile.english_cert_01')
 
     @property
     def department_grade(self):
-        return f"{self.department}{self.grade}"
+        return tr('profile.format_01', department=(self.department), grade=(self.grade))
 
     @property
     def dorm_short(self):
-        return f"{self.dorm_building}{self.dorm_floor} {self.dorm_room} 室"
+        return tr('profile.dorm_short_01', dorm_building=(self.dorm_building), dorm_floor=(self.dorm_floor), dorm_room=(self.dorm_room))
 
     @property
     def dorm_full(self):
-        return f"{self.dorm_building}{self.dorm_floor} {self.dorm_room} 室 {self.dorm_bed} 床"
+        return tr('profile.dorm_full_01', dorm_building=(self.dorm_building), dorm_floor=(self.dorm_floor), dorm_room=(self.dorm_room), dorm_bed=(self.dorm_bed))
 
     @property
     def shipping_address(self):
-        return f"{self.school_address} {self.school_name} {self.dorm_short}"
+        return tr('profile.format_02', school_address=(self.school_address), school_name=(self.school_name), dorm_short=(self.dorm_short))
 
     @property
     def short_badge(self):
-        return f"{self.name} · {self.department_grade}"
+        return tr('profile.format_03', name=(self.name), department_grade=(self.department_grade))
 
     @property
     def summary_line(self):
-        return f"{self.name}（{self.gender}）· {self.department_grade} · 學號 {self.student_id}"
+        return tr('profile.summary_line_01', name=(self.name), gender=(self.gender), department_grade=(self.department_grade), student_id=(self.student_id))
 
     @property
     def email_sender(self):
-        return f"{self.name} <{self.email}>"
+        return tr('profile.format_04', name=(self.name), email=(self.email))
 
     def detail_lines(self):
         return (
-            f"姓名：{self.name}（{self.gender}）",
-            f"學號：{self.student_id}",
-            f"系級：{self.department_grade}",
-            f"校內信箱：{self.email}",
-            f"英檢成績：{self.english_cert}",
-            f"學校地址：{self.school_address}",
-            f"宿舍住址：{self.dorm_full}",
+            tr('profile.detail_lines_01', name=(self.name), gender=(self.gender)),
+            tr('profile.detail_lines_02', student_id=(self.student_id)),
+            tr('profile.detail_lines_03', department_grade=(self.department_grade)),
+            tr('profile.detail_lines_04', email=(self.email)),
+            tr('profile.detail_lines_05', english_cert=(self.english_cert)),
+            tr('profile.detail_lines_06', school_address=(self.school_address)),
+            tr('profile.detail_lines_07', dorm_full=(self.dorm_full)),
         )
 
     def detail_text(self):
-        return "\n".join(self.detail_lines())
+        return tr('profile.detail_text_01').join(self.detail_lines())
 
 
 PROTAGONIST = StudentProfile()

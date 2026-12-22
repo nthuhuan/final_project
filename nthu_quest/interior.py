@@ -9,6 +9,7 @@ import pygame
 from .ui_common import cjk_font_path
 from .map_assets import indoor_map_path
 from .art_types import ART_SCALE
+from .strings import label as display_name
 from .map_manager import (
     CampusMap, DEFAULT_STYLE, LABEL, SCALE, _elements, _fill_mask, _geometry,
     _opacity, _paint, _style, _transform,
@@ -183,7 +184,7 @@ class IndoorRenderer:
         if key not in self.text_images:
             if pixels not in self.fonts:
                 self.fonts[pixels] = pygame.font.Font(self.font_name, pixels)
-            self.text_images[key] = self.fonts[pixels].render(label["text"], True, label["color"])
+            self.text_images[key] = self.fonts[pixels].render(display_name(label["text"]), True, label["color"])
         return self.text_images[key]
 
     def _draw_labels(self, screen, zoom, origin, viewport, *, overview=None):

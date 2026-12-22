@@ -1,4 +1,5 @@
 """Persistent local user settings (BGM volume and optional OpenAI API config)."""
+from .strings import tr
 from dataclasses import dataclass
 import json
 import os
@@ -79,7 +80,7 @@ class UserSettings:
     def masked_api_key(self):
         key = self.openai_api_key.strip()
         if not key:
-            return "未設定（使用原本離線流程）"
+            return tr('user_settings.masked_api_key_01')
         if len(key) <= 8:
             return "•" * len(key)
         return f"{key[:4]}{'•' * min(12, len(key) - 8)}{key[-4:]}"

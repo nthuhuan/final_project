@@ -1,4 +1,5 @@
 """One lost card, online reporting, a single payment and business-day pickup."""
+from .strings import tr
 class StudentCardMission:
     def __init__(self):
         self.loss_at = None
@@ -16,7 +17,7 @@ class StudentCardMission:
             self.lose(p)
         if self.paid and not self.ready and p.minutes >= self.ready_at:
             self.ready = True
-            p.notify("新學生證製作完成", "請攜帶補卡繳費收據，到駐警隊發卡中心領取新卡。", incoming=True)
+            p.notify(tr('student_card.tick_01'), tr('student_card.tick_02'), incoming=True)
 
     def lose(self, p):
         if self.lost:
@@ -25,34 +26,34 @@ class StudentCardMission:
         p.inventory.remove("student_card")
         p.english.checked.discard("student_card")
         p.activate("card")
-        p.notify("學生證不見了", "整理隨身物品時，發現學生證遺失。請到手機的校務資訊系統辦理掛失與補發（不確定流程可查瀏覽器說明）。")
+        p.notify(tr('student_card.lose_01'), tr('student_card.lose_02'))
         return True
 
     def report(self, p, *, reason, details, refund="none", immediate):
         if not self.lost or self.completed:
-            return "目前沒有需要掛失的學生證。"
+            return tr('student_card.report_01')
         if self.reported:
-            return "原學生證已掛失停用，掛失紀錄會保留，不必重送。"
+            return tr('student_card.report_02')
         if not reason or not details:
-            return "請填寫遺失原因備註，並確認主角的基本資料（不確定填法可查看「學生證遺失與補發」說明）。"
+            return tr('student_card.report_03')
         if refund != "none":
-            return "學生證卡內餘額為 0 元，請選擇「不退費」。獨立的電子票證不受影響（詳細規定可查看說明）。"
+            return tr('student_card.report_04')
         if not immediate:
-            return "尚未選擇「立即送出」，這次沒有完成掛失。請選擇立即送出，確認原卡停用（詳細流程可查看說明）。"
+            return tr('student_card.report_05')
         self.reported = True
         if p.cash < 200 and not p.atm.completed:
             p.activate("atm")
-        p.notify("學生證已掛失", "原卡已停用。接著到行政大樓自動繳費機繳交 200 元補卡費。")
-        return "掛失已正式送出，原學生證停止使用。卡內 0 元，不退費；獨立電子票證仍可使用。"
+        p.notify(tr('student_card.report_06'), tr('student_card.report_07'))
+        return tr('student_card.report_08')
 
     def pay(self, p):
         if self.completed or self.paid:
-            return "補卡費已繳交，不會重複扣款；繳費收據保留在道具欄。"
+            return tr('student_card.pay_01')
         if not self.reported:
-            return "請先在線上完成掛失，確認原卡停用，再繳補卡費。"
+            return tr('student_card.pay_02')
         if p.cash < 200:
             p.detour_to_atm("card")
-            return "現金不足 200 元。已加入共用 ATM 任務，先到郵局提領現金後再回來繳費。"
+            return tr('student_card.pay_03')
         p.cash -= 200
         self.paid = True
         day = p.minutes//1440+1
@@ -60,34 +61,34 @@ class StudentCardMission:
             day += 1
         self.ready_at = day*1440+13*60
         p.inventory.add("card_payment_receipt")
-        p.notify("學生證補發費繳費完成", "已支付 200 元，取得繳費收據。新卡預計下一個工作日下午 13:00 可領。")
-        return "已支付補卡費 200 元，列印繳費收據。請等下一個工作日下午，再到駐警隊發卡中心領新卡。"
+        p.notify(tr('student_card.pay_04'), tr('student_card.pay_05'))
+        return tr('student_card.pay_06')
 
     def collect(self, p):
         if self.completed:
-            return "新學生證已領取，不會重複發卡。"
+            return tr('student_card.collect_01')
         if not self.reported or not self.paid:
-            return "請先完成掛失與補卡繳費，取得繳費收據。"
+            return tr('student_card.collect_02')
         if not self.ready:
-            return "學生證尚在製作，請於下一個工作日下午 13:00 後再來。可先處理其他任務或在手機推進時間。"
+            return tr('student_card.collect_03')
         if "card_payment_receipt" not in p.inventory:
-            return "請出示補卡繳費收據核對身分。"
+            return tr('student_card.collect_04')
         self.completed = True
         p.inventory.add("student_card")
         self.blocked.clear()
-        p.notify("學生證已補發", "已領到新學生證，可以繼續入館、領包裹或英文免修交件，已準備的文件不需重做。")
+        p.notify(tr('student_card.collect_05'), tr('student_card.collect_06'))
         if p.resume_after_card and p.tracked == "card":
             p.tracked = p.resume_after_card
         p.resume_after_card = None
-        return "已核對繳費收據，領取新學生證！其他物品、文件與進度都已保留，請返回原辦理地點繼續。"
+        return tr('student_card.collect_07')
 
     def objective(self):
         if self.completed:
-            return "已領取新的學生證，可以繼續原本的事務。"
+            return tr('student_card.objective_01')
         if not self.reported:
-            return "在手機的校務資訊系統辦理學生證掛失（不確定流程可查瀏覽器）。"
+            return tr('student_card.objective_02')
         if not self.paid:
-            return "到行政大樓 1F 自動繳費機，支付 200 元補卡費。"
+            return tr('student_card.objective_03')
         if not self.ready:
-            return "等待下一個工作日下午 13:00 製卡完成，保留繳費收據。"
-        return "到駐警隊發卡中心，從道具欄出示繳費收據領取新卡。"
+            return tr('student_card.objective_04')
+        return tr('student_card.objective_05')

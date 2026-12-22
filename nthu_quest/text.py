@@ -4,6 +4,7 @@ import re
 import pygame
 
 from .ui_common import PAPER, cjk_font_path
+from .strings import label as display_name
 
 
 _WRAP_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[._@:/-][A-Za-z0-9]+)*|[ \t]+|.")
@@ -37,6 +38,7 @@ class Type:
         return self.fonts[actual]
 
     def image(self, text, size=18, color=PAPER):
+        text = display_name(text)
         actual = self.scaled_size(size)
         key = (str(text), actual, color)
         if key not in self.images:
@@ -59,10 +61,10 @@ class Type:
         return result
 
     def fit(self, text, width, size=18):
-        return self._cached_layout("fit", str(text), width, size, self._fit)
+        return self._cached_layout("fit", display_name(text), width, size, self._fit)
 
     def wrap(self, text, width, size=18):
-        return list(self._cached_layout("wrap", str(text), width, size, self._wrap))
+        return list(self._cached_layout("wrap", display_name(text), width, size, self._wrap))
 
     def _fit(self, text, width, size):
         font = self.font(size)
@@ -125,6 +127,7 @@ class Type:
         return self.scaled_size(size) + max(5, round(7 * self.text_scale))
 
     def paragraph(self, screen, text, rect, size=18, color=PAPER, scroll=0, *, reveal=None):
+        text = display_name(text)
         lines = self.wrap(text, rect.w, size)
         height = self.line_height(size)
         if reveal is not None and reveal < len(text):

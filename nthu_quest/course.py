@@ -1,4 +1,5 @@
 """Chinese-class story and the separate Email / formal enrollment workflow."""
+from .strings import tr, label as display_name
 from dataclasses import dataclass, replace
 
 import pygame
@@ -9,10 +10,10 @@ from .profile import PROTAGONIST
 
 COURSE_ID = "chinese"
 COURSE_NAME = "中文"
-TEACHER = "中文課授課教師"
+TEACHER = tr('course.teacher_01')
 CLASS_SCENE = "ee-125"
 ENROLLMENT_INFO_FIELDS = ("年級", "科系", "學號", "姓名", "理由")
-IMPOLITE_REPLY = "我不需要你這種態度的學生"
+IMPOLITE_REPLY = tr('course.impolite_reply_01')
 SEAT_ID = "ee-125-r06-g02-chair-1"
 CLASSMATE_CHAIRS = (
     ("ee-125-r08-g01-chair-2", 0),
@@ -103,7 +104,7 @@ def classroom_seat(scenes):
     seats = classroom_seats(scenes)
     chosen = next((seat for seat in seats if seat.chair_id == SEAT_ID), seats[0] if seats else None)
     if chosen is None:
-        raise ValueError("劉炯朗館 125 室找不到可用的上課空座位。")
+        raise ValueError(tr('course.classroom_seat_01'))
     return chosen.approach, chosen.chair_pos
 
 
@@ -132,27 +133,26 @@ def classroom_npcs(scenes):
         npcs.append((teacher_pos, npc_sprite("left", role="teacher")))
     return npcs
 LECTURE = (
-    ("第一堂課說明", "老師：歡迎來到第一堂中文課。今天先說明上課規則、作業評量與加簽方式。還沒選上、想要加簽的同學，也可以先旁聽今天的說明，再依程序提出申請。"),
-    ("上課規則", "老師：請準時到課，先準備好指定的閱讀材料。討論時輪流發言，尊重不同觀點；有疑問可以在課堂提出。作業要依公告的期限與格式繳交，也請隨時留意課程通知。"),
-    ("作業、評量與筆記", "老師：這學期會有閱讀、討論與短文作業，課堂參與、作業及期末成果都會納入評量。每次上課請記下閱讀重點、討論觀點和作業要求，建議準備筆記本，方便整理與複習。"),
-    ("加簽方式", "老師：還沒選上中文課的同學，可以先寄 Email 給我，介紹自己、說明想加簽的課程與修課動機。收到同意回信後，仍要進加簽系統正式申請，最後確認中文課已加入課表。今天的說明到這裡，下課！"),
+    (tr('course.lecture_01'), tr('course.lecture_02')),
+    (tr('course.lecture_03'), tr('course.lecture_04')),
+    (tr('course.lecture_05'), tr('course.lecture_06')),
+    (tr('course.lecture_07'), tr('course.lecture_08')),
 )
 AFTER_CLASS_STORY = (
-    "今天的規則與作業要求都說明完了。如果加簽成功，下次上中文課就要抄筆記，先去水木書苑買筆記本吧！"
-    "\n\n我還沒選上這門課，今天是先來旁聽說明。接著查好老師的聯絡方式，寄 Email 提出加簽請求，再完成正式加簽。"
+    tr('course.after_class_story_01')
 )
 
 MAIL_FIELDS = {
-    "recipient": ("收件人", (("teacher", TEACHER), ("office", "英文免修承辦人"))),
-    "subject": ("主旨", (("clear", "中文課加簽申請"), ("vague", "老師你好"))),
-    "introduction": ("自我介紹", (("full", f"老師您好，我是{PROTAGONIST.department_grade}的{PROTAGONIST.name}（學號 {PROTAGONIST.student_id}），希望能選修老師的中文課。"),
-                                    ("missing", "老師，我有事情想問。"))),
-    "course": ("課程資料", (("chinese", "我希望加簽中文課（劉炯朗館 125 教室）。"),
-                              ("unspecified", "我想上你的課。"))),
-    "motivation": ("修課動機", (("study", "希望加強閱讀理解與中文表達，願意完成課堂及作業要求。"),
-                                 ("casual", "沒有特別的修課原因。"))),
-    "request": ("加簽請求", (("request", "懇請老師同意讓我加簽中文課。"), ("greeting", "先跟老師打聲招呼。"))),
-    "closing": ("信件結尾", (("polite", "謝謝老師撥空閱讀，敬祝教安。"), ("rude", "快點幫我加簽。"))),
+    "recipient": (tr('course.mail_fields_01'), (("teacher", TEACHER), ("office", tr('course.mail_fields_02')))),
+    "subject": (tr('course.mail_fields_03'), (("clear", tr('course.mail_fields_04')), ("vague", tr('course.mail_fields_05')))),
+    "introduction": (tr('course.mail_fields_06'), (("full", tr('course.mail_fields_07', department_grade=(PROTAGONIST.department_grade), name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id))),
+                                    ("missing", tr('course.mail_fields_08')))),
+    "course": (tr('course.mail_fields_09'), (("chinese", tr('course.mail_fields_10')),
+                              ("unspecified", tr('course.mail_fields_11')))),
+    "motivation": (tr('course.mail_fields_12'), (("study", tr('course.mail_fields_13')),
+                                 ("casual", tr('course.mail_fields_14')))),
+    "request": (tr('course.mail_fields_15'), (("request", tr('course.mail_fields_16')), ("greeting", tr('course.mail_fields_17')))),
+    "closing": (tr('course.mail_fields_18'), (("polite", tr('course.mail_fields_19')), ("rude", tr('course.mail_fields_20')))),
 }
 GOOD_MAIL = {key: choices[0][0] for key, (_, choices) in MAIL_FIELDS.items()}
 
@@ -176,12 +176,12 @@ class MailDraft:
     def text(self, field):
         if field == "subject" and self.free_subject.strip():
             return self.free_subject.strip()
-        return dict(MAIL_FIELDS[field][1]).get(getattr(self, field), "（尚未填寫）")
+        return dict(MAIL_FIELDS[field][1]).get(getattr(self, field), tr('course.text_01'))
 
     def render(self):
-        header = f"寄件人：{PROTAGONIST.email_sender}\n收件人：{self.text('recipient')}\n主旨：{self.text('subject')}"
+        header = tr('course.header_01', email_sender=(PROTAGONIST.email_sender), value=(self.text('recipient')), value_2=(self.text('subject')))
         if self.is_freeform:
-            return f"{header}\n\n{self.free_body.strip()}"
+            return tr('course.format_01', header=(header), value=(self.free_body.strip()))
         return (header + "\n\n" +
                 "\n\n".join(self.text(field) for field in ("introduction", "course", "motivation", "request", "closing")))
 
@@ -229,40 +229,40 @@ class EnrollmentMission:
 
     def send_mail(self, progress, draft):
         if not progress.first.completed or "enrollment" not in progress.started:
-            return "先到劉炯朗館 125 教室聽完中文課說明，再向授課教師提出加簽。"
+            return tr('course.send_mail_01')
         if draft.recipient != "teacher":
-            return "收件人不符，尚未寄出。請選擇中文課授課教師（不確定聯絡資訊可查瀏覽器的「中文課與加簽資訊」）。"
+            return tr('course.send_mail_02')
         if self.consent:
-            return "老師已同意加簽，請閱讀回信並前往加簽系統正式申請。"
+            return tr('course.send_mail_03')
         if self.pending_mail is not None:
-            return "已有一封信等待老師回覆，這次沒有重複寄出。"
+            return tr('course.send_mail_04')
         missing = tuple(MAIL_FIELDS[field][0] for field, value in GOOD_MAIL.items()
                         if getattr(draft, field) != value)
         self.sent.append(SentMail(progress.minutes, draft, missing))
         self.pending_mail = len(self.sent)-1
         self.reply_at = progress.minutes+30
-        progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
-        return "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
+        progress.notify(tr('course.send_mail_05'), tr('course.send_mail_06'))
+        return tr('course.send_mail_07')
 
     def send_free_mail(self, progress, subject, body, *, wait_for_llm=True):
         """Send a player-written free-text enrollment email for LLM review."""
         if not progress.first.completed or "enrollment" not in progress.started:
-            return None, "先到劉炯朗館 125 教室聽完中文課說明，再向授課教師提出加簽。"
+            return None, tr('course.send_mail_01')
         if self.consent:
-            return None, "老師已同意加簽，請閱讀回信並前往加簽系統正式申請。"
+            return None, tr('course.send_mail_03')
         if self.pending_mail is not None:
-            return None, "已有一封信等待老師回覆，這次沒有重複寄出。"
+            return None, tr('course.send_mail_04')
         clean_body = str(body or "").strip()
         if not clean_body:
-            return None, "信件內容不能為空，請先寫下你的加簽說明。"
-        clean_subject = str(subject or "").strip() or "中文課加簽申請"
+            return None, tr('course.send_free_mail_01')
+        clean_subject = str(subject or "").strip() or tr('course.mail_fields_04')
         draft = MailDraft(recipient="teacher", free_subject=clean_subject, free_body=clean_body)
         self.sent.append(SentMail(progress.minutes, draft, (), llm_pending=bool(wait_for_llm)))
         mail_index = len(self.sent) - 1
         self.pending_mail = mail_index
         self.reply_at = progress.minutes + 30
-        progress.notify("加簽 Email 已寄出", "中文課老師稍後會回覆，可以先處理其他待辦，或在手機休息。")
-        return mail_index, "Email 已寄出。寄件紀錄已保留，請等待老師回覆。"
+        progress.notify(tr('course.send_mail_05'), tr('course.send_mail_06'))
+        return mail_index, tr('course.send_mail_07')
 
     def apply_llm_review(self, progress, mail_index, approved, reply_body, missing=(), *, verdict="", newly_provided=()):
         """Attach an asynchronous 3-state LLM review result to a sent email."""
@@ -289,8 +289,7 @@ class EnrollmentMission:
                     clean_missing = ()
                     if not clean_reply:
                         clean_reply = (
-                            "同學你好，謝謝你補齊完整資訊。我同意你加簽中文課，"
-                            "請再到加簽系統選擇「中文」，填寫理由並正式送出，審核通過後記得確認課表。"
+                            tr('course.clean_reply_01')
                         )
                 else:
                     clean_verdict = "incomplete"
@@ -298,8 +297,7 @@ class EnrollmentMission:
                     clean_missing = remaining
                     if not clean_reply:
                         clean_reply = (
-                            f"同學你好，謝謝來信！請再補充以下缺少的資訊：{'、'.join(remaining)}"
-                            "（之前已提供的資料不用重複填寫）。"
+                            tr('course.clean_reply_02', value=('、'.join(map(display_name, remaining))))
                         )
             elif clean_verdict == "approved":
                 approved = True
@@ -342,9 +340,9 @@ class EnrollmentMission:
                     if approved:
                         self.provided_info.update(ENROLLMENT_INFO_FIELDS)
                     body = mail.llm_reply or (
-                        "同學你好，謝謝你來信說明。我同意你加簽中文課，請再到加簽系統送出正式申請並確認課表。"
+                        tr('course.body_01')
                         if approved else
-                        f"同學你好，請補充以下缺少的資訊：{'、'.join(self.missing_info())}（已提供過的不用重複寫）。"
+                        tr('course.body_02', value=('、'.join(map(display_name, self.missing_info()))))
                     )
             elif mail.draft.is_freeform:
                 text = f"{mail.draft.free_subject}\n{mail.draft.free_body}"
@@ -352,32 +350,30 @@ class EnrollmentMission:
                 verdict = "approved" if approved else "incomplete"
                 if approved:
                     self.provided_info.update(ENROLLMENT_INFO_FIELDS)
-                    body = ("同學你好，謝謝你完整說明。我同意你加簽中文課。"
-                            "\n\n請再到加簽系統選擇「中文」，填寫理由並正式送出。審核完成後，記得確認課程已加入課表。")
+                    body = (tr('course.body_03'))
                 else:
-                    body = "同學你好，目前無法連線至 AI 審核，且信件內容較簡短。請補充年級、科系、學號、姓名與修課理由後再寄一次，或使用選單模式撰寫。"
+                    body = tr('course.body_04')
             else:
                 approved = not mail.missing
                 verdict = "approved" if approved else "incomplete"
                 if approved:
-                    body = ("同學你好，謝謝你完整說明。我同意你加簽中文課。"
-                            "\n\n請再到加簽系統選擇「中文」，填寫理由並正式送出。審核完成後，記得確認課程已加入課表。")
+                    body = (tr('course.body_03'))
                 else:
-                    body = "同學你好，請補充或調整以下資料後再寄一次："+"、".join(mail.missing)+"。\n\n我需要完整的課程與個人資料，以及清楚、禮貌的加簽請求。"
+                    body = tr('course.body_05')+"、".join(map(display_name, mail.missing))+tr('course.body_06')
             if approved:
                 self.consent = True
             self.replies.append(TeacherReply(progress.minutes, index, approved, body, verdict=verdict))
             self.pending_mail = None
             self.reply_at = None
             note_body = (
-                "請打開 Email 閱讀老師的同意回信。" if approved else
-                "中文課老師已回覆你的信件，請打開 Email 查看。" if verdict == "impolite" else
-                "信件需要補充資料，請打開 Email 查看回覆。"
+                tr('course.note_body_01') if approved else
+                tr('course.note_body_02') if verdict == "impolite" else
+                tr('course.note_body_03')
             )
-            progress.notify("中文課老師回覆", note_body, incoming=True)
+            progress.notify(tr('course.tick_01'), note_body, incoming=True)
         if self.submitted and not self.approved and progress.minutes >= self.review_at:
             self.approved = True
-            progress.notify("中文課加簽審核完成", "請打開加簽系統，查看結果並確認中文課已加入課表。", incoming=True)
+            progress.notify(tr('course.tick_02'), tr('course.tick_03'), incoming=True)
 
     def read_reply(self, index):
         reply = self.replies[index]
@@ -388,29 +384,29 @@ class EnrollmentMission:
 
     def apply(self, progress, course, reason):
         if not progress.first.completed or "enrollment" not in progress.started:
-            return "請先聽完中文課說明。"
+            return tr('course.apply_01')
         if not self.consent or not self.consent_read:
-            return "需要先收到並閱讀老師同意加簽的 Email。"
+            return tr('course.apply_02')
         if self.submitted:
-            return "正式申請已送出，不會重複送件。可以在這裡查看審核進度。"
+            return tr('course.apply_03')
         if course != COURSE_ID:
-            return "請先選擇老師同意加簽的「中文」課程。"
+            return tr('course.apply_04')
         if not reason.strip():
-            return "請先填寫加簽理由，再確認送出。"
+            return tr('course.apply_05')
         self.submitted = True
         self.reason = reason
         self.review_at = progress.minutes+60
-        progress.notify("中文課正式加簽已送出", "等待教師審核，稍後請回加簽系統確認結果。")
-        return "正式申請已送出，等待教師審核。老師的同意 Email 與申請紀錄都已保留。"
+        progress.notify(tr('course.apply_06'), tr('course.apply_07'))
+        return tr('course.apply_08')
 
     def confirm_timetable(self, progress):
         if self.confirmed:
-            return "已確認中文課加入課表，加簽任務已完成。"
+            return tr('course.confirm_timetable_01')
         if not self.submitted or not self.approved:
-            return "審核尚未完成，還不能確認正式選課結果。"
+            return tr('course.confirm_timetable_02')
         self.confirmed = True
-        progress.notify("中文課加簽完成", "已確認「中文」正式加入課表，上課地點為劉炯朗館 125 教室。")
-        return "已確認中文課加入正式課表！加簽任務完成。記得帶筆記本來上課。"
+        progress.notify(tr('course.confirm_timetable_03'), tr('course.confirm_timetable_04'))
+        return tr('course.confirm_timetable_05')
 
     @property
     def waiting(self):
@@ -418,16 +414,16 @@ class EnrollmentMission:
 
     def objective(self):
         if self.confirmed:
-            return "已確認中文課正式加入課表。"
+            return tr('course.objective_01')
         if self.approved:
-            return "加簽審核完成，打開加簽系統確認中文課已加入課表。"
+            return tr('course.objective_02')
         if self.submitted:
-            return "正式加簽已送出，等待審核；可以先處理其他待辦。"
+            return tr('course.objective_03')
         if self.consent:
-            return ("打開加簽系統，選擇中文課、填寫理由並正式送出。" if self.consent_read else
-                    "老師已回覆，請打開 Email 閱讀同意加簽的回信。")
+            return (tr('course.objective_04') if self.consent_read else
+                    tr('course.objective_05'))
         if self.pending_mail is not None:
-            return "等待中文課老師回覆 Email；可先買筆記本或休息。"
+            return tr('course.objective_06')
         if self.replies:
-            return "依老師回信補齊資料，再寄出加簽 Email。"
-        return "寄 Email 向中文課老師申請加簽（不確定細節可查瀏覽器）。"
+            return tr('course.objective_07')
+        return tr('course.objective_08')

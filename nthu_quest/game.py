@@ -1,4 +1,5 @@
 """Campus exploration with concurrent tasks, phone apps and item handovers."""
+from .strings import tr
 import argparse
 import math
 import os
@@ -103,7 +104,7 @@ def preview_progress(progress, stage):
             if stage == "mail-replied":
                 return
             mission.read_reply(0)
-            mission.apply(progress, COURSE_ID, "希望加強閱讀理解與中文表達，願意配合課程作業。")
+            mission.apply(progress, COURSE_ID, tr('game.preview_progress_01'))
             if stage == "application-pending":
                 return
             progress.advance(60)
@@ -232,17 +233,17 @@ def draw_loading_screen(screen, font, small_font, stage, progress, *, detail="",
     pygame.draw.rect(screen, "#213f37", card, border_radius=radius)
     pygame.draw.rect(screen, "#789d86", card, max(1, round(2 * s)), border_radius=radius)
 
-    tag = small_font.render("NTHU / CAMPUS QUEST", True, "#f2cc77")
+    tag = small_font.render(tr('game.tag_01'), True, "#f2cc77")
     screen.blit(tag, (card.x + pad, card.y + round(24 * s)))
-    title = font.render("清大冒險島 · 校園生活", True, "#f3f1e6")
+    title = font.render(tr('game.title_01'), True, "#f3f1e6")
     screen.blit(title, (card.x + pad, card.y + round(50 * s)))
 
     dots = "。" * ((step_index % 3) + 1) if stage.endswith("中") else "." * ((step_index % 3) + 1)
-    stage_label = f"{stage.rstrip('….')}{dots}"
+    stage_label = tr('game.format_01', value=(stage.rstrip('….')), dots=(dots))
     stage_img = small_font.render(stage_label, True, "#edf2e8")
     screen.blit(stage_img, (card.x + pad, card.y + round(98 * s)))
 
-    pct_text = f"{int(round(ratio * 100))}%"
+    pct_text = tr('game.format_02', value=(int(round(ratio * 100))))
     pct_img = small_font.render(pct_text, True, "#f2cc77")
     screen.blit(pct_img, pct_img.get_rect(topright=(card.right - pad, card.y + round(98 * s))))
 
@@ -258,7 +259,7 @@ def draw_loading_screen(screen, font, small_font, stage, progress, *, detail="",
     if detail:
         detail_img = small_font.render(detail, True, "#a9c5b4")
         screen.blit(detail_img, (card.x + pad, bar.bottom + round(16 * s)))
-    hint_img = small_font.render("首次載入校園與館舍地圖需要數秒，請稍候", True, "#7ea08d")
+    hint_img = small_font.render(tr('game.hint_img_01'), True, "#7ea08d")
     screen.blit(hint_img, (card.x + pad, card.bottom - round(34 * s)))
 
 
@@ -271,30 +272,30 @@ def main(argv=None):
 
 
 def _run(argv):
-    parser = argparse.ArgumentParser(description="清大冒險島：校園探索")
-    parser.add_argument("--smoke-test", action="store_true", help="離屏繪製一幀後結束，不開啟視窗")
-    parser.add_argument("--screenshot", type=Path, help="儲存 PNG 預覽")
-    parser.add_argument("--overview", action="store_true", help="從目前場景全圖開始")
+    parser = argparse.ArgumentParser(description=tr('game.parser_01'))
+    parser.add_argument("--smoke-test", action="store_true", help=tr('game.run_01'))
+    parser.add_argument("--screenshot", type=Path, help=tr('game.run_02'))
+    parser.add_argument("--overview", action="store_true", help=tr('game.run_03'))
     parser.add_argument("--quest", type=int, choices=(1, 2, 3, 4, 5, 6, 7), default=1,
-                        help="開發預覽導航：1 首堂中文課、2 ATM、3 筆記本、4 英文免修、5 中文課加簽、6 補發學生證、7 宿舍報修")
+                        help=tr('game.run_04'))
     parser.add_argument("--scene", choices=("campus", "foodcourt", *INDOOR_SCENES), default=None)
     parser.add_argument("--at", nargs=2, type=float, metavar=("X", "Y"))
     parser.add_argument("--preview", choices=("parcel", "documents", "accepted", "shopping", "after-class", "mail-pending",
                                              "mail-replied", "application-pending", "enrollment-approved", "enrolled",
                                              "card-lost", "card-reported", "card-paid", "card-ready", "card-replaced",
                                              "repair-fault", "repair-filed", "ending"),
-                        help="開發用進度預覽；省略時從新遊戲開始")
+                        help=tr('game.run_05'))
     overlays = parser.add_mutually_exclusive_group()
     overlays.add_argument("--phone", choices=("home", "tasks", "achievements", "chat", "browser", "profile", "form", "notifications", "email", "enrollment", "compose", "mail_inbox", "card_system", "card_report", "wait", "repair_home", "repair_form", "repair_track", "repair_record", "guide"))
     overlays.add_argument("--inventory", action="store_true")
     loss_options = parser.add_mutually_exclusive_group()
-    loss_options.add_argument("--card-loss-in", type=int, metavar="MINUTES", help="開發用：指定幾分鐘遊戲時間後遺失")
-    loss_options.add_argument("--no-card-loss", action="store_true", help="開發用：停用隨機遺失")
-    parser.add_argument("--save-file", type=Path, default=None, help="指定存檔檔案路徑")
-    parser.add_argument("--new-game", action="store_true", help="忽略既有紀錄，從新遊戲開始")
+    loss_options.add_argument("--card-loss-in", type=int, metavar="MINUTES", help=tr('game.run_06'))
+    loss_options.add_argument("--no-card-loss", action="store_true", help=tr('game.run_07'))
+    parser.add_argument("--save-file", type=Path, default=None, help=tr('game.run_08'))
+    parser.add_argument("--new-game", action="store_true", help=tr('game.run_09'))
     args = parser.parse_args(argv)
     if args.card_loss_in is not None and args.card_loss_in < 0:
-        parser.error("遺失時間必須為非負整數。")
+        parser.error(tr('game.run_10'))
     if args.smoke_test:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -322,13 +323,13 @@ def _run(argv):
         load_indoor_scale()
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
-        raise SystemExit(f"無法載入遊戲設定：{error}") from error
+        raise SystemExit(tr('game.run_11', error=(error))) from error
     display_flags = pygame.RESIZABLE
     window_size = initial_window_size(ui_scale=ui_scale)
     min_window_size = (min(MIN_WINDOW_SIZE[0], window_size[0]), min(MIN_WINDOW_SIZE[1], window_size[1]))
     screen = pygame.display.set_mode(window_size, display_flags)
     pygame.key.stop_text_input()
-    pygame.display.set_caption("清大冒險島 · 校園生活")
+    pygame.display.set_caption(tr('game.title_01'))
     font_name = cjk_font_path()
     font = pygame.font.Font(font_name, max(12, round(22 * ui_scale * text_scale)))
     small_font = pygame.font.Font(font_name, max(10, round(16 * ui_scale * text_scale)))
@@ -343,23 +344,23 @@ def _run(argv):
         pygame.event.pump()
         load_step += 1
 
-    report_loading("正在載入校園地圖", "讀取清大校園地形與館舍資料")
+    report_loading(tr('game.run_12'), tr('game.run_13'))
     try:
         camera = Camera()
         campus = CampusMap()
         start = campus.landmarks["新齋"].entrance
-        report_loading("正在載入室內場景", f"風雲樓美食街（0 / {indoor_total}）")
+        report_loading(tr('game.run_14'), tr('game.run_15', indoor_total=(indoor_total)))
         interior = InteriorMap()
         interiors = {}
         for idx, name in enumerate(INDOOR_SCENES, 1):
-            report_loading("正在載入室內場景", f"載入館舍室內圖（{idx} / {indoor_total}）")
+            report_loading(tr('game.run_14'), tr('game.run_16', idx=(idx), indoor_total=(indoor_total)))
             interiors[name] = InteriorMap(indoor_map_path(name))
         player = Player(start, radius=math.ceil(Player.RADIUS/camera.follow_zoom), speed=load_move_speed())
         scenes = SceneManager(campus, interior, player, camera, interiors)
         if ROOM_SCENE in scenes.maps:
             scenes.set_home(ROOM_SCENE, desk_position(scenes))
         scenes.reset()
-        report_loading("正在初始化場景畫面", "建立校園繪圖引擎")
+        report_loading(tr('game.run_17'), tr('game.run_18'))
         renderer = CampusRenderer(campus)
         oloo = scenes.oloo = renderer.oloo = Oloo(
             campus, motion=oloo_motion, off_road_decel_seconds=oloo_decel_seconds)
@@ -368,7 +369,7 @@ def _run(argv):
         indoor_items = list({"foodcourt-1f": interior, **interiors}.items())
         indoor_renderers = {}
         for idx, (name, floor) in enumerate(indoor_items, 1):
-            report_loading("正在建立室內圖層", f"準備館舍畫面（{idx} / {len(indoor_items)}）")
+            report_loading(tr('game.run_19'), tr('game.run_20', idx=(idx), value=(len(indoor_items))))
             indoor_renderer = IndoorRenderer(floor)
             indoor_renderer.text_scale = text_scale
             indoor_renderer.player_scale = player_scale
@@ -381,21 +382,21 @@ def _run(argv):
             indoor_renderers[ROOM_SCENE].hidden_labels = {
                 label["text"] for label in interiors[ROOM_SCENE].labels
                 if label["text"].startswith("床位") and label["text"][2:].isdigit()}
-        report_loading("正在建立校園簡圖", "繪製道路、館舍與導航路線底圖")
+        report_loading(tr('game.run_21'), tr('game.run_22'))
         schematic_map = CampusSchematicMap(campus, scenes, ui_scale=ui_scale, text_scale=text_scale)
         if camera.follow_zoom < .8:
             renderer.prepare_overview(terrain_only=False)
-        draw_loading_screen(screen, font, small_font, "載入完成，即將進入校園", 1.0, detail="準備完成", step_index=load_step, ui_scale=ui_scale)
+        draw_loading_screen(screen, font, small_font, tr('game.run_23'), 1.0, detail=tr('game.run_24'), step_index=load_step, ui_scale=ui_scale)
         pygame.display.flip()
     except (ValueError, OSError, KeyError) as error:
         pygame.quit()
-        raise SystemExit(f"無法載入遊戲地圖：{error}") from error
+        raise SystemExit(tr('game.run_25', error=(error))) from error
     if args.scene is not None:
         scenes.enter_scene("foodcourt-1f" if args.scene == "foodcourt" else args.scene)
     if args.at:
         if not all(math.isfinite(value) for value in args.at):
             pygame.quit()
-            raise SystemExit("預覽座標必須是有限數字。")
+            raise SystemExit(tr('game.run_26'))
         player.position.update(args.at)
     if args.overview:
         scenes.camera.toggle_instant(player.position)
@@ -814,12 +815,12 @@ def _run(argv):
                 plane.draw(screen, viewport, progress if outdoor_active else None)
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
             if prompt and can_control and (any(movement) or player.sidestepping):
-                prompt = "停下後再按" + prompt if prompt.startswith("空白鍵") else "停下後按空白鍵互動"
+                prompt = tr('game.prompt_01') + prompt if prompt.startswith("空白鍵") else tr('game.prompt_02')
             if not scenes.indoors and not slope.active:
                 prompt = oloo.prompt(player, prompt, any(movement) or player.sidestepping)
             ui.navigation_position = world.navigator.arrow_position
             if camera.overview and not ui.modal and not scenes.floor_menu_open:
-                hint = small_font.render("方向鍵 / 左鍵拖曳平移　滾輪縮放　M / Esc 關閉地圖", True, "#f3f1e6", "#1a332d")
+                hint = small_font.render(tr('game.hint_01'), True, "#f3f1e6", "#1a332d")
                 screen.blit(hint, hint.get_rect(midbottom=(viewport.centerx, viewport.bottom - 8)))
             else:
                 ui.draw(screen, scenes.scene_title, target, player.position, prompt, scenes.floor_menu_open)

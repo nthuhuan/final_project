@@ -1,3 +1,4 @@
+from .strings import tr
 from dataclasses import dataclass
 from typing import ClassVar
 from .course import CLASS_SCENE, LECTURE
@@ -21,10 +22,10 @@ class Quest:
 
 @dataclass
 class FirstQuest(Quest):
-    title = "旁聽第一堂中文課"
-    objective = "還沒選上中文課，先到劉炯朗館 125 找空座位坐下旁聽第一堂課的規則與加簽說明。"
-    hint = "進入教室後走到空座位坐下聽課；暫停或離開會保留進度。"
-    completion_message = "已聽完中文課說明"
+    title = tr('quest.title_01')
+    objective = tr('quest.objective_01')
+    hint = tr('quest.hint_01')
+    completion_message = tr('quest.completion_message_01')
     lesson_index: int = 0
 
     def update(self, position, destination, *, interact=False, reachable=True):
@@ -45,13 +46,13 @@ class FirstQuest(Quest):
 
 @dataclass
 class ATMQuest(Quest):
-    title: ClassVar[str] = "ATM 領錢"
-    objective: ClassVar[str] = "前往郵局 ATM 領錢"
-    hint: ClassVar[str] = "靠近黃色圓圈後按空白鍵領錢"
-    completion_message: ClassVar[str] = "已從郵局 ATM 領出現金"
-    action_prompt: ClassVar[str] = "空白鍵：領錢"
-    ready_message: ClassVar[str] = "可以領錢了"
-    interaction_hint: ClassVar[str] = "按空白鍵領錢即可完成任務"
+    title: ClassVar[str] = tr('quest.title_02')
+    objective: ClassVar[str] = tr('quest.objective_02')
+    hint: ClassVar[str] = tr('quest.hint_02')
+    completion_message: ClassVar[str] = tr('quest.completion_message_02')
+    action_prompt: ClassVar[str] = tr('quest.action_prompt_01')
+    ready_message: ClassVar[str] = tr('quest.ready_message_01')
+    interaction_hint: ClassVar[str] = tr('quest.interaction_hint_01')
     arrival_radius: float = 8
 
     def can_interact(self, position, destination, reachable=True):
@@ -65,9 +66,9 @@ class ATMQuest(Quest):
 
 @dataclass
 class NotebookQuest(Quest):
-    title: ClassVar[str] = "買筆記本"
+    title: ClassVar[str] = tr('quest.title_03')
     scene_id: ClassVar[str] = "fengyun-bookshop"
-    completion_message: ClassVar[str] = "已買到筆記本並完成結帳"
+    completion_message: ClassVar[str] = tr('quest.completion_message_03')
     has_notebook: bool = False
 
     @property
@@ -76,23 +77,23 @@ class NotebookQuest(Quest):
 
     @property
     def objective(self):
-        return "拿著筆記本到櫃檯結帳" if self.has_notebook else "到風雲樓 1F 水木書苑拿筆記本"
+        return tr('quest.objective_03') if self.has_notebook else tr('quest.objective_04')
 
     @property
     def hint(self):
-        return "靠近「櫃檯」後按空白鍵結帳" if self.has_notebook else "靠近「筆記本」後按空白鍵拿取"
+        return tr('quest.hint_03') if self.has_notebook else tr('quest.hint_04')
 
     @property
     def action_prompt(self):
-        return "空白鍵：結帳" if self.has_notebook else "空白鍵：拿取筆記本"
+        return tr('quest.action_prompt_02') if self.has_notebook else tr('quest.action_prompt_03')
 
     @property
     def ready_message(self):
-        return "可以結帳了" if self.has_notebook else "可以拿筆記本了"
+        return tr('quest.ready_message_02') if self.has_notebook else tr('quest.ready_message_03')
 
     @property
     def interaction_hint(self):
-        return "按空白鍵結帳即可完成任務" if self.has_notebook else "拿取後，再前往櫃檯結帳"
+        return tr('quest.interaction_hint_02') if self.has_notebook else tr('quest.interaction_hint_03')
 
     def can_interact(self, position, destination, reachable=True, *, scene=None, radius=0):
         return (not self.completed and reachable and scene == self.scene_id

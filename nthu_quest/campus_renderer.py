@@ -19,7 +19,7 @@ from .special_art import special_ground, special_props
 from .path_materials import GroundMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
-from .oloo_art import PUSH_FOOT_Y, parked_sprite, pushing_sprite, station_signs, station_vehicles
+from .oloo_art import PUSH_FOOT_Y, fallen_sprite, parked_sprite, pushing_sprite, station_signs, station_vehicles
 from .settings import load_forest_coverage
 from .map_manager import BRIDGE_PATH, BRIDGE_RAILS
 
@@ -465,8 +465,16 @@ class CampusRenderer:
                 insort_right(props, vehicle, key=lambda prop: prop.depth)
             pos = self.oloo.parked
             if pos is not None:
-                sprite = self._scale_actor(parked_sprite(self.oloo.facing))
-                bounds = sprite.get_rect(midbottom=tuple(map(round, pos * S)))
+                ground = tuple(map(round, pos * S))
+                if self.oloo.fallen:
+                    lying, anchor = fallen_sprite(self.oloo.facing, self.oloo.fallen, self.oloo.fallen_lean)
+                    sprite = self._scale_actor(lying)
+                    scale = sprite.get_width() / lying.get_width()
+                    bounds = sprite.get_rect(topleft=(ground[0] - round(anchor[0] * scale),
+                                                      ground[1] - round(anchor[1] * scale)))
+                else:
+                    sprite = self._scale_actor(parked_sprite(self.oloo.facing))
+                    bounds = sprite.get_rect(midbottom=ground)
                 if native.colliderect(bounds):
                     kind = "npc" if self.oloo.parked_level == "ground" else "oloo"
                     insort_right(props, Prop(sprite, bounds, pos.y, kind, "parked-oloo"),

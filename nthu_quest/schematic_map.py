@@ -1,4 +1,5 @@
 """Clean vector-based campus schematic map with buildings, road network, and live route."""
+from .strings import tr, label as display_name
 import math
 import pygame
 
@@ -39,12 +40,12 @@ PRIORITY_BUILDINGS = (
 
 # Short display aliases so long official titles stay compact on the schematic map.
 SHORT_LABELS = {
-    "台積館：科技管理學院": "台積館",
-    "君山音樂廳（聯電館）": "君山音樂廳",
-    "創新育成中心（新）": "創新育成中心",
-    "創新育成中心（舊）": "育成中心(舊)",
-    "學習資源中心": "旺宏館 / 圖書館",
-    "第一綜合大樓": "一綜 / 行政大樓",
+    "台積館：科技管理學院": tr('schematic_map.short_labels_01'),
+    "君山音樂廳（聯電館）": tr('schematic_map.short_labels_02'),
+    "創新育成中心（新）": tr('schematic_map.short_labels_03'),
+    "創新育成中心（舊）": tr('schematic_map.short_labels_04'),
+    "學習資源中心": tr('schematic_map.short_labels_05'),
+    "第一綜合大樓": tr('schematic_map.short_labels_06'),
     "第二綜合大樓": "第二綜合大樓",
     "水木生活中心": "水木生活中心",
 }
@@ -266,7 +267,7 @@ class CampusSchematicMap:
             if not name or name.lower().startswith("unknown") or name.startswith(("path", "rect", "polygon")):
                 continue
             is_key = name in self._key_building_names
-            text = SHORT_LABELS.get(name, name)
+            text = display_name(SHORT_LABELS.get(name, name))
             font = key_font if is_key else normal_font
             center = self._project_point(lm.bounds.center)
             if not label_clip.collidepoint(center):
@@ -302,21 +303,21 @@ class CampusSchematicMap:
         self._labels = placed
 
         # 5. Header title & footer legend
-        title_img = title_font.render("國立清華大學 · 校園簡圖", True, "#f3f1e6")
-        hint_img = sub_font.render("方向鍵 / 左鍵拖曳平移　滾輪縮放　G 找 oloo　M / Esc 關閉地圖", True, "#a9c5b4")
+        title_img = title_font.render(tr('schematic_map.title_img_01'), True, "#f3f1e6")
+        hint_img = sub_font.render(tr('schematic_map.hint_img_01'), True, "#a9c5b4")
         if title_img.get_width() + hint_img.get_width() + 48 > local_card.w:
-            title_img = title_font.render("校園簡圖", True, "#f3f1e6")
-            hint_img = sub_font.render("拖曳平移　滾輪縮放　G 找車　M 關閉", True, "#a9c5b4")
+            title_img = title_font.render(tr('schematic_map.title_img_02'), True, "#f3f1e6")
+            hint_img = sub_font.render(tr('schematic_map.hint_img_02'), True, "#a9c5b4")
         base.blit(title_img, (local_card.x + 18, local_card.y + (header_h - title_img.get_height()) // 2))
         base.blit(hint_img, hint_img.get_rect(midright=(local_card.right - 18, local_card.y + header_h // 2)))
 
         legend_y = local_map.bottom + footer_h // 2
         lx = local_card.x + 18
         legend_items = (
-            (self.KEY_BUILDING_FILL, "主要館舍"),
-            (self.ROAD_FILL, "道路 / 步道"),
-            (self.ROUTE_INNER, "導航路線"),
-            (self.PLAYER_COLOR, "目前位置"),
+            (self.KEY_BUILDING_FILL, tr('schematic_map.legend_items_01')),
+            (self.ROAD_FILL, tr('schematic_map.legend_items_02')),
+            (self.ROUTE_INNER, tr('schematic_map.legend_items_03')),
+            (self.PLAYER_COLOR, tr('schematic_map.legend_items_04')),
         )
         if rows:
             legend_items += ((self.OLOO_COLOR, "oloo"),)
@@ -405,7 +406,7 @@ class CampusSchematicMap:
             pygame.draw.circle(screen, self.TARGET_COLOR, (round(tx), round(ty)), pin_r)
             pygame.draw.circle(screen, "#ffffff", (round(tx), round(ty)), max(2, pin_r // 3))
             lbl_font = self._font(12)
-            lbl = lbl_font.render(f"導航目的地：{target[2]}", True, "#182c26")
+            lbl = lbl_font.render(tr('schematic_map.lbl_01', value=(target[2])), True, "#182c26")
             pill = lbl.get_rect(topleft=(self._map_rect.x + 14, self._map_rect.y + 12)).inflate(16, 8)
             pill.topleft = (self._map_rect.x + 14, self._map_rect.y + 12)
             pill = pill.clamp(self._map_rect.inflate(-10, -10))
@@ -415,7 +416,7 @@ class CampusSchematicMap:
 
         if parked_oloo is not None and self._map_rect.collidepoint(self._project_point(parked_oloo)):
             center = self._project_point(parked_oloo)
-            label = self._font(10).render("我的 oloo", True, "#ffffff")
+            label = self._font(10).render(tr('schematic_map.label_01'), True, "#ffffff")
             rect = label.get_rect().inflate(12, 6)
             for dx, dy in ((0, -1), (0, 1), (1, 0), (-1, 0), (1, -1), (-1, -1), (1, 1), (-1, 1)):
                 rect.center = (round(center[0] + dx * (rect.w / 2 + 16)),

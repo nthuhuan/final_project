@@ -1,4 +1,5 @@
 """Compact campus HUD, lower-right phone and a horizontal item tray."""
+from .strings import tr, label as display_name
 from dataclasses import dataclass
 import math
 
@@ -33,21 +34,21 @@ HOME_DIRECTIONS = {
 
 GUIDE_PAGES = (
     (
-        "歡迎來到清大校園 · 操作說明",
-        "第 1 / 2 頁 · 移動、互動與校園導航",
+        tr('hud.guide_pages_01'),
+        tr('hud.guide_pages_02'),
         (
-            ("WASD / 方向鍵", "移動角色 · F 上下車", "按 G 導航到最近的 oloo 站或保留車，再按取消。站旁按空白鍵免費借車，牽到道路或小徑按 F 上車。"),
-            ("空白鍵", "互動 / 閃身步", "移動中按空白鍵會朝移動方向閃身。停下後再按可與附近的門、櫃檯或機器互動，附近沒有互動對象時則左右交替閃身。"),
-            ("M / F8", "地圖 / 聲音", "M 開啟地圖並停下角色，滾輪縮放，方向鍵或滑鼠左鍵拖曳平移。M 或 Esc 關閉。F8 靜音或恢復背景音樂與音效。"),
+            (tr('hud.guide_pages_03'), tr('hud.guide_pages_04'), tr('hud.guide_pages_05')),
+            (tr('hud.guide_pages_06'), tr('hud.guide_pages_07'), tr('hud.guide_pages_08')),
+            (tr('hud.guide_map_keys'), tr('hud.guide_pages_09'), tr('hud.guide_pages_10')),
         ),
     ),
     (
-        "手機、道具欄與核心機制",
-        "第 2 / 2 頁 · 手機 App、出示物品與重看說明",
+        tr('hud.guide_pages_11'),
+        tr('hud.guide_pages_12'),
         (
-            ("T", "開啟手機", "首頁用 WASD 或方向鍵選圖示，空白／Enter 確認。每排最左側再按 A 或 ← 收起手機。App 內按 A 或 Esc 返回。"),
-            ("B", "出示隨身物品", "走到櫃檯、閘門、ATM 或影印機前按 B 開道具欄，A/D 選擇物品後按空白鍵出示或交付。"),
-            ("H / O / P", "操作說明 / 設定 / 個資", "隨時按 H 重看說明，按 O 調整音量與 OpenAI API，按 P（或點右上角個人名牌）查看主角完整學籍與地址。"),
+            (tr('hud.guide_phone_key'), tr('hud.guide_pages_13'), tr('hud.guide_pages_14')),
+            (tr('hud.guide_bag_key'), tr('hud.guide_pages_15'), tr('hud.guide_pages_16')),
+            (tr('hud.guide_settings_keys'), tr('hud.guide_pages_17'), tr('hud.guide_pages_18')),
         ),
     ),
 )
@@ -401,8 +402,9 @@ class HUD(HUDMessaging):
             self._toast_time = 0
 
     def present(self, title, body, choices=(), *, cancel_label=None, kind="event", speaker="", portrait="", progress_badge=""):
+        title, body = display_name(title), display_name(body)
         options = list(choices)
-        options.append((cancel_label or ("取消" if choices else "知道了"), self.dismiss))
+        options.append((cancel_label or (tr('hud.present_01') if choices else tr('hud.present_02')), self.dismiss))
         self.dialog = Dialog(title, body, options, kind=kind, speaker=speaker, portrait=portrait, progress_badge=progress_badge)
         self.changed = True
 
@@ -927,16 +929,16 @@ class HUD(HUDMessaging):
         hint = None
         if self.oloo and self.oloo.navigation_target:
             name = self.oloo.navigation_target[2]
-            action = "按空白鍵牽車，或在道路上按 F 再騎。" if self.oloo.parked else "停在站旁按空白鍵免費借車。"
+            action = tr('hud.action_01') if self.oloo.parked else tr('hud.action_02')
             task = TaskView("oloo", name, Status.ACTIVE, action)
-            hint = "G 恢復任務導航"
+            hint = tr('hud.hint_01')
         elif p.ending_available:
-            task = TaskView("ending", "回宿舍整理紀錄", Status.ACTIVE, "所有待辦已完成！回禮齋 103 室左下角 2 床書桌查看校園生活紀錄。")
+            task = TaskView("ending", tr('hud.task_01'), Status.ACTIVE, tr('hud.task_02'))
         elif p.ready_to_return_home:
-            task = TaskView("return_home", "回宿舍休息整理", Status.ACTIVE, "校內待辦都完成了！回禮齋 103 室左下角 2 床書桌整理校園生活紀錄。")
+            task = TaskView("return_home", tr('hud.task_03'), Status.ACTIVE, tr('hud.task_04'))
         else:
             step = p.phone_step()
-            hint = f"按 T → {step}" if step else p.waiting_hint()
+            hint = tr('hud.hint_02', step=(step)) if step else p.waiting_hint()
         location_w = min(258, max(184, width // 4))
         loc_line_gap = max(28, t.scaled_size(18) + 10)
         loc_h = max(68, 10 + loc_line_gap + t.scaled_size(15) + 15)
@@ -954,7 +956,7 @@ class HUD(HUDMessaging):
         self._hud_profile_btn = None
         if not speech_active:
             self._panel(screen, tracker)
-            t.draw(screen, "NTHU / CAMPUS QUEST", (36, 30), 13, MUTED)
+            t.draw(screen, tr('hud.draw_ui_01'), (36, 30), 13, MUTED)
             status = task.status.value
             status_color = GOLD if task.status != Status.COMPLETE else "#9ce1ad"
             status_image = t.image(status, 16, status_color)
@@ -975,15 +977,15 @@ class HUD(HUDMessaging):
             self._hud_profile_btn = profile_card
             p_hover = self._is_hovered(profile_card)
             self._panel(screen, profile_card, "#2d5347" if p_hover else PANEL, GOLD if p_hover else "#789d86", 10)
-            tag_img = t.image("P 個資", 11, INK)
+            tag_img = t.image(tr('hud.tag_img_01'), 11, INK)
             tag_rect = pygame.Rect(profile_card.right - tag_img.get_width() - 18, profile_card.y + 8,
                                    tag_img.get_width() + 10, max(18, tag_img.get_height() + 4))
             self._panel(screen, tag_rect, "#f8db92" if p_hover else GOLD, radius=5)
             screen.blit(tag_img, tag_img.get_rect(center=tag_rect.center))
             name_w = max(60, tag_rect.left - (profile_card.x + 12) - 6)
-            t.draw(screen, t.fit(f"{PROTAGONIST.name} · {PROTAGONIST.department_grade}", name_w, 14),
+            t.draw(screen, t.fit(tr('hud.format_05', name=(PROTAGONIST.name), department_grade=(PROTAGONIST.department_grade)), name_w, 14),
                    (profile_card.x + 12, profile_card.y + 8), 14, PAPER)
-            t.draw(screen, t.fit(f"學號 {PROTAGONIST.student_id} · 禮齋{PROTAGONIST.dorm_room}", profile_card.w - 24, 13),
+            t.draw(screen, t.fit(tr('hud.draw_ui_02', student_id=(PROTAGONIST.student_id), dorm_room=(PROTAGONIST.dorm_room)), profile_card.w - 24, 13),
                    (profile_card.x + 12, profile_card.y + prof_line2_y), 13, GOLD)
 
             if target is not None:
@@ -1034,14 +1036,14 @@ class HUD(HUDMessaging):
             hint_h = max(30, t.scaled_size(14) + 12)
             rect = pygame.Rect(18, height - hint_h - 16, max(120, width - hint_right), hint_h)
             self._panel(screen, rect, PANEL, radius=8)
-            controls = "WASD / 方向鍵 移動   空白 互動 / 閃身步"
+            controls = tr('hud.controls_01')
             if self.oloo and self.oloo.riding:
-                controls = "WASD / 方向鍵 騎乘   空白 煞車   F 下車"
+                controls = tr('hud.controls_02')
             elif self.oloo and self.oloo.pushing:
-                controls = "WASD / 方向鍵 牽車   空白 放手 / 還車   F 上車"
+                controls = tr('hud.controls_03')
             elif self.oloo and (scene_title == "校園" or self.oloo.parked is not None or self.oloo.navigation_target):
-                controls += "   G " + ("取消找車" if self.oloo.navigation_target else "找 oloo")
-            hint = t.fit(controls + "   T 手機   B 道具欄   P 個資   M 地圖   O 設定   F8 音樂   H 說明", max(80, rect.w - 24), 14)
+                controls += tr('hud.controls_oloo', action=(tr('hud.draw_ui_03') if self.oloo.navigation_target else tr('hud.draw_ui_04')))
+            hint = t.fit(controls + tr('hud.hint_03'), max(80, rect.w - 24), 14)
             hint_img = t.image(hint, 14, MUTED)
             screen.blit(hint_img, hint_img.get_rect(midleft=(30, rect.centery)))
         if not self.phone.opened and not self.bag_open:
@@ -1051,7 +1053,7 @@ class HUD(HUDMessaging):
             self._panel(screen, bag_badge, "#2f574a" if bag_hover else PANEL, GOLD if bag_hover else "#789d86")
             backpack = inventory_art.icon("bag", 36)
             screen.blit(backpack, backpack.get_rect(center=(bag_badge.x + 23, bag_badge.centery)))
-            key = self.phone_controls.image("B", 16, GOLD if bag_hover else PAPER)
+            key = self.phone_controls.image(tr('hud.key_01'), 16, GOLD if bag_hover else PAPER)
             screen.blit(key, key.get_rect(center=(bag_badge.right - 15, bag_badge.centery)))
 
             badge = pygame.Rect(width - 84, height - 67, 66, 51)
@@ -1060,7 +1062,7 @@ class HUD(HUDMessaging):
             self._panel(screen, badge, "#ffecaf" if phone_hover else GOLD)
             glyph = phone_art.icon("手機", 35)
             screen.blit(glyph, glyph.get_rect(center=(badge.x + 22, badge.centery)))
-            key = self.phone_controls.image("T", 16, INK)
+            key = self.phone_controls.image(tr('hud.key_02'), 16, INK)
             screen.blit(key, key.get_rect(center=(badge.right - 15, badge.centery)))
             unread = sum(not n.read for n in p.notifications)
             if unread:
@@ -1130,11 +1132,11 @@ class HUD(HUDMessaging):
             pygame.draw.rect(screen, GOLD, p_rect, 1, border_radius=6)
             tx = p_rect.right + 12
             tw = max(120, id_card.right - tx - 12)
-            t.draw(screen, t.fit(f"主角：{PROTAGONIST.summary_line}", tw, 15 if id_h >= 74 else 14),
+            t.draw(screen, t.fit(tr('hud.draw_guide_01', summary_line=(PROTAGONIST.summary_line)), tw, 15 if id_h >= 74 else 14),
                    (tx, id_card.y + (9 if id_h >= 74 else 6)), 15 if id_h >= 74 else 14, GOLD)
-            t.draw(screen, t.fit(f"學校地址：{PROTAGONIST.school_address}  ·  {PROTAGONIST.dorm_full}", tw, 13 if id_h >= 74 else 12),
+            t.draw(screen, t.fit(tr('hud.draw_guide_02', school_address=(PROTAGONIST.school_address), dorm_full=(PROTAGONIST.dorm_full)), tw, 13 if id_h >= 74 else 12),
                    (tx, id_card.y + (34 if id_h >= 74 else 27)), 13 if id_h >= 74 else 12, PAPER)
-            t.draw(screen, t.fit("遊戲中隨時按 P、點右上角個人名牌或手機「個人資料」重看", tw, 12 if id_h >= 74 else 11),
+            t.draw(screen, t.fit(tr('hud.draw_guide_03'), tw, 12 if id_h >= 74 else 11),
                    (tx, id_card.y + (55 if id_h >= 74 else 46)), 12 if id_h >= 74 else 11, MUTED)
             content_top = id_card.bottom + 10
 
@@ -1167,8 +1169,8 @@ class HUD(HUDMessaging):
         screen.blit(c_img, c_img.get_rect(center=close_btn.center))
 
         is_last = self.guide_page == len(GUIDE_PAGES) - 1
-        footer = "A 上一頁 · 空白鍵 開始探索 · Esc / H 關閉" if is_last else "D / 空白鍵 下一頁 · Esc / H 略過"
-        btn_label = "開始探索" if is_last else "下一頁 →"
+        footer = tr('hud.footer_01') if is_last else tr('hud.footer_02')
+        btn_label = tr('hud.btn_label_01') if is_last else tr('hud.btn_label_02')
         btn_img = t.image(btn_label, 15, INK)
         btn = pygame.Rect(rect.right - 28 - max(104, btn_img.get_width() + 28), rect.bottom - 46,
                           max(104, btn_img.get_width() + 28), 32)
@@ -1177,7 +1179,7 @@ class HUD(HUDMessaging):
         screen.blit(btn_img, btn_img.get_rect(center=btn.center))
         footer_right = btn.left - 12
         if self.guide_page > 0:
-            prev_img = t.image("← 上一頁", 14, INK)
+            prev_img = t.image(tr('hud.prev_img_01'), 14, INK)
             prev_w = max(88, prev_img.get_width() + 22)
             prev_btn = pygame.Rect(btn.left - 10 - prev_w, rect.bottom - 46, prev_w, 32)
             self._guide_prev_btn = prev_btn
@@ -1201,8 +1203,8 @@ class HUD(HUDMessaging):
         header = pygame.Rect(rect.x, rect.y, rect.w, 68)
         pygame.draw.rect(screen, PANEL, header, border_top_left_radius=18, border_top_right_radius=18)
         pygame.draw.line(screen, GOLD, (header.x, header.bottom - 2), (header.right, header.bottom - 2), 2)
-        t.draw(screen, "NTHU / STUDENT PROFILE", (header.x + 24, header.y + 11), 12, GOLD)
-        t.draw(screen, t.fit(f"{PROTAGONIST.school_name} · 學生個人資料", header.w - 86, 22),
+        t.draw(screen, tr('hud.draw_profile_01'), (header.x + 24, header.y + 11), 12, GOLD)
+        t.draw(screen, t.fit(tr('hud.draw_profile_02', school_name=(PROTAGONIST.school_name)), header.w - 86, 22),
                (header.x + 24, header.y + 31), 22, PAPER)
 
         close_btn = pygame.Rect(header.right - 48, header.y + 19, 30, 30)
@@ -1223,16 +1225,16 @@ class HUD(HUDMessaging):
             screen.blit(scaled, inner_p.topleft)
         role_pill = pygame.Rect(p_rect.x, p_rect.bottom + 8, p_rect.w, 24)
         self._panel(screen, role_pill, "#d8e7d3", "#9bb896", 8)
-        role_img = t.image("學位生 · 新生", 12, INK)
+        role_img = t.image(tr('hud.role_img_01'), 12, INK)
         screen.blit(role_img, role_img.get_rect(center=role_pill.center))
 
         info_x = p_rect.right + 18
         info_w = max(140, rect.right - 24 - info_x)
         fields = (
-            ("姓名 / 性別", f"{PROTAGONIST.name}（{PROTAGONIST.gender}）"),
+            (tr('hud.fields_01'), tr('hud.format_02', name=(PROTAGONIST.name), gender=(PROTAGONIST.gender))),
             ("學號", PROTAGONIST.student_id),
-            ("系級", f"{PROTAGONIST.department_grade} · 英檢 {PROTAGONIST.english_cert}"),
-            ("校內信箱", PROTAGONIST.email),
+            (tr('hud.fields_02'), tr('hud.fields_03', department_grade=(PROTAGONIST.department_grade), english_cert=(PROTAGONIST.english_cert))),
+            (tr('hud.fields_04'), PROTAGONIST.email),
         )
         row_h = max(30, min(35, (p_size + 32) // len(fields)))
         for idx, (label, val) in enumerate(fields):
@@ -1249,13 +1251,13 @@ class HUD(HUDMessaging):
         addr_h = max(72, rect.bottom - 62 - addr_y)
         addr_card = pygame.Rect(rect.x + 24, addr_y, rect.w - 48, min(92, addr_h))
         self._panel(screen, addr_card, "#e7ebdd", "#c6d3be", 10)
-        t.draw(screen, "學校地址", (addr_card.x + 14, addr_card.y + 12), 13, "#526e5f")
+        t.draw(screen, tr('hud.draw_profile_03'), (addr_card.x + 14, addr_card.y + 12), 13, "#526e5f")
         t.draw(screen, t.fit(PROTAGONIST.school_address, addr_card.w - 104, 15),
                (addr_card.x + 88, addr_card.y + 10), 15, INK)
         pygame.draw.line(screen, "#d4ddce", (addr_card.x + 14, addr_card.y + addr_card.h // 2),
                          (addr_card.right - 14, addr_card.y + addr_card.h // 2))
-        t.draw(screen, "宿舍住址", (addr_card.x + 14, addr_card.y + addr_card.h // 2 + 10), 13, "#526e5f")
-        t.draw(screen, t.fit(f"{PROTAGONIST.dorm_full}（左下角書桌）", addr_card.w - 104, 15),
+        t.draw(screen, tr('hud.draw_profile_04'), (addr_card.x + 14, addr_card.y + addr_card.h // 2 + 10), 13, "#526e5f")
+        t.draw(screen, t.fit(tr('hud.draw_profile_05', dorm_full=(PROTAGONIST.dorm_full)), addr_card.w - 104, 15),
                (addr_card.x + 88, addr_card.y + addr_card.h // 2 + 8), 15, INK)
 
         # Footer note + close button
@@ -1263,10 +1265,10 @@ class HUD(HUDMessaging):
         self._profile_ok_btn = ok_btn
         o_hover = self._is_hovered(ok_btn)
         self._panel(screen, ok_btn, "#f8db92" if o_hover else GOLD, "#b89643", 8)
-        ok_img = t.image("知道了", 15, INK)
+        ok_img = t.image(tr('hud.present_02'), 15, INK)
         screen.blit(ok_img, ok_img.get_rect(center=ok_btn.center))
 
-        note = "加簽 Email、自動繳費機、宿舍報修與寄件皆使用此資料 · Esc / P 關閉"
+        note = tr('hud.note_01')
         t.draw(screen, t.fit(note, max(80, ok_btn.left - (rect.x + 24) - 12), 12),
                (rect.x + 24, rect.bottom - 37), 12, "#5a7364")
 
@@ -1333,27 +1335,27 @@ class HUD(HUDMessaging):
         left, right, cy = rect.x + 24, rect.right - 24, rect.y + row_top // 2 + 5
         backpack = inventory_art.icon("bag", 32 if compact else 36)
         screen.blit(backpack, backpack.get_rect(midleft=(left, cy)))
-        title = t.image("隨身道具", 18, "#fff7df")
+        title = t.image(tr('hud.title_01'), 18, "#fff7df")
         title_rect = title.get_rect(midleft=(left + 43, cy))
         screen.blit(title, title_rect)
         screen.blit(title, title_rect.move(1, 0))
-        counter = t.image(f"{bag.index+1 if total else 0} / {total}", 14, phone_art.GOLD)
+        counter = t.image(tr('hud.format_01', value=(bag.index + 1 if total else 0), total=(total)), 14, phone_art.GOLD)
         counter_rect = counter.get_rect(midleft=(title_rect.right + 12, cy))
         screen.blit(counter, counter_rect)
         close = pygame.Rect(right - 74, cy - 14, 74, 28)
         self._bag_close_btn = close
         hover = self._is_hovered(close)
         pygame.draw.rect(screen, phone_art.GOLD if hover else "#39645b", close, border_radius=12)
-        text = t.image("B 收起", 13, phone_art.NAVY if hover else "white")
+        text = t.image(tr('hud.text_01'), 13, phone_art.NAVY if hover else "white")
         screen.blit(text, text.get_rect(center=close.center))
 
         hint_end = close.x - 14
         if overflow:
             cues = []
             if start:
-                cues.append(f"← {start} 項")
+                cues.append(tr('hud.draw_inventory_01', start=(start)))
             if end < total:
-                cues.append(f"{total-end} 項 →")
+                cues.append(tr('hud.draw_inventory_02', value=(total-end)))
             cue = t.image("    ".join(cues), 13, phone_art.GOLD)
             badge = cue.get_rect(midright=(hint_end - 10, cy)).inflate(20, 8)
             self._bag_overflow_badge = badge
@@ -1362,7 +1364,7 @@ class HUD(HUDMessaging):
             screen.blit(cue, cue.get_rect(center=badge.center))
             hint_end = badge.left - 14
         space = hint_end - counter_rect.right - 10
-        for hint in ("A / D 或滾輪選擇　再點一次出示", "A / D 或滾輪選擇", "A / D 選擇"):
+        for hint in (tr('hud.draw_inventory_03'), tr('hud.draw_inventory_04'), tr('hud.draw_inventory_05')):
             if t.font(13).size(hint)[0] <= space:
                 text = t.image(hint, 13, "#bfddd0")
                 screen.blit(text, text.get_rect(midright=(hint_end, cy)))
@@ -1385,7 +1387,7 @@ class HUD(HUDMessaging):
             self._draw_inventory_slot(screen, slot, item, start+i == bag.index)
             self._bag_slot_hitboxes.append((slot, start+i))
         if not bag.selected:
-            empty = t.image("目前沒有隨身道具", 16, "#bfddd0")
+            empty = t.image(tr('hud.empty_01'), 16, "#bfddd0")
             screen.blit(empty, empty.get_rect(center=row.center))
             return
 
@@ -1395,16 +1397,16 @@ class HUD(HUDMessaging):
         pygame.draw.rect(screen, "#ad683a", use.move(0, 3), border_radius=10)
         pygame.draw.rect(screen, "#ffedab" if self._is_hovered(use) else phone_art.GOLD,
                          use, border_radius=10)
-        text = t.image("空白  出示／交付", 14, phone_art.NAVY)
+        text = t.image(tr('hud.text_02'), 14, phone_art.NAVY)
         screen.blit(text, text.get_rect(center=use.center))
 
         description = ITEMS[bag.selected][1]
         label = p.item_label(bag.selected)
         if bag.selected == "notebook" and p.notebook.completed:
-            description = "已完成付款，下次上課可以使用。"
+            description = tr('hud.description_01')
         elif bag.selected == "student_card":
-            label += f"  ·  {PROTAGONIST.name}  ·  {PROTAGONIST.student_id}"
-            description = "用於校園門禁、圖書館入館與身分核對。"
+            label += tr('hud.format_03', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id))
+            description = tr('hud.description_02')
         detail_width = use.x - left - 12
         name = t.image(t.fit(label, detail_width, 16), 16, phone_art.GOLD)
         screen.blit(name, name.get_rect(midleft=(left, detail.centery - 12)))
@@ -1419,11 +1421,11 @@ class HUD(HUDMessaging):
         rect = pygame.Rect(0, 0, min(760, max(360, width-40)), min(660, max(320, height-48)))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 20)
-        t.draw(screen, t.fit("我的清大校園生活", rect.w - 76, 30), (rect.x + 38, rect.y + 30), 30, INK)
-        t.draw(screen, t.fit(f"{PROTAGONIST.summary_line} · {PROTAGONIST.dorm_full}", rect.w - 76, 17), (rect.x + 38, rect.y + 79), 17, "#657c69")
+        t.draw(screen, t.fit(tr('hud.draw_ending_01'), rect.w - 76, 30), (rect.x + 38, rect.y + 30), 30, INK)
+        t.draw(screen, t.fit(tr('hud.format_04', summary_line=(PROTAGONIST.summary_line), dorm_full=(PROTAGONIST.dorm_full)), rect.w - 76, 17), (rect.x + 38, rect.y + 79), 17, "#657c69")
         t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 18, INK)
-        t.draw(screen, t.fit("把紀錄收進書桌，準備迎接接下來的大學生活。", rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
-        t.draw(screen, t.fit("按 N 開始新遊戲　·　關閉視窗離開", rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
+        t.draw(screen, t.fit(tr('hud.draw_ending_02'), rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
+        t.draw(screen, t.fit(tr('hud.draw_ending_03'), rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
 
     def _draw_hscrollbar(self, screen, track, offset, visible, total,
                          *, track_color="#17302a", thumb_color="#89ae97"):
@@ -1583,9 +1585,9 @@ class HUD(HUDMessaging):
                 phone_art.scrollbar(screen, track, phone.scroll, visible_lines, visible_lines + maximum)
                 if hint_h:
                     if phone.scroll < maximum:
-                        body_cue = f"▼ 下方尚有內容（滾輪 / 點擊） {phone.scroll+1}/{maximum+1}"
+                        body_cue = tr('hud.body_cue_01', value=(phone.scroll+1), value_2=(maximum+1))
                     else:
-                        body_cue = f"▲ 上方尚有內容（滾輪 / 點擊） {phone.scroll+1}/{maximum+1}"
+                        body_cue = tr('hud.body_cue_02', value=(phone.scroll+1), value_2=(maximum+1))
                     cue_rect = pygame.Rect(content.x, text_rect.bottom + 1, content.w, hint_h)
                     self._phone_body_cue_rect = cue_rect
                     t.draw(screen, t.fit(body_cue, content.w, 11), (content.x, text_rect.bottom + 2), 11,
@@ -1637,21 +1639,21 @@ class HUD(HUDMessaging):
                 badge = pygame.Rect(content.x, content.bottom - 20, content.w, 20)
                 self._phone_overflow_badge = badge
                 hidden_below_badges = sum(o.badge for o in options[end:])
-                below_suffix = f"（含 {hidden_below_badges} 未讀）" if hidden_below_badges else ""
+                below_suffix = tr('hud.below_suffix_01', hidden_below_badges=(hidden_below_badges)) if hidden_below_badges else ""
                 if hidden_above and hidden_below:
-                    cue = f"▲ 上方 {hidden_above} 項 · ▼ 下方 {hidden_below} 項{below_suffix} ({phone.index+1}/{len(options)})"
+                    cue = tr('hud.cue_01', hidden_above=(hidden_above), hidden_below=(hidden_below), below_suffix=(below_suffix), value=(phone.index+1), value_2=(len(options)))
                 elif hidden_below:
-                    cue = f"▼ 下方還有 {hidden_below} 項{below_suffix} · 按 S / 滾輪往下 ({phone.index+1}/{len(options)})"
+                    cue = tr('hud.cue_02', hidden_below=(hidden_below), below_suffix=(below_suffix), value=(phone.index+1), value_2=(len(options)))
                 else:
-                    cue = f"▲ 上方還有 {hidden_above} 項 · 按 W / 滾輪往上 ({phone.index+1}/{len(options)})"
+                    cue = tr('hud.cue_03', hidden_above=(hidden_above), value=(phone.index+1), value_2=(len(options)))
                 phone_art.scroll_hint(screen, badge, t, cue, self._is_hovered(badge))
 
-        footer = "W/S 或點擊選擇 · 空白/Enter 確認 · A/Esc 返回"
+        footer = tr('hud.footer_03')
         if phone.page == "achievements":
             overflow = self._draw_achievements(screen, content)
-            footer = "W/S 或滾輪捲動 · A/Esc 返回" if overflow else "A/Esc 返回"
+            footer = tr('hud.footer_04') if overflow else tr('hud.footer_05')
         elif maximum:
-            footer = "滾輪捲文 · 空白/Enter 確認 · A/Esc 返回"
+            footer = tr('hud.footer_06')
         t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, phone_art.MUTED)
         self._phone_home_bar = phone_art.draw_home_indicator(
             screen, inner, clickable=nested,
@@ -1668,8 +1670,8 @@ class HUD(HUDMessaging):
         cell_w = (content.w - gap * (columns - 1)) // columns
         text_w = cell_w - 4
         name_size = next((size for size in (15, 14, 13, 12)
-                          if all(t.font(size).size(a.name)[0] <= text_w for a in ACHIEVEMENTS)), 11)
-        details = [t.wrap(a.condition if a.id in unlocked else "尚未解鎖", text_w, 11)[:2] for a in ACHIEVEMENTS]
+                          if all(t.font(size).size(display_name(a.name))[0] <= text_w for a in ACHIEVEMENTS)), 11)
+        details = [t.wrap(a.condition if a.id in unlocked else tr('hud.details_01'), text_w, 11)[:2] for a in ACHIEVEMENTS]
         name_h = t.scaled_size(name_size) + 6
         detail_h = t.scaled_size(11) + 4
         text_heights = [pad * 2 + 4 + name_h + detail_h * max(map(len, details[start:start + columns]))
@@ -1763,7 +1765,7 @@ class HUD(HUDMessaging):
         pygame.draw.polygon(screen, "#d9c09e", [(ax - 7, ay - 7), (ax - 7, ay + 7), (ax + 4, ay)])
         hint_right = rect.right - 36
         if len(dialog.choices) > 1:
-            cancel_img = t.image("Esc 暫停", 12, "#e8cfa9")
+            cancel_img = t.image(tr('hud.cancel_img_01'), 12, "#e8cfa9")
             cancel_w = cancel_img.get_width() + 14
             cancel_rect = pygame.Rect(hint_right - cancel_w, rect.bottom - 33, cancel_w, 22)
             self._speech_cancel_rect = cancel_rect
@@ -1772,7 +1774,7 @@ class HUD(HUDMessaging):
             pygame.draw.rect(screen, "#d9a95c" if c_hover else "#9e7342", cancel_rect, 1, border_radius=5)
             screen.blit(cancel_img, cancel_img.get_rect(center=cancel_rect.center))
             hint_right = cancel_rect.left - 10
-        hint = "空白鍵 / 點擊 顯示全文" if dialog.typing else "空白鍵 / 點擊 繼續"
+        hint = tr('hud.hint_04') if dialog.typing else tr('hud.hint_05')
         hint_img = t.image(t.fit(hint, max(80, hint_right - text_x), 13), 13, "#b89872")
         screen.blit(hint_img, hint_img.get_rect(midright=(hint_right, rect.bottom - 22)))
 
@@ -1806,7 +1808,7 @@ class HUD(HUDMessaging):
             self._panel(screen, option, bg, border, 6)
             lbl_img = t.image(t.fit(label, option.w - 28, 18), 18, INK)
             screen.blit(lbl_img, lbl_img.get_rect(midleft=(option.x + 14, option.centery)))
-        t.draw(screen, t.fit("點擊或 W / S 選擇 · 空白確認 · Esc 返回", rect.w - 56, 13), (rect.x + 28, rect.bottom - 29), 13, "#657c69")
+        t.draw(screen, t.fit(tr('hud.draw_dialog_01'), rect.w - 56, 13), (rect.x + 28, rect.bottom - 29), 13, "#657c69")
 
     def draw_floor_menu(self, screen, scenes):
         layer = self._begin_ui_layer(screen)
@@ -1830,6 +1832,6 @@ class HUD(HUDMessaging):
             option = pygame.Rect(dialog.x+28, dialog.y+79+index*step, dialog.w-56, option_h)
             if index == scenes.selected_floor:
                 self._panel(screen, option, "#cddfc6", "#91ad97", 6)
-            text = t.fit(label+("（目前樓層）" if scene == scenes.scene else ""), option.w-28, 18)
+            text = t.fit(label+(tr('hud.text_03') if scene == scenes.scene else ""), option.w-28, 18)
             t.draw(screen, text, (option.x+14, option.y+max(4, (option.h-24)//2)), 18, INK)
-        t.draw(screen, t.fit("W / S 選擇 · 空白確認 · Esc 返回", dialog.w-56, 14), (dialog.x+28, dialog.bottom-32), 14, "#657c69")
+        t.draw(screen, t.fit(tr('hud.draw_floor_menu_ui_01'), dialog.w-56, 14), (dialog.x+28, dialog.bottom-32), 14, "#657c69")

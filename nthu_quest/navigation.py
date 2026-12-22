@@ -1,4 +1,5 @@
 """Scene portals and continuously updated campus road guidance."""
+from .strings import tr
 from collections import deque
 import math
 
@@ -355,7 +356,7 @@ class Navigator:
         node = min(candidates, key=cost)
         route = self._plan_road(network, start, positions[node]) if node in road_costs else None
         if node[1].startswith("stair:"):
-            hop_name = "樓梯"
+            hop_name = tr('navigation.hop_name_01')
         else:
             hop_name = s.maps[s.scene].checkpoints[node[1]].name
-        return self._guide((s.scene, positions[node], f"{hop_name} → {label}"), route, start)
+        return self._guide((s.scene, positions[node], tr('navigation.next_hop', hop_name=hop_name, destination=label)), route, start)

@@ -1,4 +1,5 @@
 """Offline phone rendition of the dorm repair application and tracking forms."""
+from .strings import tr, label as display_name
 from .dorm import CAPTCHA, DESCRIPTION, RESIDENCE
 from .profile import PROTAGONIST
 
@@ -16,52 +17,50 @@ def repair_page(phone):
             phone.back()
 
     def location_text(location):
-        return "／".join(location) if location else "尚未填寫"
+        return "／".join(map(display_name, location)) if location else tr('repair_phone.location_text_01')
 
     if page == "repair_home":
         return PhoneView(
-            "宿舍修繕系統",
-            "住宿服務",
-            f"修繕申請不強制登入。\n\n申請人：{PROTAGONIST.summary_line}\n"
-            f"住宿：{PROTAGONIST.dorm_full}（左下角書桌）\n學校地址：{PROTAGONIST.school_address}",
+            tr('repair_phone.repair_page_01'),
+            tr('repair_phone.repair_page_02'),
+            tr('repair_phone.repair_page_03', summary_line=(PROTAGONIST.summary_line), dorm_full=(PROTAGONIST.dorm_full), school_address=(PROTAGONIST.school_address)),
             [
-                Option("提出修繕申請", lambda: phone.go("repair_form"), "填妥資料、同意條款並確認送出"),
-                Option("修繕進度查詢", lambda: phone.go("repair_track"), f"學號 {PROTAGONIST.student_id} 或案件編號任填一項"),
+                Option(tr('repair_phone.repair_page_04'), lambda: phone.go("repair_form"), tr('repair_phone.repair_page_05')),
+                Option(tr('repair_phone.repair_page_06'), lambda: phone.go("repair_track"), tr('repair_phone.repair_page_07', student_id=(PROTAGONIST.student_id))),
             ],
         )
     if page == "repair_track":
-        return PhoneView("修繕進度查詢", "學號或案件編號查詢", "選擇查詢方式（尚未送出報修前查無紀錄）。", [
-            Option("以我的學號查詢", lambda: phone.go("repair_record"), f"查詢學號 {PROTAGONIST.student_id}"),
-            Option("以保存的案件編號查詢", lambda: phone.go("repair_record")),
-            Option("查詢其他案件編號（測試查無資料）", lambda: phone.show_result("查詢結果", "查無此案件，請核對學號或修繕案件編號。")),
+        return PhoneView(tr('repair_phone.repair_page_06'), tr('repair_phone.repair_page_08'), tr('repair_phone.repair_page_09'), [
+            Option(tr('repair_phone.repair_page_10'), lambda: phone.go("repair_record"), tr('repair_phone.repair_page_11', student_id=(PROTAGONIST.student_id))),
+            Option(tr('repair_phone.repair_page_12'), lambda: phone.go("repair_record")),
+            Option(tr('repair_phone.repair_page_13'), lambda: phone.show_result(tr('repair_phone.repair_page_14'), tr('repair_phone.repair_page_15'))),
         ])
     if page == "repair_record":
-        return PhoneView("修繕案件紀錄", "已受理 · 等待派工" if repair.completed else "尚無案件",
-                         repair.receipt.render() if repair.completed else "目前沒有已送出的報修紀錄。填寫草稿或預覽不會自動送件。")
+        return PhoneView(tr('repair_phone.repair_page_16'), tr('repair_phone.repair_page_17') if repair.completed else tr('repair_phone.repair_page_18'),
+                         repair.receipt.render() if repair.completed else tr('repair_phone.repair_page_19'))
     if repair.completed:
-        return PhoneView("修繕申請已受理", "不重複建立案件", repair.receipt.render(), [
-            Option("查看進度查詢", lambda: phone.go("repair_track"))])
+        return PhoneView(tr('repair_phone.repair_page_20'), tr('repair_phone.repair_page_21'), repair.receipt.render(), [
+            Option(tr('repair_phone.repair_page_22'), lambda: phone.go("repair_track"))])
     if not repair.broken:
-        return PhoneView("修繕申請", "尚無故障", "目前寢室的燈具正常，沒有需要送出的報修案件。")
+        return PhoneView(tr('repair_phone.repair_page_23'), tr('repair_phone.repair_page_24'), tr('repair_phone.repair_page_25'))
     if page == "repair_form":
-        return PhoneView("宿舍修繕申請", "草稿保留 · 尚未送出", "按順序核對申請人、住宿地點、修繕位置與故障內容。", [
-            Option("申請人基本資料", lambda: phone.go("repair_applicant"), "已填學號、姓名、Email" if draft.applicant else "必填"),
-            Option("申請人住宿地點", lambda: phone.go("repair_residence"), location_text(draft.residence)),
-            Option("需修繕之地點", lambda: phone.go("repair_location"), location_text(draft.location)),
-            Option("修繕內容", lambda: phone.go("repair_content"), draft.equipment or "選項目並描述故障"),
-            Option("修繕備註與同意條款", lambda: phone.go("repair_terms"), "已同意" if draft.agreed else "請詳閱並確認"),
-            Option("填寫驗證碼", lambda: phone.go("repair_captcha"), "已填寫" if draft.captcha else "必填"),
-            Option("預覽修繕申請", lambda: phone.go("repair_preview"), "最後確認後才會送出"),
+        return PhoneView(tr('repair_phone.repair_page_26'), tr('repair_phone.repair_page_27'), tr('repair_phone.repair_page_28'), [
+            Option(tr('repair_phone.repair_page_29'), lambda: phone.go("repair_applicant"), tr('repair_phone.repair_page_30') if draft.applicant else tr('repair_phone.repair_page_31')),
+            Option(tr('repair_phone.repair_page_32'), lambda: phone.go("repair_residence"), location_text(draft.residence)),
+            Option(tr('repair_phone.repair_page_33'), lambda: phone.go("repair_location"), location_text(draft.location)),
+            Option(tr('repair_phone.repair_page_34'), lambda: phone.go("repair_content"), draft.equipment or tr('repair_phone.repair_page_35')),
+            Option(tr('repair_phone.repair_page_36'), lambda: phone.go("repair_terms"), tr('repair_phone.repair_page_37') if draft.agreed else tr('repair_phone.repair_page_38')),
+            Option(tr('repair_phone.repair_page_39'), lambda: phone.go("repair_captcha"), tr('repair_phone.repair_page_40') if draft.captcha else tr('repair_phone.repair_page_31')),
+            Option(tr('repair_phone.repair_page_41'), lambda: phone.go("repair_preview"), tr('repair_phone.repair_page_42')),
         ])
     if page == "repair_applicant":
         return PhoneView(
-            "申請人基本資料",
-            "學號、姓名、E-mail 必填",
-            f"姓名：{PROTAGONIST.name}（{PROTAGONIST.gender}）\n學號：{PROTAGONIST.student_id}\n"
-            f"系級：{PROTAGONIST.department_grade}\nEmail：{PROTAGONIST.email}\n學校地址：{PROTAGONIST.school_address}",
+            tr('repair_phone.repair_page_29'),
+            tr('repair_phone.repair_page_43'),
+            tr('repair_phone.repair_page_44', name=(PROTAGONIST.name), gender=(PROTAGONIST.gender), student_id=(PROTAGONIST.student_id), department_grade=(PROTAGONIST.department_grade), email=(PROTAGONIST.email), school_address=(PROTAGONIST.school_address)),
             [
-                Option("填入我的學號、姓名與 Email", lambda: change("applicant", True),
-                       f"已填寫（{PROTAGONIST.name} · {PROTAGONIST.student_id}）" if draft.applicant else "尚未填寫"),
+                Option(tr('repair_phone.repair_page_45'), lambda: change("applicant", True),
+                       tr('repair_phone.repair_page_46', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id)) if draft.applicant else tr('repair_phone.location_text_01')),
             ],
         )
     if page == "repair_residence":
@@ -69,64 +68,64 @@ def repair_page(phone):
             area, dorm, building, room, bed = RESIDENCE
             for field, value in (("area", area), ("dorm", dorm), ("building", building), ("room", room), ("bed", bed)):
                 change(field, value)
-        return PhoneView("申請人住宿地點", "全部必填", "禮齋位於一二區，房間 103，床位 2。", [
-            Option("帶入我的住宿資料", fill_mine, f"{PROTAGONIST.dorm_area}／{PROTAGONIST.dorm_full}"),
-            *(Option(label+"："+(getattr(draft, field) or "尚未選擇"), lambda field=field: phone.go("repair_field", field))
-              for field, label in (("area", "區域"), ("dorm", "齋舍"), ("building", "棟別"), ("room", "寢室"), ("bed", "床位"))),
+        return PhoneView(tr('repair_phone.repair_page_32'), tr('repair_phone.repair_page_47'), tr('repair_phone.repair_page_48'), [
+            Option(tr('repair_phone.repair_page_49'), fill_mine, f"{PROTAGONIST.dorm_area}／{PROTAGONIST.dorm_full}"),
+            *(Option(label+"："+display_name(getattr(draft, field) or tr('repair_phone.repair_page_50')), lambda field=field: phone.go("repair_field", field))
+              for field, label in (("area", tr('repair_phone.repair_page_51')), ("dorm", tr('repair_phone.repair_page_52')), ("building", tr('repair_phone.repair_page_53')), ("room", tr('repair_phone.repair_page_54')), ("bed", tr('repair_phone.repair_page_55')))),
         ])
     if page == "repair_field":
         choices = {
-            "area": ("一二區", "三區", "南大", "住宿組"),
+            "area": ("一二區", tr('repair_phone.choices_01'), tr('repair_phone.choices_02'), tr('repair_phone.choices_03')),
             "dorm": ("禮齋", "新齋") if draft.area == "一二區" else (),
             "building": (draft.dorm,) if draft.dorm else (),
             "room": ("103", "102"), "bed": ("2", "1", "3", "4"),
             "category": ("照明", "寢室電器", "家具"),
-            "equipment": {"照明": ("日光燈", "桌燈"), "寢室電器": ("冷氣機", "插座"), "家具": ("書桌", "椅子")}.get(draft.category, ()),
-            "description": (DESCRIPTION, "燈壞了。", ""),
+            "equipment": {"照明": ("日光燈", tr('repair_phone.choices_04')), "寢室電器": (tr('repair_phone.choices_05'), tr('repair_phone.choices_06')), "家具": (tr('repair_phone.choices_07'), tr('repair_phone.choices_08'))}.get(draft.category, ()),
+            "description": (DESCRIPTION, tr('repair_phone.choices_09'), ""),
         }[key]
-        return PhoneView("選擇欄位內容", "宿舍修繕申請", "請先選擇上一層區域、齋舍或設備分類。" if not choices else "選錯可以返回修改，原本其他欄位會保留。", [
-            Option(value or "暫不填寫", lambda value=value: change(key, value, True))
+        return PhoneView(tr('repair_phone.repair_page_56'), tr('repair_phone.repair_page_26'), tr('repair_phone.repair_page_57') if not choices else tr('repair_phone.repair_page_58'), [
+            Option(value or tr('repair_phone.repair_page_59'), lambda value=value: change(key, value, True))
             for value in p.arrange("repair:"+key, choices)])
     if page == "repair_location":
         def same_location():
             if not all(draft.residence):
-                phone.show_result("住宿地點未完整", "請先填妥區域、齋舍、棟別、寢室與床位，才能勾選同住宿地點。")
+                phone.show_result(tr('repair_phone.same_location_01'), tr('repair_phone.same_location_02'))
             else:
                 change("location", draft.residence)
-        return PhoneView("需修繕之地點", "寢室內的校方日光燈", "目前位置："+location_text(draft.location), [
-            Option("同住宿地點", same_location, "完整填妥住宿地點後可帶入"),
-            Option("改為一樓公共走廊", lambda: change("location", ("一二區", "禮齋", "禮齋", "公共走廊", ""))),
+        return PhoneView(tr('repair_phone.repair_page_33'), tr('repair_phone.repair_page_60'), tr('repair_phone.repair_page_61')+location_text(draft.location), [
+            Option(tr('repair_phone.repair_page_62'), same_location, tr('repair_phone.repair_page_63')),
+            Option(tr('repair_phone.repair_page_64'), lambda: change("location", ("一二區", "禮齋", "禮齋", tr('repair_phone.repair_page_65'), ""))),
         ])
     if page == "repair_content":
-        return PhoneView("修繕內容", "不同項目請分開報修", "問題描述："+(draft.description or "尚未填寫")+"\n\n相關照片為選填，限 JPG/JPEG/PNG，最多 2 張、每張 5MB。本次可略過照片。", [
-            Option("分類："+(draft.category or "尚未選擇"), lambda: phone.go("repair_field", "category")),
-            Option("項目："+(draft.equipment or "尚未選擇"), lambda: phone.go("repair_field", "equipment")),
-            Option("填寫問題詳細說明", lambda: phone.go("repair_field", "description")),
+        return PhoneView(tr('repair_phone.repair_page_34'), tr('repair_phone.repair_page_66'), tr('repair_phone.repair_page_67')+display_name(draft.description or tr('repair_phone.location_text_01'))+tr('repair_phone.repair_page_68'), [
+            Option(tr('repair_phone.repair_page_69')+display_name(draft.category or tr('repair_phone.repair_page_50')), lambda: phone.go("repair_field", "category")),
+            Option(tr('repair_phone.repair_page_70')+display_name(draft.equipment or tr('repair_phone.repair_page_50')), lambda: phone.go("repair_field", "equipment")),
+            Option(tr('repair_phone.repair_page_71'), lambda: phone.go("repair_field", "description")),
         ])
     if page == "repair_terms":
-        return PhoneView("修繕備註與同意條款", "確認資料並詳閱後再勾選",
-                         "不同修繕項目請分別填單。\n\n寢室內修繕原則上由宿舍管理員陪同廠商進入。提出申請表示同意：基於修繕目的，於寢室外應門而無人回應後，校方及廠商可進入寢室修繕。\n\n同意系統記錄申請時間與來源資訊以供處理。", [
-            Option("確認資訊正確並同意上述條款", lambda: change("agreed", True), "已同意" if draft.agreed else "尚未同意"),
-            Option("暫不同意", lambda: change("agreed", False)),
+        return PhoneView(tr('repair_phone.repair_page_36'), tr('repair_phone.repair_page_72'),
+                         tr('repair_phone.repair_page_73'), [
+            Option(tr('repair_phone.repair_page_74'), lambda: change("agreed", True), tr('repair_phone.repair_page_37') if draft.agreed else tr('repair_phone.repair_page_75')),
+            Option(tr('repair_phone.repair_page_76'), lambda: change("agreed", False)),
         ])
     if page == "repair_captcha":
-        return PhoneView("驗證碼", "遊戲內表單驗證", "畫面上的驗證碼："+CAPTCHA, [
+        return PhoneView(tr('repair_phone.repair_page_77'), tr('repair_phone.repair_page_78'), tr('repair_phone.repair_page_79')+CAPTCHA, [
             *p.arrange("repair:captcha", [
-                Option("輸入 "+CAPTCHA, lambda: change("captcha", CAPTCHA)),
-                Option("輸入 0000", lambda: change("captcha", "0000")),
+                Option(tr('repair_phone.repair_page_80')+CAPTCHA, lambda: change("captcha", CAPTCHA)),
+                Option(tr('repair_phone.repair_page_81'), lambda: change("captcha", "0000")),
             ]),
         ])
     if page == "repair_preview":
-        body = ("申請人：" + (f"{PROTAGONIST.name}（{PROTAGONIST.student_id} · {PROTAGONIST.email}）" if draft.applicant else "未填寫") +
-                "\n住宿："+location_text(draft.residence)+"\n修繕："+location_text(draft.location)+
-                "\n項目："+(draft.category or "未選")+"／"+(draft.equipment or "未選")+
-                "\n描述："+(draft.description or "未填")+"\n照片：略過（選填）\n同意條款："+
-                ("已同意" if draft.agreed else "未同意")+"\n驗證碼："+(draft.captcha or "未填"))
+        body = (tr('repair_phone.body_01') + (f"{PROTAGONIST.name}（{PROTAGONIST.student_id} · {PROTAGONIST.email}）" if draft.applicant else tr('repair_phone.body_02')) +
+                tr('repair_phone.body_03')+location_text(draft.residence)+tr('repair_phone.body_04')+location_text(draft.location)+
+                tr('repair_phone.body_05')+display_name(draft.category or tr('repair_phone.body_06'))+"／"+display_name(draft.equipment or tr('repair_phone.body_06'))+
+                tr('repair_phone.body_07')+(draft.description or tr('repair_phone.body_08'))+tr('repair_phone.body_09')+
+                (tr('repair_phone.repair_page_37') if draft.agreed else tr('repair_phone.body_10'))+tr('repair_phone.body_11')+(draft.captcha or tr('repair_phone.body_08')))
         def confirm_submit():
             msg = repair.submit(p, phone.repair_draft)
-            phone.show_result("修繕申請結果", msg, help_topic=None if repair.completed else "repair")
-        return PhoneView("確認修繕申請", "尚未送出", body, [
-            Option("確認送出修繕申請", confirm_submit),
-            Option("返回表單修改", lambda: phone.go("repair_form")),
+            phone.show_result(tr('repair_phone.confirm_submit_01'), msg, help_topic=None if repair.completed else "repair")
+        return PhoneView(tr('repair_phone.repair_page_82'), tr('repair_phone.repair_page_83'), body, [
+            Option(tr('repair_phone.repair_page_84'), confirm_submit),
+            Option(tr('repair_phone.repair_page_85'), lambda: phone.go("repair_form")),
         ])
-    raise ValueError(f"未知的宿舍修繕頁面：{page}")
+    raise ValueError(tr('repair_phone.repair_page_86', page=(page)))

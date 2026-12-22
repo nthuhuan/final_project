@@ -1,4 +1,5 @@
 """Shared artwork, hardware and controls for the in-game phone."""
+from .strings import tr
 from functools import lru_cache
 from pathlib import Path
 
@@ -174,7 +175,7 @@ def status_bar(screen, inner, t, progress, hovered, *, home=False):
     for i in range(4):
         pygame.draw.rect(screen, "#e4fff7", (x + 4 * i, y + 2 - i * 2, 3, 3 + i * 2))
     close = pygame.Rect(inner.right - 65, inner.y + 5, 52, 21)
-    _pill(screen, t, close, "T 收起", hovered(close))
+    _pill(screen, t, close, tr('phone_art.status_bar_01'), hovered(close))
     home_btn = None
     if home:
         cell = pygame.Rect(close.left - 30, y - 5, 21, 11)
@@ -183,7 +184,7 @@ def status_bar(screen, inner, t, progress, hovered, *, home=False):
         screen.fill("white", (cell.right, y - 2, 2, 5))
     elif close.left - 46 >= inner.centerx + 32:
         home_btn = pygame.Rect(close.left - 44, close.top, 40, 21)
-        _pill(screen, t, home_btn, "首頁", hovered(home_btn))
+        _pill(screen, t, home_btn, tr('phone_art.status_bar_02'), hovered(home_btn))
     return close, home_btn
 
 
@@ -259,12 +260,12 @@ def _student_card(screen, rect, t, progress):
     screen.blit(face, frame)
     x = frame.right + 11
     width = rect.right - x - 8
-    name = f"{PROTAGONIST.name}  ·  {PROTAGONIST.department_grade}"
+    name = tr('phone_art.format_01', name=(PROTAGONIST.name), department_grade=(PROTAGONIST.department_grade))
     if t.font(15).size(name + "  " + PROTAGONIST.student_id)[0] <= width:
         name += "  " + PROTAGONIST.student_id
     title = t.image(t.fit(name, width, 15), 15, "white")
     screen.blit(title, title.get_rect(midleft=(x, rect.centery - 12)))
-    cash = f"現金 {progress.cash} 元    電子票證 {progress.transit} 元"
+    cash = tr('phone_art.cash_01', cash=(progress.cash), transit=(progress.transit))
     amount = t.image(t.fit(cash, width, 13), 13, GOLD)
     screen.blit(amount, amount.get_rect(midleft=(x, rect.centery + 12)))
 
@@ -306,7 +307,7 @@ def home_screen(screen, inner, t, progress, options, selected, hovered):
                        max(48, round(height * .115)))
     time = progress.time_label.split()[-1]
     clock, shadow = _clock_text(time, min(82, max(42, height // 7)))
-    day = f"第 {progress.minutes // 1440 + 1} 天"
+    day = tr('phone_art.day_01', value=(progress.minutes // 1440 + 1))
     clock_rect = clock.get_rect(center=(inner.centerx, (inner.y + 30 + card.y) // 2 - 13))
     screen.blit(shadow, clock_rect.move(1, 3))
     screen.blit(clock, clock_rect)

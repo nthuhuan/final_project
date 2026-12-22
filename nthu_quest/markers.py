@@ -5,6 +5,7 @@ from .course import CLASS_SCENE
 from .dorm import ROOM_SCENE
 from .marker_labels import place_marker_label
 from .portals import box_touches
+from .strings import tr, label as display_name
 
 
 def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, target, font, desk=None, seat=None, stair_dim=None, ui_scale=1.0, player_scale=1.0, seats=None):
@@ -101,7 +102,7 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
         pygame.draw.circle(canvas, color, draw_p, dot_r if name else small_r, ring_w)
         if name is None:
             continue
-        label = font.render(name, True, "#ffffff")
+        label = font.render(display_name(name), True, "#ffffff")
         actor = project(scenes.player.position)
         offset = max(base_offset, player_art.render().get_height()*zoom/2*actor_world_scale*p_scale+extra_offset) if p.distance_to(actor) < 100 else base_offset
         box = label.get_rect(midbottom=(p.x, p.y-offset)).inflate(pad_x, pad_y)
@@ -131,7 +132,7 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
             for title, points in scenes.campus_groups:
                 if points:
                     center = sum((point.center for point in points), pygame.Vector2())/len(points)
-                    label = font.render(f"{title} · {len(points)}處出入口", True, "#ffffff")
+                    label = font.render(tr('markers.format_01', title=(title), value=(len(points))), True, "#ffffff")
                     box = label.get_rect(midbottom=project(center)+(0, -round(18 * scale))).inflate(pad_x, pad_y)
                     pygame.draw.rect(screen, "#243c36", box, border_radius=radius)
                     screen.blit(label, label.get_rect(center=box.center))

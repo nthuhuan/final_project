@@ -1,4 +1,5 @@
 """Full-screen Settings modal (BGM volume + OpenAI API) and Gmail-style Email composer."""
+from .strings import tr, label as display_name
 import pygame
 
 from .audio import play_click_sfx
@@ -48,7 +49,7 @@ class SettingsModal:
         self.status_ok = True
         self._confirm_clear_key = False
         if self.settings.llm_status == "failed":
-            self.set_test_status(f"測試失敗：{self.settings.llm_error}", ok=False)
+            self.set_test_status(tr('settings_ui.open_01', llm_error=(self.settings.llm_error)), ok=False)
 
     def close(self, *, save=True):
         self.editing = None
@@ -73,11 +74,11 @@ class SettingsModal:
         previous = self.settings.openai_api_key, self.settings.openai_model
         if self.editing == "api_key":
             self.settings.openai_api_key = self.field.text.strip()
-            self.status_message = "已更新 API Key（未填時將使用原本離線流程）。"
+            self.status_message = tr('settings_ui.self_status_message_01')
             self.status_ok = True
         elif self.editing == "model":
             self.settings.openai_model = self.field.text.strip() or DEFAULT_OPENAI_MODEL
-            self.status_message = f"已更新模型為 {self.settings.openai_model}。"
+            self.status_message = tr('settings_ui.self_status_message_02', openai_model=(self.settings.openai_model))
             self.status_ok = True
         self.editing = None
         self.field = None
@@ -172,25 +173,25 @@ class SettingsModal:
         if item == "api_key" and key in (pygame.K_DELETE, pygame.K_BACKSPACE):
             if not self.settings.openai_api_key:
                 self._confirm_clear_key = False
-                self.status_message = "目前尚未設定 OpenAI API Key。"
+                self.status_message = tr('settings_ui.self_status_message_03')
                 self.status_ok = True
                 return True
             if not self._confirm_clear_key:
                 self._confirm_clear_key = True
-                self.status_message = "再按一次 Del / Backspace 確認清除 OpenAI API Key（按其他鍵取消）。"
+                self.status_message = tr('settings_ui.self_status_message_04')
                 self.status_ok = False
                 return True
             self._confirm_clear_key = False
             self.settings.openai_api_key = ""
             self.settings.reset_llm_check()
-            self.status_message = "已清除 API Key，將使用原本離線流程。"
+            self.status_message = tr('settings_ui.self_status_message_05')
             self.status_ok = True
             if self._on_save is not None:
                 self._on_save(self.settings)
             return True
         if self._confirm_clear_key:
             self._confirm_clear_key = False
-            self.status_message = "已取消清除 API Key。"
+            self.status_message = tr('settings_ui.self_status_message_06')
             self.status_ok = True
         if key in (pygame.K_ESCAPE, pygame.K_o):
             self.close(save=True)
@@ -212,9 +213,9 @@ class SettingsModal:
                 self._begin_edit("model")
             elif item == "test":
                 if not self.settings.llm_configured:
-                    self.set_test_status("尚未填寫 OpenAI API Key，目前為原本離線模式。", False)
+                    self.set_test_status(tr('settings_ui.handle_key_01'), False)
                 elif self._on_test is not None:
-                    self.set_test_status("正在測試 OpenAI API 連線…", True)
+                    self.set_test_status(tr('settings_ui.handle_key_02'), True)
                     self._on_test(self.settings)
             elif item == "save":
                 self.close(save=True)
@@ -233,25 +234,25 @@ class SettingsModal:
         rect.center = screen.get_rect().center
         panel_fn(screen, rect, PAPER, "#91ad97", 18)
 
-        t.draw(screen, t.fit("遊戲設定", rect.w - 56, 25), (rect.x + 28, rect.y + 20), 25, INK)
+        t.draw(screen, t.fit(tr('settings_ui.draw_01'), rect.w - 56, 25), (rect.x + 28, rect.y + 20), 25, INK)
         status = self.settings.llm_status
         mode_text = {
-            "offline": "目前使用離線流程（未填 API Key）",
-            "untested": "AI 尚未啟用，使用前會自動測試連線",
-            "testing": "正在測試 API Key 和模型，通過後會自動啟用 AI",
-            "failed": "AI 未啟用，請檢查 API Key 或更換模型後重試",
-            "ready": "AI 互動模式已啟用（OpenAI）",
+            "offline": tr('settings_ui.mode_text_01'),
+            "untested": tr('settings_ui.mode_text_02'),
+            "testing": tr('settings_ui.mode_text_03'),
+            "failed": tr('settings_ui.mode_text_04'),
+            "ready": tr('settings_ui.mode_text_05'),
         }[status]
         color = {"ready": "#2d6a4f", "failed": "#a4382c"}.get(status, MUTED)
         t.draw(screen, t.fit(mode_text, rect.w - 56, 14), (rect.x + 28, rect.y + 54), 14, color)
         pygame.draw.line(screen, "#d4dcce", (rect.x + 28, rect.y + 78), (rect.right - 28, rect.y + 78))
 
         rows = [
-            ("volume", "背景音樂與音效音量", f"{self.settings.bgm_volume_percent}%"),
-            ("api_key", "OpenAI API Key", self.settings.masked_api_key()),
-            ("model", "OpenAI 模型名稱", self.settings.openai_model),
-            ("test", "測試 OpenAI API 連線", "發送測試請求確認 API Key 與模型是否可用"),
-            ("save", "儲存並返回遊戲", "自動儲存至 user-settings.json"),
+            ("volume", tr('settings_ui.rows_01'), tr('settings_ui.format_01', bgm_volume_percent=(self.settings.bgm_volume_percent))),
+            ("api_key", tr('settings_ui.api_key_label'), self.settings.masked_api_key()),
+            ("model", tr('settings_ui.rows_02'), self.settings.openai_model),
+            ("test", tr('settings_ui.rows_03'), tr('settings_ui.rows_04')),
+            ("save", tr('settings_ui.rows_05'), tr('settings_ui.rows_06')),
         ]
 
         y = rect.y + 92
@@ -275,7 +276,7 @@ class SettingsModal:
 
             if key_name == "volume":
                 pct = self.settings.bgm_volume_percent
-                val_img = t.image(f"{pct}%", 15, INK)
+                val_img = t.image(tr('settings_ui.format_03', pct=(pct)), 15, INK)
                 screen.blit(val_img, val_img.get_rect(topright=(card.right - 14, card.y + 9)))
                 bar = pygame.Rect(card.x + 14, card.y + 34, card.w - 28, 12)
                 self._volume_bar_rect = bar
@@ -286,7 +287,7 @@ class SettingsModal:
                 tick_x = bar.x + round(bar.w * 0.8)
                 pygame.draw.line(screen, "#b89643", (tick_x, bar.y - 3), (tick_x, bar.bottom + 3), 2)
                 if row_h >= 60:
-                    t.draw(screen, "A / D 或點擊調整（金色標記為原本 80% 音量）", (card.x + 14, bar.bottom + 4), 11, MUTED)
+                    t.draw(screen, tr('settings_ui.draw_02'), (card.x + 14, bar.bottom + 4), 11, MUTED)
             elif is_editing_row and self.field is not None:
                 box = pygame.Rect(card.x + 12, card.y + 30, card.w - 24, max(24, card.h - 36))
                 panel_fn(screen, box, "#ffffff", "#2d6a4f", 6)
@@ -305,11 +306,11 @@ class SettingsModal:
             t.paragraph(screen, self.status_message, status_rect, 13, status_color)
 
         if self.editing is not None:
-            footer = "輸入或 Ctrl+V 貼上 · Ctrl+A 全選 · Enter 確認 · Esc 取消"
+            footer = tr('settings_ui.footer_01')
         elif self.ITEMS[self.index] == "api_key":
-            footer = "W/S 選擇 · 空白/Enter 編輯 · 連按兩次 Del 清除 Key · Esc / O 儲存關閉"
+            footer = tr('settings_ui.footer_02')
         else:
-            footer = "W/S 選擇 · A/D 調音量 · 空白/Enter 編輯或確認 · Esc / O 儲存關閉"
+            footer = tr('settings_ui.footer_03')
         t.draw(screen, t.fit(footer, rect.w - 56, 13), (rect.x + 28, rect.bottom - 34), 13, MUTED)
 
 
@@ -339,24 +340,24 @@ class TextComposerModal:
     def open_chat(self, room_title, on_submit):
         self.opened = True
         self.mode = "chat"
-        self.title = f"傳送訊息 · {room_title}"
-        self.subtitle = "自由輸入想對對方說的話，AI 會根據角色與目前校園進度回覆"
-        self.fields = [("訊息內容", TextField("", multiline=True, max_length=300))]
+        self.title = tr('settings_ui.self_title_01', room_title=(room_title))
+        self.subtitle = tr('settings_ui.self_subtitle_01')
+        self.fields = [(tr('settings_ui.self_fields_01'), TextField("", multiline=True, max_length=300))]
         self.active_field = 0
         self.on_submit = on_submit
         self.error_message = ""
         self.provided_info = ()
         self.missing_hint = ()
 
-    def open_email(self, on_submit, *, initial_subject="中文課加簽申請", initial_body="",
+    def open_email(self, on_submit, *, initial_subject=tr('settings_ui.open_email_01'), initial_body="",
                    provided_info=(), missing_hint=()):
         self.opened = True
         self.mode = "email"
-        self.title = "撰寫加簽 Email"
-        self.subtitle = f"收件人：{TEACHER} <chinese-prof@nthu.edu.tw>"
+        self.title = tr('settings_ui.self_title_02')
+        self.subtitle = tr('settings_ui.self_subtitle_02', TEACHER=(TEACHER))
         self.fields = [
-            ("主旨", TextField(initial_subject, multiline=False, max_length=100)),
-            ("信件內容", TextField(initial_body, multiline=True, max_length=1200)),
+            (tr('settings_ui.self_fields_02'), TextField(initial_subject, multiline=False, max_length=100)),
+            (tr('settings_ui.self_fields_03'), TextField(initial_body, multiline=True, max_length=1200)),
         ]
         self.active_field = 1 if initial_subject else 0
         self.on_submit = on_submit
@@ -382,7 +383,7 @@ class TextComposerModal:
         values = [f.text.strip() for _, f in self.fields]
         if self.mode == "chat":
             if not values[0]:
-                self.error_message = "請先輸入要傳送的訊息內容。"
+                self.error_message = tr('settings_ui.self_error_message_01')
                 return
             callback = self.on_submit
             self.close()
@@ -390,7 +391,7 @@ class TextComposerModal:
                 callback(values[0])
         elif self.mode == "email":
             if not values[1]:
-                self.error_message = "請先填寫信件內容再寄出。"
+                self.error_message = tr('settings_ui.self_error_message_02')
                 return
             callback = self.on_submit
             self.close()
@@ -514,23 +515,23 @@ class TextComposerModal:
         cancel_btn = pygame.Rect(header.right - 92, header.y + 9, 76, 30)
         self._cancel_btn = cancel_btn
         panel_fn(screen, cancel_btn, "#31544a", "#5f8174", 8)
-        c_img = t.image("取消", 14, "#f3f1e6")
+        c_img = t.image(tr('settings_ui.c_img_01'), 14, "#f3f1e6")
         screen.blit(c_img, c_img.get_rect(center=cancel_btn.center))
 
         # Recipient row (To:)
         y = header.bottom + 8
         row_x = rect.x + 22
         row_w = rect.w - 44
-        t.draw(screen, "收件者", (row_x, y + 7), 14, MUTED)
+        t.draw(screen, tr('settings_ui.draw_email_composer_01'), (row_x, y + 7), 14, MUTED)
         pill = pygame.Rect(row_x + 62, y + 2, min(row_w - 64, 340), 28)
         panel_fn(screen, pill, "#e6efe8", "#b8ceb9", 14)
-        t.draw(screen, t.fit(f"{TEACHER} <chinese@nthu.edu.tw>", pill.w - 20, 13), (pill.x + 12, pill.y + 6), 13, INK)
+        t.draw(screen, t.fit(tr('settings_ui.format_02', TEACHER=(TEACHER)), pill.w - 20, 13), (pill.x + 12, pill.y + 6), 13, INK)
         y += 38
         pygame.draw.line(screen, "#e2e8df", (row_x, y), (row_x + row_w, y))
 
         # Subject row
         y += 6
-        t.draw(screen, "主旨", (row_x, y + 8), 14, "#1f5a46" if self.active_field == 0 else MUTED)
+        t.draw(screen, tr('settings_ui.self_fields_02'), (row_x, y + 8), 14, "#1f5a46" if self.active_field == 0 else MUTED)
         subj_box = pygame.Rect(row_x + 62, y + 2, row_w - 62, 32)
         if self.active_field == 0:
             panel_fn(screen, subj_box, "#ffffff", "#2d6a4f", 6)
@@ -540,7 +541,7 @@ class TextComposerModal:
             screen, subj_inner, subj_font,
             active=self.active_field == 0,
             text_color=INK,
-            placeholder="輸入信件主旨…",
+            placeholder=tr('settings_ui.subj_caret_01'),
             cursor_visible=cursor_visible,
         )
         y = subj_box.bottom + 6
@@ -550,11 +551,11 @@ class TextComposerModal:
         y += 8
         all_items = ("年級", "科系", "學號", "姓名", "理由")
         chip_x = row_x
-        t.draw(screen, "建議含：", (chip_x, y + 3), 12, MUTED)
+        t.draw(screen, tr('settings_ui.draw_email_composer_02'), (chip_x, y + 3), 12, MUTED)
         chip_x += 54
         for item in all_items:
             done = item in self.provided_info
-            tag_text = f"{item} (已有)" if done else item
+            tag_text = tr('settings_ui.tag_text_01', item=(item)) if done else display_name(item)
             tag_w = t.font(12).size(tag_text)[0] + (24 if done else 16)
             chip = pygame.Rect(chip_x, y, tag_w, 22)
             bg = "#d8efe0" if done else ("#fce7df" if item in self.missing_hint else "#eef2ea")
@@ -573,7 +574,7 @@ class TextComposerModal:
         # Protagonist identity reference strip so the player always sees their exact name/ID/department
         id_bar = pygame.Rect(row_x, y, row_w, 26)
         panel_fn(screen, id_bar, "#edf4ec", "#c4d7c4", 8)
-        id_text = f"寄件人資料：{PROTAGONIST.summary_line} · {PROTAGONIST.dorm_short}"
+        id_text = tr('settings_ui.id_text_01', summary_line=(PROTAGONIST.summary_line), dorm_short=(PROTAGONIST.dorm_short))
         t.draw(screen, t.fit(id_text, id_bar.w - 20, 12), (id_bar.x + 10, id_bar.y + 5), 12, "#245443")
         y = id_bar.bottom + 8
 
@@ -584,9 +585,9 @@ class TextComposerModal:
         body_inner = body_box.inflate(-18, -14)
         body_font = t.font(16)
         placeholder = (
-            "請向教授說明修課理由，並附上上方的學生資料。"
+            tr('settings_ui.placeholder_01')
             if not self.provided_info else
-            "請補充缺少的資料，已提供的項目不用重寫。"
+            tr('settings_ui.placeholder_02')
         )
         body_caret = self.fields[1][1].render(
             screen, body_inner, body_font,
@@ -605,17 +606,17 @@ class TextComposerModal:
         send_btn = pygame.Rect(row_x, bar_y, 118, 36)
         self._send_btn = send_btn
         panel_fn(screen, send_btn, "#1d6b4b", "#144d36", 18)
-        send_img = t.image("寄出信件", 15, "#ffffff")
+        send_img = t.image(tr('settings_ui.send_img_01'), 15, "#ffffff")
         screen.blit(send_img, send_img.get_rect(center=send_btn.center))
 
         hint_x = send_btn.right + 16
         hint_w = max(80, rect.right - 22 - hint_x)
         if self.error_message:
             t.draw(screen, t.fit(self.error_message, hint_w, 13), (hint_x, bar_y + 2), 13, "#a4382c")
-            t.draw(screen, t.fit("Ctrl+Enter 寄出 · Tab 切欄 · Shift+方向鍵/滑鼠選字 · Ctrl+C/V", hint_w, 12), (hint_x, bar_y + 20), 12, MUTED)
+            t.draw(screen, t.fit(tr('settings_ui.draw_email_composer_03'), hint_w, 12), (hint_x, bar_y + 20), 12, MUTED)
         else:
-            t.draw(screen, t.fit("Ctrl+Enter 或點「寄出信件」送出 · Tab 切換主旨/內文", hint_w, 12), (hint_x, bar_y + 3), 12, "#355447")
-            t.draw(screen, t.fit("支援中文選字、滑鼠拖曳／Shift+方向鍵反白、Ctrl+A/C/X/V", hint_w, 12), (hint_x, bar_y + 21), 12, MUTED)
+            t.draw(screen, t.fit(tr('settings_ui.draw_email_composer_04'), hint_w, 12), (hint_x, bar_y + 3), 12, "#355447")
+            t.draw(screen, t.fit(tr('settings_ui.draw_email_composer_05'), hint_w, 12), (hint_x, bar_y + 21), 12, MUTED)
 
     def _draw_chat_composer(self, screen, t, panel_fn, width, height, cursor_visible):
         rect = pygame.Rect(0, 0, min(680, max(360, width - 48)), min(340, max(280, height - 48)))
@@ -631,7 +632,7 @@ class TextComposerModal:
         font = t.font(16)
         caret = self.fields[0][1].render(
             screen, inner, font, active=True, text_color=INK,
-            placeholder="請輸入訊息…", cursor_visible=cursor_visible,
+            placeholder=tr('settings_ui.caret_01'), cursor_visible=cursor_visible,
         )
         self._field_rects = [inner]
         self._field_fonts = [font]
@@ -640,4 +641,4 @@ class TextComposerModal:
         self._cancel_btn = None
         if self.error_message:
             t.draw(screen, t.fit(self.error_message, rect.w - 56, 14), (rect.x + 28, rect.bottom - 60), 14, "#a4382c")
-        t.draw(screen, t.fit("Enter 送出 · Shift+Enter 換行 · Ctrl+C/V · Esc 取消", rect.w - 56, 13), (rect.x + 28, rect.bottom - 32), 13, MUTED)
+        t.draw(screen, t.fit(tr('settings_ui.draw_chat_composer_01'), rect.w - 56, 13), (rect.x + 28, rect.bottom - 32), 13, MUTED)

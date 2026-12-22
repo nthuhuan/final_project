@@ -1,10 +1,19 @@
 """Pixel scooters and riding poses at the player's native sprite scale."""
 from functools import lru_cache
+import math
 
 import pygame
 
 from .art_types import ART_SCALE, Prop
 from .player_art import character_frame
+
+
+# Clockwise from east in 45 degree steps, matching screen Y growing downwards.
+FACINGS = ("right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right")
+
+
+def facing_axis(facing):
+    return pygame.Vector2(1, 0).rotate(45 * FACINGS.index(facing))
 
 
 INK = "#192535"
@@ -208,6 +217,83 @@ def parked_sprite(facing="right"):
     sprite = _scooter(facing, False)
     top = sprite.get_bounding_rect().top
     return sprite.subsurface((0, top, sprite.get_width(), sprite.get_height()-top))
+
+
+# Ground depth is drawn at half height, as in the three-quarter poses.
+GROUND_SQUASH = .5
+SHADOW = (22, 39, 46, 78)
+
+
+def _stroke(image, color, start, end, width=1):
+    start, end = pygame.Vector2(start), pygame.Vector2(end)
+    steps = max(1, math.ceil(start.distance_to(end) * 2))
+    for i in range(steps + 1):
+        point = start.lerp(end, i / steps)
+        image.fill(color, (round(point.x - width / 2), round(point.y - width / 2), width, width))
+
+
+@lru_cache(maxsize=48)
+def fallen_sprite(facing, side, lean=90):
+    """The scooter tipping onto its side, seen from above, and its ground anchor.
+
+    It turns about its deck by `lean` degrees towards the heading turned 90
+    degrees clockwise on screen for side +1, so lying flat, the side view's
+    height runs along the ground. The bar is perpendicular to the frame:
+    one grip then rests on the ground and the other points at the sky.
+    """
+    axis = facing_axis(facing)
+    fall = axis.rotate(90 * side)
+    across, up = math.sin(math.radians(lean)), math.cos(math.radians(lean))
+    size = pygame.Vector2(48, 48)
+    origin = size / 2
+
+    def screen(ground, z=0):
+        return pygame.Vector2(ground.x, ground.y * GROUND_SQUASH - z)
+
+    def at(u, h):
+        return origin + screen(axis * u + fall * (h * across), h * up)
+
+    def pixel(u, h):
+        return tuple(map(round, at(u, h)))
+
+    body = pygame.Surface(size, pygame.SRCALPHA)
+    # Deck on its long edge, between the wheels.
+    _stroke(body, INK, at(-9, 3.5), at(6.5, 3.5), 3)
+    _stroke(body, MINT, at(-5.5, 3.5), at(4.5, 3.5))
+    # Stem towards the fall, tilted back to the rider like the side view.
+    _stroke(body, INK, at(8.5, 3), at(5, 15), 3)
+    _stroke(body, MINT, at(8, 5), at(5.3, 14))
+    for h in (7, 11):
+        body.set_at(pixel(8.5 - (h - 3) * 3.5 / 12, h), LIGHT)
+    # Wheels turn from upright circles into squat discs on the ground.
+    radius = 3
+    for u in (-8.5, 8.5):
+        x, y = pixel(u, 2)
+        rim, spoke = screen(axis), screen(fall * across, up)
+        w = 2 * round(radius * math.hypot(rim.x, spoke.x)) + 1
+        h = max(4, 2 * round(radius * math.hypot(rim.y, spoke.y)))
+        pygame.draw.ellipse(body, INK, (x - w // 2, y - h // 2, w, h))
+        body.fill(STEEL, (x - w // 2 + 1, y - h // 2 + 1, w - 2, h - 2))
+        body.fill(LIGHT, (x - 1, y - 1, 2, 1))
+    body.fill("#ff7151", (*pixel(-10.5, 3.5), 2, 1))
+    # Clamp and headlight at the top of the stem.
+    _stroke(body, INK, at(3, 16), at(8.5, 16), 3)
+    _stroke(body, STEEL, at(3.5, 16), at(6.5, 16))
+    body.set_at(pixel(8, 16), "#fff5ba")
+    # The bar leans with the frame; its lower grip never goes below ground.
+    head, half = at(5, 16), 6
+    lower = min(half, 16 * up / across) if across else half
+    _stroke(body, INK, head + screen(fall * (lower * up), -lower * across),
+            head + screen(-fall * (half * up), half * across), 3)
+    _stroke(body, STEEL, head, head + screen(-fall * ((half - 1) * up), (half - 1) * across))
+
+    image = pygame.Surface(size, pygame.SRCALPHA)
+    shadow = pygame.mask.from_surface(body).to_surface(setcolor=SHADOW, unsetcolor=(0, 0, 0, 0))
+    image.blit(shadow, (1, 1))
+    image.blit(body, (0, 0))
+    bounds = image.get_bounding_rect()
+    anchor = tuple(map(round, at(0, 0) - bounds.topleft))
+    return image.subsurface(bounds).copy(), anchor
 
 
 # Wheel contact and arm joints relative to the walker's feet. Screen Y grows

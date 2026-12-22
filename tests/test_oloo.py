@@ -1,3 +1,4 @@
+import math
 import os
 from collections import defaultdict
 from pathlib import Path
@@ -17,7 +18,8 @@ from nthu_quest import game
 from nthu_quest.campus_weather import WindGust
 from nthu_quest.map_manager import CampusMap, _oloo_lines
 from nthu_quest.oloo import FACINGS, Oloo
-from nthu_quest.oloo_art import MINT, PUSH_FOOT_Y, parked_sprite, pushing_sprite, riding_sprite
+from nthu_quest.oloo_art import (GROUND_SQUASH, MINT, PUSH_FOOT_Y, facing_axis, fallen_sprite,
+                                 parked_sprite, pushing_sprite, riding_sprite)
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.phone import Phone
@@ -137,6 +139,28 @@ class OlooTests(unittest.TestCase):
                                         max(p.y for p in pixels) + 5 - PUSH_FOOT_Y)
                 self.assertGreater(offset.dot(right), 0, (facing, step, offset))
         self.assertEqual(len(frames), 8)
+
+    def test_fallen_scooter_lies_towards_its_side_and_animates_the_topple(self):
+        def centroid(sprite, anchor):
+            pixels = [pygame.Vector2(x, y) - anchor for x in range(sprite.get_width())
+                      for y in range(sprite.get_height()) if sprite.get_at((x, y)).a == 255]
+            return sum(pixels, pygame.Vector2()) / len(pixels)
+
+        frames = set()
+        for facing in FACINGS:
+            fall = facing_axis(facing).rotate(90)
+            fall.y *= GROUND_SQUASH
+            lying = {}
+            for side in (-1, 1):
+                sprite, anchor = fallen_sprite(facing, side)
+                self.assertTrue(sprite.get_rect().collidepoint(anchor), (facing, side))
+                frames.add(pygame.image.tobytes(sprite, "RGBA"))
+                lying[side] = centroid(sprite, anchor)
+                leans = {pygame.image.tobytes(fallen_sprite(facing, side, lean)[0], "RGBA")
+                         for lean in (30, 60, 90)}
+                self.assertEqual(len(leans), 3)
+            self.assertGreater((lying[1] - lying[-1]).dot(fall), 2, facing)
+        self.assertEqual(len(frames), 16)
 
 
 class RentalTests(unittest.TestCase):
@@ -448,6 +472,7 @@ class RentalTests(unittest.TestCase):
     def test_wind_drifts_reserved_vehicle_and_preserves_pickup_and_save(self):
         rental, p = self.rental, self.player
         p.position.update(60, 60)
+        rental.facing = "right"
         rental.park(p)
         rental.toggle_navigation(p.position)
         gust = WindGust()
@@ -515,6 +540,215 @@ class RentalTests(unittest.TestCase):
             self.assertGreater(rental.parked.x, last.x)
             self.assertEqual(rental.wind_velocity, (0, 0))
         self.assertAlmostEqual(max(distances), min(distances))
+
+    def _dismount_at(self, position, velocity, *, mount_at=None, **options):
+        """Ride from a fresh rental and jump off at a position and velocity."""
+        rental = Oloo(self.campus, **options)
+        p = Player((30, 20), radius=1, speed=45)
+        self.assertTrue(rental.space(p))
+        p.position.update(mount_at or position)
+        self.assertTrue(rental.toggle_ride(p))
+        p.position.update(position)
+        rental.velocity.update(velocity)
+        self.assertTrue(rental.toggle_ride(p))
+        self.assertEqual(rental.mode, "parked")
+        self.assertEqual(rental.velocity, (0, 0))
+        return rental, p
+
+    @staticmethod
+    def _roll(rental, fps, frames, wind=None):
+        wind = wind or WindGust()
+        for _ in range(frames):
+            rental.update_parked(1 / fps, wind)
+
+    def test_dismount_at_walking_pace_leaves_the_scooter_in_place(self):
+        rental, p = self._dismount_at((120, 60), (1, 0))
+        self._roll(rental, 60, 60)
+        self.assertEqual(rental.parked, (120, 60))
+        self.assertEqual(rental.fallen, 0)
+
+    def test_dismount_faster_than_walking_rolls_on_like_coasting_at_any_frame_rate(self):
+        for fps in (10, 30, 60, 120):
+            with self.subTest(fps=fps):
+                rental, p = self._dismount_at((120, 60), (2, 0))
+                self._roll(rental, fps, fps)
+                self.assertEqual(p.position, (120, 60))
+                self.assertEqual(rental.slide_velocity, (0, 0))
+                self.assertEqual(rental.fallen, 0)
+                self.assertAlmostEqual(rental.parked.x, 120 + 2 ** 2 / (2 * rental.coast_rate) * 45, places=6)
+                self.assertEqual(rental.parked.y, 60)
+
+    def test_near_top_speed_it_balances_to_walking_pace_then_topples_and_scrapes(self):
+        for fps in (10, 60, 120):
+            with self.subTest(fps=fps):
+                rental, p = self._dismount_at((120, 60), (3, 0))
+                balancing = (3 - 1) / rental.coast_rate
+                self._roll(rental, fps, math.floor(balancing * fps) - 1)
+                self.assertEqual(rental.fallen, 0)
+                self.assertGreater(rental.slide_velocity.length(), 1)
+                self._roll(rental, fps, 2)
+                self.assertIn(rental.fallen, (-1, 1))
+                self._roll(rental, fps, fps)
+                self.assertEqual(rental.slide_velocity, (0, 0))
+                self.assertEqual(rental.fallen_lean, 90)
+                rolled = (3 ** 2 - 1) / (2 * rental.coast_rate)
+                scraped = 1 / (2 * rental.coast_rate * rental.SCRAPE_FRICTION_RATIO)
+                self.assertAlmostEqual(rental.parked.x, 120 + (rolled + scraped) * 45, places=6)
+        # Going faster still means rolling further, despite the scrape.
+        self.assertGreater(rolled + scraped, 2.09 ** 2 / (2 * rental.coast_rate))
+
+    def test_fall_threshold_follows_top_speed_but_rolling_follows_walking_pace(self):
+        self.assertFalse(Oloo(self.campus).falls_at(2.09))
+        self.assertTrue(Oloo(self.campus).falls_at(2.11))
+        quick = Oloo(self.campus, motion=OlooMotion(top_speed_multiplier=4))
+        self.assertFalse(quick.falls_at(2.79))
+        self.assertTrue(quick.falls_at(2.81))
+        rental, _ = self._dismount_at((120, 60), (2.5, 0), motion=OlooMotion(top_speed_multiplier=4))
+        self._roll(rental, 60, 60)
+        self.assertEqual(rental.fallen, 0)
+        self.assertAlmostEqual(rental.parked.x, 120 + 2.5 ** 2 / (2 * rental.coast_rate) * 45, places=6)
+        # Even a slow top speed never topples a scooter without a roll.
+        slow, _ = self._dismount_at((120, 60), (.9, 0), motion=OlooMotion(top_speed_multiplier=1.2))
+        self.assertTrue(slow.slide_velocity)
+        self._roll(slow, 60, 60)
+        self.assertIn(slow.fallen, (-1, 1))
+        self.assertGreater(slow.parked.x, 120)
+
+    def test_station_takes_back_a_moving_scooter_unless_it_would_fall(self):
+        rental, p = self.rental, self.player
+        p.position.update(225, 60)
+        self.assertTrue(rental.toggle_ride(p))
+        rental.velocity.update(2, 0)
+        self.assertEqual(rental.prompt(p, None), "oloo · F 下車並還車")
+        self.assertTrue(rental.toggle_ride(p))
+        self.assertEqual(rental.mode, "free")
+        self.assertEqual([s.count for s in rental.stations], [2, 4])
+        self.assertTrue(rental.space(p))
+        p.position.update(245, 60)
+        self.assertTrue(rental.toggle_ride(p))
+        rental.velocity.update(-3, 0)
+        self.assertIn("太快", rental.prompt(p, None))
+        self.assertTrue(rental.toggle_ride(p))
+        self.assertEqual(rental.mode, "parked")
+        self.assertEqual([s.count for s in rental.stations], [2, 3])
+        self._roll(rental, 60, 60)
+        self.assertIn(rental.fallen, (-1, 1))
+        # It came to rest inside the row: one press stands it up and returns it.
+        p.position.update(rental.parked)
+        self.assertEqual(rental.prompt(p, None), "oloo · 空白鍵扶起還車")
+        self.assertTrue(rental.space(p))
+        self.assertEqual(rental.mode, "free")
+        self.assertEqual([s.count for s in rental.stations], [2, 4])
+
+    def test_crosswind_tips_a_standing_scooter_but_a_45_degree_gust_rolls_it(self):
+        rental, p = self.rental, self.player
+        gust = WindGust()
+        gust.remaining = 3
+        for facing, direction, side in (("right", (0, 1), 1), ("right", (0, -1), -1),
+                                        ("left", (0, 1), -1), ("up_right", (1, 1), 1)):
+            with self.subTest(facing=facing, direction=direction):
+                p.position.update(120, 60)
+                rental.facing = facing
+                rental.park(p)
+                gust.direction.update(pygame.Vector2(direction).normalize())
+                leans = []
+                for _ in range(4):
+                    rental.update_parked(.05, gust)
+                    leans.append(rental.fallen_lean)
+                self.assertEqual(rental.fallen, side)
+                self.assertEqual(leans, [30, 30, 60, 90])
+                # It falls towards the downwind side and the gust no longer moves it.
+                lying = facing_axis(facing).rotate(90 * side)
+                self.assertGreater(lying.dot(gust.direction), .99)
+                for _ in range(20):
+                    rental.update_parked(.1, gust)
+                self.assertEqual(rental.parked, (120, 60))
+                self.assertEqual(rental.wind_velocity, (0, 0))
+        p.position.update(120, 60)
+        rental.facing = "right"
+        rental.park(p)
+        gust.direction.update(pygame.Vector2(1, -1).normalize())
+        for _ in range(10):
+            rental.update_parked(.1, gust)
+        self.assertEqual(rental.fallen, 0)
+        self.assertGreater(rental.parked.x, 120)
+        self.assertEqual(rental.parked.y, 60)
+        self.assertAlmostEqual(rental.wind_velocity.length(),
+                               gust.STRENGTH * Oloo.EMPTY_AREA_RATIO * 3 * math.sqrt(.5), delta=.01)
+
+    def test_rider_can_catch_a_rolling_scooter_and_stands_up_a_fallen_one(self):
+        rental, p = self._dismount_at((120, 60), (3, 0))
+        rental.update_parked(1 / 60, WindGust())
+        self.assertGreater(rental.slide_velocity.length(), 1)
+        p.position.update(rental.parked)
+        self.assertTrue(rental.space(p))
+        self.assertTrue(rental.pushing)
+        self.assertEqual(rental.slide_velocity, (0, 0))
+        self.assertEqual(rental.fallen, 0)
+        self.assertTrue(rental.toggle_ride(p))
+        rental.velocity.update(3, 0)
+        self.assertTrue(rental.toggle_ride(p))
+        self._roll(rental, 60, 60)
+        self.assertTrue(rental.fallen)
+        p.position.update(rental.parked)
+        self.assertEqual(rental.prompt(p, None), "oloo · 空白鍵扶起牽車　F 扶起再騎")
+        self.assertTrue(rental.toggle_ride(p))
+        self.assertTrue(rental.riding)
+        self.assertEqual(rental.fallen, 0)
+
+    def test_roll_stops_at_a_wall_and_an_unbalanced_scooter_falls_there(self):
+        for speed, falls in ((2, False), (3, True)):
+            with self.subTest(speed=speed):
+                rental, p = self._dismount_at((112, 85), (0, speed), mount_at=(112, 60))
+                self._roll(rental, 60, 60)
+                self.assertTrue(97 < rental.parked.y < 100)
+                self.assertEqual(rental.slide_velocity, (0, 0))
+                self.assertEqual(bool(rental.fallen), falls)
+
+    def test_fallen_state_survives_saves_and_a_balancing_roll_saves_as_fallen(self):
+        rental, p = self._dismount_at((120, 60), (3, 0))
+        rental.update_parked(.1, WindGust())
+        self.assertEqual(rental.fallen, 0)
+        data = rental.dump()
+        self.assertIn(data["fallen"], (-1, 1))
+        loaded = Oloo(self.campus)
+        loaded.restore(data, p, outdoors=True)
+        self.assertEqual((loaded.fallen, loaded.fallen_lean), (data["fallen"], 90))
+        self.assertEqual(loaded.parked, rental.parked)
+        self.assertEqual(loaded.slide_velocity, (0, 0))
+        self.assertEqual(loaded.dump(), data)
+        for legacy in (None, True, 2, "1"):
+            with self.subTest(fallen=legacy):
+                data["fallen"] = legacy
+                loaded = Oloo(self.campus)
+                loaded.restore(data, p, outdoors=True)
+                self.assertEqual(loaded.fallen, 0)
+                self.assertIsNotNone(loaded.parked)
+
+    def test_renderer_lays_the_fallen_scooter_from_its_ground_point(self):
+        from nthu_quest.campus_renderer import CampusRenderer
+        renderer = CampusRenderer(self.campus, player_scale=1.4)
+        rental = renderer.oloo = self.rental
+        self.player.position.update(120, 60)
+        rental.facing = "right"
+        rental.park(self.player)
+        world = pygame.Rect(100, 40, 40, 40)
+
+        def mint_rows():
+            image = renderer._region(world)
+            return {y for x in range(image.get_width()) for y in range(image.get_height())
+                    if image.get_at((x, y)) == pygame.Color(MINT)}
+
+        ground = (60 - world.y) * 2
+        standing = mint_rows()
+        self.assertTrue(standing)
+        self.assertLess(max(standing), ground)
+        rental._topple(1)
+        rental.fall_time = 1
+        lying = mint_rows()
+        # Lying towards the camera, its stem reaches below the ground point.
+        self.assertGreater(max(lying), ground + 4)
+        self.assertLess(max(lying) - min(lying), max(standing) - min(standing))
 
     def test_off_road_rider_resists_wind_more_than_walker(self):
         rental, p = self.rental, self.player

@@ -16,6 +16,17 @@ python -m venv .venv
 
 地圖依校園與建築分類存放於 `nthu_map/`；各圖位置、接入狀態與編輯方式見 [地圖素材索引](nthu_map/README.md)。
 
+### 修改遊戲顯示文字
+
+編輯專案根目錄的 [game-text.json](game-text.json)，以 UTF-8 儲存後重新啟動遊戲即可。對話、任務、手機、通知、道具、成就、設定、載入畫面，以及地圖與室內 SVG 的文字都從這份檔案取得；不必逐一修改 Python 或 SVG。
+
+- `text` 依程式功能分組，例如 `quest` 是任務說明、`phone` 是手機內容、`progress` 是進度與通知、`profile` 是主角資料。可直接搜尋想修改的原文。
+- `labels` 的左側是地圖、表單與存檔使用的固定名稱，右側才是顯示文字。例如把 `"筆記本": "筆記本"` 改成 `"筆記本": "課堂筆記冊"`，仍能正常拿取及結帳。請保留左側鍵名。
+- `{name}`、`{cash}` 等欄位會代入當下資料；可以調整前後文與位置，但請保留參數名稱。`{value:02}` 的 `:02` 表示數字補成兩位。換行使用 `\n`，文字內的雙引號使用 `\"`，並維持合法 JSON。
+- 部分名稱與故事段落在啟動時讀入，所以修改後需要重新啟動。既有存檔中的歷史訊息、已寄出的自由輸入內容及 AI 即時回覆會保留原有內容。直接畫在圖片或像素美術中的題字仍需修改美術素材。
+
+新增文字時，在 `text` 的對應群組新增一個固定鍵名，再於程式使用 `from .strings import tr` 及 `tr("群組.鍵名", name=實際資料)` 讀取。顯示地圖／表單的固定識別名稱時使用 `strings.label()`，保留原始識別名稱供遊戲判定。
+
 背景音樂使用 `assets/audio/nthu_adventure_v2.ogg`，地圖與場景載入完成後依設定音量循環播放，切換室內外場景時持續播放。按 F8 可靜音或恢復音樂與音效，恢復時會接續目前的播放位置。帶著未結帳的筆記本嘗試離開水木書苑，防盜門會閃紅光並響兩聲。
 
 ## 操作
@@ -335,6 +346,7 @@ python -m venv .venv
 | `nthu_quest/slope.py`、`campus_dog.py` | 二一坡滑落事件、校園小狗的移動與相遇 |
 | `nthu_quest/phone.py`、`card_phone.py`、`repair_phone.py`、`payment_kiosk.py` | 手機 App、校務資訊系統、宿舍修繕系統與自動繳費機頁面 |
 | `nthu_quest/hud.py`、`hud_llm.py` | 介面繪製；`hud_llm.py` 放 OpenAI 聊天與信件流程 |
+| `game-text.json`、`nthu_quest/strings.py` | 所有顯示文字；`strings.py` 的 `tr()` 讀句子、`label()` 把固定識別名稱換成顯示名稱 |
 | `nthu_quest/text.py`、`ui_common.py` | 文字排版（含換行快取）、共用字型與色票 |
 | `nthu_quest/markers.py` | 地圖上的目標、座位與互動點標記 |
 | `nthu_quest/interactions.py`、`navigation.py`、`road_navigation.py` | 附近操作與物品交付、跨場景導航與道路路線 |

@@ -4,6 +4,7 @@ from functools import lru_cache
 import pygame
 
 from . import phone_art
+from .strings import tr
 
 
 EDGE = "#241831"
@@ -13,8 +14,9 @@ RUST = "#bb5028"
 RED = "#f44950"
 BLUE = "#5755a2"
 SHORT_LABELS = {
-    "ielts_original": "英檢正本", "ielts_copy": "英檢影本", "english_form": "免修申請單",
-    "english_receipt": "免修回條", "card_payment_receipt": "補卡收據", "repair_receipt": "報修回條",
+    "ielts_original": tr('inventory_art.original'), "ielts_copy": tr('inventory_art.copy'),
+    "english_form": tr('inventory_art.form'), "english_receipt": tr('inventory_art.receipt'),
+    "card_payment_receipt": tr('inventory_art.card_receipt'), "repair_receipt": tr('inventory_art.repair_receipt'),
 }
 
 

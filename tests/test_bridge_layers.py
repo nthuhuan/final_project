@@ -87,6 +87,7 @@ class BridgeLayerTests(unittest.TestCase):
         campus = self.campus()
         campus.oloo_lines = [((20, 20), (40, 20))]
         rental = Oloo(campus)
+        rental.facing = "right"
         campus.elevation = "bridge"
         rental.park(Player((100, 100), radius=1, speed=45))
         campus.elevation = "ground"

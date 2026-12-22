@@ -1,4 +1,5 @@
 """Keyboard-operated, persistent in-game apps; no network access is needed."""
+from .strings import tr, label as display_name
 from dataclasses import dataclass, field, replace
 from .course import COURSE_ID, COURSE_NAME, TEACHER, MAIL_FIELDS, MailDraft
 from .achievements import ACHIEVEMENTS
@@ -14,20 +15,20 @@ MAIL_TEMPLATE_PAGES = ("compose", "mail_field", "mail_preview")
 
 
 ARTICLES = {
-    "repair": ("宿舍燈具報修", "住宿服務 / 學生宿舍修繕系統",
-               "寢室校方燈具故障，可在學生宿舍修繕系統申請，不強制登入。\n\n填寫主角學號、姓名與 Email，再填住宿地點：一二區 → 禮齋 → 禮齋 → 103 室 → 2 床。需修繕之地點可勾同住宿地點。\n\n本次選照明 → 日光燈，清楚說明開關開啟仍未亮；照片為選填。詳閱寢室陪同維修條款，確認同意，輸入驗證碼後送出。\n\n取得案件編號即完成報修，仍須等候派工維修。可用學號或案件編號查詢進度。"),
-    "card": ("學生證遺失與補發", "校務服務 / 學生證",
-             "1. 校務資訊系統 → 校內其他系統 → 校園電子票證掛失／補發／密碼變更系統 → 個人資料 → 掛失退費。填原因及核對基本資料（卡內 0 元，預設不退費），再選擇立即送出。\n\n2. 行政大樓一樓自動繳費機：學位生 → 證號末 6 碼及民國生日驗證 → 學生證遺失補發 → 1 份 → 確認繳 200 元，取得收據。\n\n3. 一個工作天後，攜帶繳費收據到駐警隊發卡中心領新卡。本次製卡於下一個工作日下午 13:00 完成；可在手機推進時間。\n\n補發期間無法出示學生證入館或辦理需學生證的服務。獨立電子票證仍可使用。"),
-    "english": ("英文免修申請", "校務服務 / 語言中心",
-                "本次申請資格：IELTS 6.5。\n\n準備學生證、英檢成績單正本及影本，以及英文免修申請單。\n\n先填寫線上申請表，再到圖書館列印。備齊文件後，到第二綜合大樓 R206 正式交件。\n\n承辦人檢核後收下影本與申請單，歸還正本和學生證，並發給受理回條。"),
-    "parcel": ("宿舍包裹領取", "住宿服務 / 包裹",
-               "領取地點：禮齋一樓二區服務中心。\n\n收到到貨通知後，攜帶學生證前往櫃檯核對身分。\n\n請從道具欄出示學生證，再領取包裹。尚未到貨的包裹無法提前領取。"),
-    "printing": ("圖書館影列印", "圖書館 / 讀者服務",
-                 "旺宏館圖書館一樓設有影印機。先從學習資源中心大廳出示學生證入館。\n\n英文免修需要成績單影本與申請單：先填妥線上表單，再帶成績單正本到影印機。\n\n出示正本準備文件後，使用電子票證支付共 2 元。正本會歸還。"),
-    "atm": ("校園 ATM", "校園生活 / 現金服務",
-            "本版校園提款地點：郵局 ATM。\n\n準備金融卡，在 ATM 從道具欄出示，選擇提領 500 元並確認。\n\n銀行初始餘額 1,000 元。筆記本售價 60 元，須以現金付款。提款任務只需完成一次。"),
-    "chinese": ("中文課與加簽資訊", "課程查詢 / 中文",
-                "課程：中文\n上課地點：劉炯朗館 125 教室\n授課教師：中文課授課教師\n聯絡方式：Email App 的校內通訊錄\n\n還沒選上、希望加簽的同學，可以先旁聽第一堂課，了解上課規則、作業評量與加簽程序。\n\n先寄完整、禮貌的加簽 Email，收到並閱讀教師同意回信後，再到加簽系統正式申請。最後確認中文課已加入課表，才算加簽完成。"),
+    "repair": (tr('phone.articles_01'), tr('phone.articles_02'),
+               tr('phone.articles_03')),
+    "card": (tr('phone.articles_04'), tr('phone.articles_05'),
+             tr('phone.articles_06')),
+    "english": (tr('phone.articles_07'), tr('phone.articles_08'),
+                tr('phone.articles_09')),
+    "parcel": (tr('phone.articles_10'), tr('phone.articles_11'),
+               tr('phone.articles_12')),
+    "printing": (tr('phone.articles_13'), tr('phone.articles_14'),
+                 tr('phone.articles_15')),
+    "atm": (tr('phone.articles_16'), tr('phone.articles_17'),
+            tr('phone.articles_18')),
+    "chinese": (tr('phone.articles_19'), tr('phone.articles_20'),
+                tr('phone.articles_21')),
 }
 
 
@@ -40,6 +41,10 @@ class Option:
     badge: int = 0
     unread: bool = False
 
+    def __post_init__(self):
+        self.label = display_name(self.label)
+        self.detail = display_name(self.detail)
+
 
 @dataclass
 class PhoneView:
@@ -48,6 +53,11 @@ class PhoneView:
     body: str = ""
     options: list = field(default_factory=list)
     latest: bool = False
+
+    def __post_init__(self):
+        self.title = display_name(self.title)
+        self.subtitle = display_name(self.subtitle)
+        self.body = display_name(self.body)
 
 
 class Phone:
@@ -89,9 +99,9 @@ class Phone:
     def llm_notice(self):
         status = self.user_settings.llm_status if self.user_settings is not None else "offline"
         if status in ("untested", "testing"):
-            return "正在測試 AI 連線與模型…"
+            return tr('phone.llm_notice_01')
         if status == "failed":
-            return "AI 測試失敗，請到設定檢查模型或重試"
+            return tr('phone.llm_notice_02')
         return ""
 
     def _open_settings(self):
@@ -105,17 +115,17 @@ class Phone:
     def _compose_option(self, verdict=None):
         """Offer exactly one writing mode, including when replying to a rejection."""
         if not self.llm_configured:
-            label = "修改並重新寄送" if verdict else "撰寫加簽 Email"
-            detail = "原有草稿和寄件紀錄都會保留" if verdict else "填妥後先預覽，再確認寄出"
+            label = tr('phone.label_01') if verdict else tr('phone.label_02')
+            detail = tr('phone.detail_01') if verdict else tr('phone.detail_02')
             return Option(label, lambda: self.go("compose"), detail, "郵")
         if not self.llm_enabled:
             failed = self.user_settings.llm_status == "failed"
-            detail = "測試失敗，點此檢查 API 設定" if failed else "正在測試模型，點此查看連線狀態"
-            return Option("撰寫加簽 Email", self._open_settings, detail, "郵")
+            detail = tr('phone.detail_03') if failed else tr('phone.detail_04')
+            return Option(tr('phone.label_02'), self._open_settings, detail, "郵")
         label, detail = {
-            "impolite": ("重新寫信道歉並申請", "重新用有禮貌的語氣寫信給教授"),
-            "incomplete": ("回信補充缺少資訊", "只需補充漏掉的資訊，已給過的不用重寫"),
-        }.get(verdict, ("撰寫加簽 Email", "自行輸入主旨與內文，由教授審核回覆"))
+            "impolite": (tr('phone.label_detail_01'), tr('phone.label_detail_02')),
+            "incomplete": (tr('phone.label_detail_03'), tr('phone.label_detail_04')),
+        }.get(verdict, (tr('phone.label_02'), tr('phone.label_detail_05')))
         return Option(label, self._on_open_free_email or self._open_settings, detail, "郵")
 
     def _room_busy(self, room):
@@ -268,7 +278,7 @@ class Phone:
 
     def _track(self, task):
         self.progress.track(task)
-        self.show_result("已設定導航", "追蹤目標已更新。所有已開始的任務仍可同時進行，進度會保留。")
+        self.show_result(tr('phone.track_01'), tr('phone.track_02'))
 
     def _mark_read(self, topic):
         if topic == "repair":
@@ -282,7 +292,7 @@ class Phone:
 
     def _read(self, topic):
         self._mark_read(topic)
-        self.show_result("已記下資訊", ARTICLES[topic][2])
+        self.show_result(tr('phone.read_01'), ARTICLES[topic][2])
 
     def knows(self, topic):
         if topic == "repair":
@@ -306,15 +316,15 @@ class Phone:
         self.application_reason = reason
         self.back()
 
-    def _wait(self, minutes=60, label="一小時"):
+    def _wait(self, minutes=60, label=tr('phone.wait_01')):
         before = len(self.progress.notifications)
         self.progress.advance(minutes)
         new_notes = self.progress.notifications[before:]
         if new_notes:
             titles = "、".join(n.title for n in new_notes)
-            self.wait_feedback = f"已休息{label}（{self.progress.time_label}），收到 {len(new_notes)} 則新通知：{titles}。"
+            self.wait_feedback = tr('phone.self_wait_feedback_01', label=(label), time_label=(self.progress.time_label), value=(len(new_notes)), titles=(titles))
         else:
-            self.wait_feedback = f"已休息{label}（{self.progress.time_label}），目前尚無新通知。"
+            self.wait_feedback = tr('phone.self_wait_feedback_02', label=(label), time_label=(self.progress.time_label))
 
     def _notification(self, index):
         notification = self.progress.notifications[index]
@@ -346,166 +356,166 @@ class Phone:
         if page == "home":
             unread = sum(not n.read for n in p.notifications)
             unread_mail = sum(not reply.read for reply in enrollment.replies)
-            return PhoneView("我的校園", p.time_label,
-                             f"{PROTAGONIST.name} · {PROTAGONIST.department_grade} · {PROTAGONIST.student_id}\n現金 {p.cash} 元  /  電子票證 {p.transit} 元", [
-                Option("任務", lambda: self.go("tasks"), "查看待辦、下一步與導航", "任"),
-                Option("通訊", lambda: self.go("chat"), "室友、學長姐與家人訊息", "訊"),
-                Option("Email", lambda: self.go("email"), f"中文課 / {unread_mail} 則未讀回信", "郵", badge=unread_mail),
-                Option("加簽系統", lambda: self.go("enrollment"), "正式申請與選課結果", "課"),
-                Option("瀏覽器", lambda: self.go("browser"), "查詢資訊與填寫申請", "網"),
-                Option("成就", lambda: self.go("achievements"), f"已解鎖 {len(p.achievements)} / {len(ACHIEVEMENTS)}", "獎"),
-                Option("個人資料", lambda: self.go("profile"), f"{PROTAGONIST.name} · {PROTAGONIST.student_id} · 地址與學籍", "資"),
-                Option("通知", lambda: self.go("notifications"), f"{unread} 則未讀 / 保留所有紀錄", "鈴", badge=unread),
-                Option("休息與等待", lambda: self.go("wait"), "推進遊戲內時間", "時"),
-                Option("操作說明", lambda: self.go("guide"), "查看按鍵與核心機制", "說"),
-                Option("設定", self._open_settings, "音樂、音效與 OpenAI API 設定", "設"),
+            return PhoneView(tr('phone.view_01'), p.time_label,
+                             tr('phone.view_02', name=(PROTAGONIST.name), department_grade=(PROTAGONIST.department_grade), student_id=(PROTAGONIST.student_id), cash=(p.cash), transit=(p.transit)), [
+                Option(tr('phone.view_03'), lambda: self.go("tasks"), tr('phone.view_04'), "任"),
+                Option(tr('phone.view_05'), lambda: self.go("chat"), tr('phone.view_06'), "訊"),
+                Option(tr('phone.email_title'), lambda: self.go("email"), tr('phone.view_07', unread_mail=(unread_mail)), "郵", badge=unread_mail),
+                Option(tr('phone.view_08'), lambda: self.go("enrollment"), tr('phone.view_09'), "課"),
+                Option(tr('phone.view_10'), lambda: self.go("browser"), tr('phone.view_11'), "網"),
+                Option(tr('phone.view_12'), lambda: self.go("achievements"), tr('phone.view_13', value=(len(p.achievements)), value_2=(len(ACHIEVEMENTS))), "獎"),
+                Option(tr('phone.view_14'), lambda: self.go("profile"), tr('phone.view_15', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id)), "資"),
+                Option(tr('phone.view_16'), lambda: self.go("notifications"), tr('phone.view_17', unread=(unread)), "鈴", badge=unread),
+                Option(tr('phone.view_18'), lambda: self.go("wait"), tr('phone.view_19'), "時"),
+                Option(tr('phone.view_20'), lambda: self.go("guide"), tr('phone.view_21'), "說"),
+                Option(tr('phone.view_22'), self._open_settings, tr('phone.view_23'), "設"),
             ])
         if page == "profile":
             return PhoneView(
-                "個人資料",
-                f"{PROTAGONIST.school_name} · 學位生",
-                f"{PROTAGONIST.detail_text()}\n\n加簽 Email、自動繳費機、學生證掛失、英文免修、寄件與宿舍報修皆使用以上學籍資料。",
+                tr('phone.view_14'),
+                tr('phone.view_24', school_name=(PROTAGONIST.school_name)),
+                tr('phone.view_25', value=(PROTAGONIST.detail_text())),
             )
         if page == "achievements":
             # The HUD draws the badge wall itself; there is nothing to choose.
-            return PhoneView("成就", f"已解鎖 {len(p.achievements)} / {len(ACHIEVEMENTS)}", "")
+            return PhoneView(tr('phone.view_12'), tr('phone.view_13', value=(len(p.achievements)), value_2=(len(ACHIEVEMENTS))), "")
         if page == "tasks":
             tasks = p.tasks()
             complete = sum(t.status.value == "已完成" for t in tasks)
-            summary = f"已完成 {complete} / 已開放 {len(tasks)}"
+            summary = tr('phone.summary_01', complete=(complete), value=(len(tasks)))
             if p.ending_available:
-                summary += "\n所有待辦完成，可回禮齋 103 室 2 床書桌整理紀錄。"
+                summary += tr('phone.view_26')
             elif p.ready_to_return_home:
-                summary += "\n校內待辦已完成，回禮齋 103 室 2 床書桌休息並整理紀錄。"
+                summary += tr('phone.view_27')
             else:
-                summary += "\n開學待辦全部忙完後，回禮齋 103 室書桌整理紀錄。"
-            return PhoneView("任務", "所有已開始的任務都能同時進行", summary, [
+                summary += tr('phone.view_28')
+            return PhoneView(tr('phone.view_03'), tr('phone.view_29'), summary, [
                 Option(t.title, lambda task=t.id: self.go("task", task),
-                       t.status.value+(" · 正在導航" if p.tracked == t.id else ""), "完" if t.status.value == "已完成" else "任")
+                       display_name(t.status.value)+(tr('phone.view_30') if p.tracked == t.id else ""), "完" if t.status.value == "已完成" else "任")
                 for t in tasks])
         if page == "task":
             task = p.task(key)
             options = ([] if task.status.value == "已完成" else
-                       [Option("設為導航目標", lambda: self._track(key), "只改變提示與方向箭頭")])
+                       [Option(tr('phone.options_01'), lambda: self._track(key), tr('phone.options_02'))])
             if key == "card" and not p.card.completed:
-                options.append(Option("進入校務資訊系統", lambda: self.go("card_system"), "線上辦理學生證掛失"))
-                options.append(Option("查詢補發程序", lambda: self.go("article", "card"), "辦理說明（選讀）"))
+                options.append(Option(tr('phone.view_31'), lambda: self.go("card_system"), tr('phone.view_32')))
+                options.append(Option(tr('phone.view_33'), lambda: self.go("article", "card"), tr('phone.view_34')))
             if key == "repair":
                 if p.repair.completed:
-                    options.append(Option("查看報修紀錄", lambda: self.go("repair_record")))
+                    options.append(Option(tr('phone.view_35'), lambda: self.go("repair_record")))
                 else:
-                    options.append(Option("進入宿舍修繕系統", lambda: self.go("repair_home"), "直接填寫報修單"))
-                    options.append(Option("查詢報修方式", lambda: self.go("article", "repair"), "辦理說明（選讀）"))
+                    options.append(Option(tr('phone.view_36'), lambda: self.go("repair_home"), tr('phone.view_37')))
+                    options.append(Option(tr('phone.view_38'), lambda: self.go("article", "repair"), tr('phone.view_34')))
             return PhoneView(task.title, task.status.value, task.objective+"\n\n"+task.detail, options)
         if page == "email":
             if "enrollment" not in p.started:
-                return PhoneView("Email", "中文課加簽", "我還沒選上中文課，要先去劉炯朗館 125 旁聽第一堂課，聽老師說明上課規則與加簽方式。")
+                return PhoneView(tr('phone.email_title'), tr('phone.view_39'), tr('phone.view_40'))
             options = []
             if not enrollment.consent and enrollment.pending_mail is None:
                 options.append(self._compose_option())
             options.extend([
-                Option("教授回覆", lambda: self.go("mail_inbox"), f"保留 {len(enrollment.replies)} 封回信", "訊"),
-                Option("已寄出的信件", lambda: self.go("mail_outbox"), f"保留 {len(enrollment.sent)} 封寄件紀錄", "郵"),
-                Option("查詢授課教師資訊", lambda: self.go("article", "chinese"), "課程、教室與聯絡方式", "網"),
+                Option(tr('phone.view_41'), lambda: self.go("mail_inbox"), tr('phone.view_42', value=(len(enrollment.replies))), "訊"),
+                Option(tr('phone.view_43'), lambda: self.go("mail_outbox"), tr('phone.view_44', value=(len(enrollment.sent))), "郵"),
+                Option(tr('phone.view_45'), lambda: self.go("article", "chinese"), tr('phone.view_46'), "網"),
             ])
             if enrollment.consent_read:
-                options.append(Option("前往加簽系統", lambda: self.go("enrollment"), "接著完成正式申請", "課"))
-            return PhoneView("Email", "中文課 / 加簽往來", enrollment.objective(), options)
+                options.append(Option(tr('phone.view_47'), lambda: self.go("enrollment"), tr('phone.view_48'), "課"))
+            return PhoneView(tr('phone.email_title'), tr('phone.view_49'), enrollment.objective(), options)
         if page == "compose":
             if "enrollment" not in p.started:
-                return PhoneView("撰寫加簽 Email", "", "請先旁聽完第一堂中文課。")
+                return PhoneView(tr('phone.label_02'), "", tr('phone.view_50'))
             options = [Option(label, lambda name=name: self.go("mail_field", name), self.mail_draft.text(name))
                        for name, (label, _) in MAIL_FIELDS.items()]
-            options.append(Option("預覽並寄出", lambda: self.go("mail_preview"), "確認完整信件後才寄出"))
-            return PhoneView("撰寫加簽 Email", "草稿會保留", "選擇各欄位的內容，說明自己是誰、想加簽哪門課，以及修課動機。", options)
+            options.append(Option(tr('phone.view_51'), lambda: self.go("mail_preview"), tr('phone.view_52')))
+            return PhoneView(tr('phone.label_02'), tr('phone.view_53'), tr('phone.view_54'), options)
         if page == "mail_field":
             label, choices = MAIL_FIELDS[key]
-            return PhoneView(label, "加簽 Email", "選擇要放入信件的內容。", [
+            return PhoneView(label, tr('phone.view_55'), tr('phone.view_56'), [
                 Option(text, lambda value=value: self._mail_field(key, value))
                 for value, text in p.arrange("mail:"+key, choices)])
         if page == "mail_preview":
             if enrollment.consent or enrollment.pending_mail is not None:
-                return PhoneView("加簽 Email", "已寄出", "加簽信件已送出，請等待或前往收件匣查看教授回覆。")
+                return PhoneView(tr('phone.view_55'), tr('phone.view_57'), tr('phone.view_58'))
             def send_now():
                 before = len(enrollment.sent)
                 msg = enrollment.send_mail(p, self.mail_draft)
-                self.show_result("Email", msg, help_topic=None if len(enrollment.sent) > before else "chinese")
-            return PhoneView("加簽 Email 預覽", "尚未寄出", self.mail_draft.render(), [
-                Option("確認寄出", send_now, "寄出後等待教師回覆")])
+                self.show_result(tr('phone.email_title'), msg, help_topic=None if len(enrollment.sent) > before else "chinese")
+            return PhoneView(tr('phone.view_59'), tr('phone.view_60'), self.mail_draft.render(), [
+                Option(tr('phone.view_61'), send_now, tr('phone.view_62'))])
         if page == "mail_outbox":
-            return PhoneView("已寄出的信件", "寄件紀錄", "尚未寄出信件。" if not enrollment.sent else "選擇信件，查看寄出時的內容。", [
+            return PhoneView(tr('phone.view_43'), tr('phone.view_63'), tr('phone.view_64') if not enrollment.sent else tr('phone.view_65'), [
                 Option(mail.draft.text("subject"), lambda index=index: self.go("mail_sent", index),
-                       f"第 {mail.time//1440+1} 天 {mail.time%1440//60:02}:{mail.time%60:02}", "郵")
+                       tr('phone.view_66', value=(mail.time//1440+1), value_2=(mail.time%1440//60), value_3=(mail.time%60)), "郵")
                 for index, mail in reversed(list(enumerate(enrollment.sent)))])
         if page == "mail_sent":
-            return PhoneView("已寄出的 Email", TEACHER, enrollment.sent[key].draft.render())
+            return PhoneView(tr('phone.view_67'), TEACHER, enrollment.sent[key].draft.render())
         if page == "mail_inbox":
             def reply_title(rep):
                 if rep.approved:
-                    return "同意加簽中文課"
+                    return tr('phone.reply_title_01')
                 if rep.verdict == "impolite":
-                    return "教授回覆（態度遭拒）"
-                return "請補充加簽資料"
-            return PhoneView("教授回覆", TEACHER, "尚未收到回覆，可以先處理其他待辦或休息。" if not enrollment.replies else "選擇信件閱讀回覆。", [
+                    return tr('phone.reply_title_02')
+                return tr('phone.reply_title_03')
+            return PhoneView(tr('phone.view_41'), TEACHER, tr('phone.view_68') if not enrollment.replies else tr('phone.view_69'), [
                 Option(reply_title(reply), lambda index=index: self._read_reply(index),
-                       "已讀" if reply.read else "未讀", "訊")
+                       tr('phone.view_70') if reply.read else tr('phone.view_71'), "訊")
                 for index, reply in reversed(list(enumerate(enrollment.replies)))])
         if page == "mail_reply":
             reply = enrollment.replies[key]
             verdict = reply.verdict or ("approved" if reply.approved else "incomplete")
             if reply.approved:
-                options = [Option("前往加簽系統", lambda: self.go("enrollment"), "接著完成正式申請")]
-                title = "同意加簽"
+                options = [Option(tr('phone.view_47'), lambda: self.go("enrollment"), tr('phone.view_48'))]
+                title = tr('phone.title_01')
             else:
                 options = []
                 if not enrollment.consent and enrollment.pending_mail is None:
                     options.append(self._compose_option(verdict))
-                options.append(Option("查看加簽說明", lambda: self.go("article", "chinese"), "確認信件內容與程序"))
-                title = "態度遭拒" if verdict == "impolite" else "請補充資料"
+                options.append(Option(tr('phone.view_72'), lambda: self.go("article", "chinese"), tr('phone.view_73')))
+                title = tr('phone.title_02') if verdict == "impolite" else tr('phone.title_03')
             return PhoneView(title, TEACHER, reply.body, options)
         if page == "enrollment":
             if "enrollment" not in p.started:
-                return PhoneView("加簽系統", "中文課", "先旁聽第一堂中文課，了解加簽程序，再寄 Email 向授課教師提出申請。")
+                return PhoneView(tr('phone.view_08'), tr('phone.view_74'), tr('phone.view_75'))
             if not enrollment.consent_read:
-                return PhoneView("加簽系統", "中文課", "請先收到並閱讀老師同意加簽的 Email，再進行正式申請。", [
-                    Option("前往 Email", lambda: self.go("email"), "查看信件或撰寫加簽請求")])
+                return PhoneView(tr('phone.view_08'), tr('phone.view_74'), tr('phone.view_76'), [
+                    Option(tr('phone.view_77'), lambda: self.go("email"), tr('phone.view_78'))])
             if enrollment.submitted:
-                body = (f"申請人：{PROTAGONIST.summary_line}\n課程：中文\n教室：劉炯朗館 125\n加簽理由："+enrollment.reason+"\n\n"+
-                        ("已確認中文課正式加入課表，記得帶筆記本來上課。" if enrollment.confirmed else
-                         "審核已通過，中文課已列入選課結果。請確認正式課表。" if enrollment.approved else
-                         "申請已受理，等待教師審核。"))
-                options = ([Option("確認中文課已加入課表", lambda: self.show_result("正式選課結果", enrollment.confirm_timetable(p)))]
+                body = (tr('phone.body_01', summary_line=(PROTAGONIST.summary_line))+enrollment.reason+"\n\n"+
+                        (tr('phone.body_02') if enrollment.confirmed else
+                         tr('phone.body_03') if enrollment.approved else
+                         tr('phone.body_04')))
+                options = ([Option(tr('phone.options_03'), lambda: self.show_result(tr('phone.options_04'), enrollment.confirm_timetable(p)))]
                            if enrollment.approved and not enrollment.confirmed else [])
-                return PhoneView("中文課加簽結果", "已完成" if enrollment.confirmed else "審核通過" if enrollment.approved else "等待審核", body, options)
-            return PhoneView("正式加簽申請", "教師同意已確認", f"申請人：{PROTAGONIST.summary_line}\n選擇課程並填寫加簽理由。確認送出後，仍須等待審核及查看正式選課結果。", [
-                Option("選擇課程：中文", self._select_course, "已選擇中文" if self.application_course == COURSE_ID else "尚未選擇"),
-                Option("填寫加簽理由", lambda: self.go("enrollment_reason"), self.application_reason or "尚未填寫"),
-                Option("預覽正式申請", lambda: self.go("enrollment_preview"), "確認後才會送出"),
+                return PhoneView(tr('phone.view_79'), "已完成" if enrollment.confirmed else tr('phone.view_80') if enrollment.approved else tr('phone.view_81'), body, options)
+            return PhoneView(tr('phone.view_82'), tr('phone.view_83'), tr('phone.view_84', summary_line=(PROTAGONIST.summary_line)), [
+                Option(tr('phone.view_85'), self._select_course, tr('phone.view_86') if self.application_course == COURSE_ID else tr('phone.view_87')),
+                Option(tr('phone.view_88'), lambda: self.go("enrollment_reason"), self.application_reason or tr('phone.view_89')),
+                Option(tr('phone.view_90'), lambda: self.go("enrollment_preview"), tr('phone.view_91')),
             ])
         if page == "enrollment_reason":
-            reasons = ("希望加強閱讀理解與中文表達，願意配合課程作業。", "想參與課堂閱讀討論，練習清楚表達自己的觀點。")
-            return PhoneView("加簽理由", "中文課", "選擇符合自己修課動機的說明。", [
+            reasons = (tr('phone.reasons_01'), tr('phone.reasons_02'))
+            return PhoneView(tr('phone.view_92'), tr('phone.view_74'), tr('phone.view_93'), [
                 *[Option(reason, lambda reason=reason: self._application_reason(reason))
                   for reason in p.arrange("enrollment_reason", reasons)],
-                Option("先不填寫", lambda: self._application_reason("")),
+                Option(tr('phone.view_94'), lambda: self._application_reason("")),
             ])
         if page == "enrollment_preview":
             if enrollment.submitted:
-                return PhoneView("正式加簽申請", "已送出申請",
-                                 f"申請人：{PROTAGONIST.summary_line}\n課程：{COURSE_NAME}\n加簽理由：{enrollment.reason}\n\n申請已正式送出，可回加簽系統查看審核結果。")
-            return PhoneView("正式申請預覽", "尚未送出",
-                             f"申請人：{PROTAGONIST.summary_line}\n課程："+(COURSE_NAME if self.application_course == COURSE_ID else "尚未選擇")+
-                             "\n授課教師："+TEACHER+"\n加簽理由："+(self.application_reason or "尚未填寫"), [
-                Option("確認送出正式加簽", lambda: self.show_result("正式加簽申請", enrollment.apply(p, self.application_course, self.application_reason)))])
+                return PhoneView(tr('phone.view_82'), tr('phone.view_95'),
+                                 tr('phone.view_96', summary_line=(PROTAGONIST.summary_line), COURSE_NAME=(COURSE_NAME), reason=(enrollment.reason)))
+            return PhoneView(tr('phone.view_97'), tr('phone.view_98'),
+                             tr('phone.view_99', summary_line=(PROTAGONIST.summary_line))+(display_name(COURSE_NAME) if self.application_course == COURSE_ID else tr('phone.view_87'))+
+                             tr('phone.view_100')+TEACHER+tr('phone.view_101')+(self.application_reason or tr('phone.view_89')), [
+                Option(tr('phone.view_102'), lambda: self.show_result(tr('phone.view_82'), enrollment.apply(p, self.application_course, self.application_reason)))])
         if page == "chat":
             chats = p.chats
             contacts = (
-                ("roommates", "禮齋 103 室友群", chats.messages["roommates"][-1][1], "室"),
+                ("roommates", tr('phone.contacts_01'), chats.messages["roommates"][-1][1], "室"),
                 ("senior", "直屬學長", chats.messages["senior"][-1][1], "學"),
                 ("family", "家人", e.messages[-1][1], "家"),
-                ("campus_group", "系上新生通知群", chats.messages["campus_group"][-1][1], "群"),
+                ("campus_group", tr('phone.contacts_02'), chats.messages["campus_group"][-1][1], "群"),
             )
-            return PhoneView("通訊", "聊天室列表", "選擇聯絡人查看訊息或傳送回覆。", [
+            return PhoneView(tr('phone.view_05'), tr('phone.view_103'), tr('phone.view_104'), [
                 Option(name, lambda room=room: self.go("chat_room", room), preview, icon)
                 for room, name, preview, icon in contacts
             ])
@@ -513,140 +523,124 @@ class Phone:
             llm_chat_option = []
             if self.llm_enabled and self._on_open_chat_input is not None:
                 if self._room_busy(key):
-                    llm_chat_option.append(Option("對方正在輸入中…", lambda: None, "等待 AI 回覆中，請稍候", "…"))
+                    llm_chat_option.append(Option(tr('phone.view_105'), lambda: None, tr('phone.view_106'), "…"))
                 else:
-                    llm_chat_option.append(Option("自由輸入訊息", lambda room=key: self._open_chat_input(room), "自行打字與對方互動（AI）", "聊"))
+                    llm_chat_option.append(Option(tr('phone.view_107'), lambda room=key: self._open_chat_input(room), tr('phone.view_108'), "聊"))
             if key == "family":
                 options = []
                 if not e.greeted:
-                    options.append(Option("報平安：已安頓好，一切順利", lambda: self._chat_quick_reply(e.greet_family)))
+                    options.append(Option(tr('phone.view_109'), lambda: self._chat_quick_reply(e.greet_family)))
                 if e.family == "new":
                     options.extend(p.arrange("family:new", [
-                        Option("請家人寄成績單正本", lambda: self._chat_quick_reply(e.request_original), "辦理英文免修使用"),
-                        Option("先請家人拍照", lambda: self._chat_quick_reply(e.request_photo)),
+                        Option(tr('phone.view_110'), lambda: self._chat_quick_reply(e.request_original), tr('phone.view_111')),
+                        Option(tr('phone.view_112'), lambda: self._chat_quick_reply(e.request_photo)),
                     ]))
                 elif e.family == "address":
                     options.extend(p.arrange("family:address", [
-                        Option("傳送完整收件資料", lambda: self._chat_quick_reply(lambda: e.send_address(p)),
-                               f"{PROTAGONIST.name} · {PROTAGONIST.student_id} · {PROTAGONIST.shipping_address}"),
-                        Option("只說寄到清華大學", lambda: self._chat_quick_reply(lambda: e.send_address(p, complete=False))),
+                        Option(tr('phone.view_113'), lambda: self._chat_quick_reply(lambda: e.send_address(p)),
+                               tr('phone.format_04', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id), shipping_address=(PROTAGONIST.shipping_address))),
+                        Option(tr('phone.view_114'), lambda: self._chat_quick_reply(lambda: e.send_address(p, complete=False))),
                     ]))
                 else:
-                    states = {"packing": "家人正在整理寄件，稍後會通知。", "shipped": "成績單已寄出，等待宿舍到貨通知。",
-                              "arrived": "包裹已到禮齋二區服務中心，請帶學生證領取。", "collected": "成績單已領取，原有訊息可以隨時重看。"}
-                    options.append(Option("查看寄件狀態", lambda: self.show_result("寄件狀態", states[e.family])))
+                    states = {"packing": tr('phone.states_01'), "shipped": tr('phone.states_02'),
+                              "arrived": tr('phone.states_03'), "collected": tr('phone.states_04')}
+                    options.append(Option(tr('phone.view_115'), lambda: self.show_result(tr('phone.view_116'), states[e.family])))
                 options.extend(llm_chat_option)
-                return PhoneView("家人", "通訊 / 對話紀錄", "\n\n".join(f"{speaker}\n{body}" for speaker, body in e.messages), options, True)
+                return PhoneView("家人", tr('phone.view_117'), "\n\n".join(tr('phone.format_03', speaker=(speaker), body=(body)) for speaker, body in e.messages), options, True)
             titles = {
-                "roommates": ("禮齋 103 室友群", "3 位成員 · 宿舍群組"),
-                "senior": ("直屬學長", "校園生活交流"),
-                "campus_group": ("系上新生通知群", "開學週公告"),
+                "roommates": (tr('phone.contacts_01'), tr('phone.titles_01')),
+                "senior": ("直屬學長", tr('phone.titles_02')),
+                "campus_group": (tr('phone.contacts_02'), tr('phone.titles_03')),
             }
             if key not in titles:
-                raise ValueError(f"未知的聊天室：{key}")
+                raise ValueError(tr('phone.view_118', value=(key)))
             title, subtitle = titles[key]
             messages = p.chats.messages[key]
             options = [
                 Option(question, lambda r=key, tid=tid: self._chat_quick_reply(lambda r=r, tid=tid: p.chats.reply(r, tid)))
                 for tid, question in p.chats.available_topics(key)
             ] + list(llm_chat_option)
-            return PhoneView(title, subtitle, "\n\n".join(f"{speaker}\n{body}" for speaker, body in messages), options, True)
+            return PhoneView(title, subtitle, "\n\n".join(tr('phone.format_02', speaker=(speaker), body=(body)) for speaker, body in messages), options, True)
         if page == "browser":
             system_options = [
-                Option("英文免修線上申請表", lambda: self.go("form"), "線上系統 · 直接填寫申請", "表"),
-                Option("校務資訊系統", lambda: self.go("card_system"), "線上系統 · 學生證掛失補發", "校"),
-                Option("宿舍修繕系統", lambda: self.go("repair_home"), "線上系統 · 寢室報修與查詢", "修"),
+                Option(tr('phone.system_options_01'), lambda: self.go("form"), tr('phone.system_options_02'), "表"),
+                Option(tr('phone.system_options_03'), lambda: self.go("card_system"), tr('phone.system_options_04'), "校"),
+                Option(tr('phone.system_options_05'), lambda: self.go("repair_home"), tr('phone.system_options_06'), "修"),
             ]
             article_options = [
                 Option(title, lambda topic=topic: self.go("article", topic),
-                       "已閱讀 · 辦理說明" if self.knows(topic) else f"{subtitle}（選讀）", "網")
+                       tr('phone.article_options_01') if self.knows(topic) else tr('phone.article_options_02', subtitle=(subtitle)), "網")
                 for topic, (title, subtitle, _) in ARTICLES.items()
             ]
-            return PhoneView("瀏覽器", "校內系統與生活指南", "可直接進入校內線上系統，需要時再查閱下方辦理說明。",
+            return PhoneView(tr('phone.view_10'), tr('phone.view_119'), tr('phone.view_120'),
                              system_options + article_options)
         if page == "article":
             title, subtitle, body = ARTICLES[key]
             options = []
             if key == "english":
-                options.append(Option("填寫免修申請表", lambda: self.go("form"), "線上填寫後，仍須列印及正式交件"))
+                options.append(Option(tr('phone.view_121'), lambda: self.go("form"), tr('phone.view_122')))
             elif key == "card":
-                options.append(Option("進入校務資訊系統", lambda: self.go("card_system")))
+                options.append(Option(tr('phone.view_31'), lambda: self.go("card_system")))
             elif key == "repair":
-                options.append(Option("進入宿舍修繕系統", lambda: self.go("repair_home")))
+                options.append(Option(tr('phone.view_36'), lambda: self.go("repair_home")))
             return PhoneView(title, subtitle, body, options)
         if page == "form":
             if e.form_filed:
-                return PhoneView("英文免修申請表", "已送出線上資料", "申請資料已儲存。請取得成績單正本，再到圖書館影列印文件。\n\n正式受理前，仍須前往綜二 R206 出示全部文件。")
+                return PhoneView(tr('phone.view_123'), tr('phone.view_124'), tr('phone.view_125'))
             def submit_form():
                 msg = e.file_form(correct=self.exam == "ielts")
-                self.show_result("申請表", msg, help_topic=None if e.form_filed else "english")
-            return PhoneView("英文免修申請表", "校務服務 / 線上填寫",
-                             f"姓名：{PROTAGONIST.name}（{PROTAGONIST.gender}）\n系級：{PROTAGONIST.department_grade}\n學號：{PROTAGONIST.student_id}\n申請項目：英文免修\n檢定類型："+
-                             {None: "尚未選擇", "ielts": "IELTS 6.5", "toeic": "TOEIC 800"}[self.exam] +
-                             "\n（可於個人資料或瀏覽器「英文免修申請」確認資格）", [
+                self.show_result(tr('phone.submit_form_01'), msg, help_topic=None if e.form_filed else "english")
+            return PhoneView(tr('phone.view_123'), tr('phone.view_126'),
+                             tr('phone.view_127', name=(PROTAGONIST.name), gender=(PROTAGONIST.gender), department_grade=(PROTAGONIST.department_grade), student_id=(PROTAGONIST.student_id))+
+                             {None: tr('phone.view_87'), "ielts": tr('phone.ielts_score'), "toeic": tr('phone.toeic_score')}[self.exam] +
+                             tr('phone.view_128'), [
                 *p.arrange("exam", [
-                    Option("選擇 IELTS 6.5", lambda: self._exam("ielts")),
-                    Option("選擇 TOEIC 800", lambda: self._exam("toeic")),
+                    Option(tr('phone.view_129'), lambda: self._exam("ielts")),
+                    Option(tr('phone.view_130'), lambda: self._exam("toeic")),
                 ]),
-                Option("確認送出申請表", submit_form),
+                Option(tr('phone.view_131'), submit_form),
             ])
         if page == "notifications":
             unread = sum(not n.read for n in p.notifications)
             opts = []
             if unread:
-                opts.append(Option(f"全部標為已讀（{unread} 則）", self._mark_all_notifications_read, "一鍵清除所有未讀通知紅點", "讀"))
+                opts.append(Option(tr('phone.view_132', unread=(unread)), self._mark_all_notifications_read, tr('phone.view_133'), "讀"))
             opts.extend(
                 Option(n.title, lambda index=index: self._notification(index),
-                       ("已讀" if n.read else "未讀") + f" · 第 {n.time // 1440 + 1} 天 {n.time % 1440 // 60:02}:{n.time % 60:02}",
+                       (tr('phone.view_70') if n.read else tr('phone.view_71')) + tr('phone.view_134', value=(n.time // 1440 + 1), value_2=(n.time % 1440 // 60), value_3=(n.time % 60)),
                        "獎" if n.badge else "鈴", unread=not n.read)
                 for index, n in reversed(list(enumerate(p.notifications)))
             )
-            return PhoneView("通知", f"{unread} 則未讀 · 所有通知會持續保留" if unread else "所有通知均已讀", "選取通知查看內容。", opts)
+            return PhoneView(tr('phone.view_16'), tr('phone.view_135', unread=(unread)) if unread else tr('phone.view_136'), tr('phone.view_137'), opts)
         if page == "wait":
             unread = sum(not n.read for n in p.notifications)
             wait_options = [
-                Option("休息一小時", lambda: self._wait(60, "一小時"), "立即推進 60 分鐘遊戲時間"),
-                Option("休息三小時", lambda: self._wait(180, "三小時"), "立即推進 180 分鐘遊戲時間"),
+                Option(tr('phone.wait_options_01'), lambda: self._wait(60, tr('phone.wait_01')), tr('phone.wait_options_02')),
+                Option(tr('phone.wait_options_03'), lambda: self._wait(180, tr('phone.wait_options_04')), tr('phone.wait_options_05')),
             ]
             if p.card.paid and not p.card.ready:
                 def until_card():
                     before = len(p.notifications)
                     p.advance(max(0, p.card.ready_at - p.minutes))
                     new_notes = p.notifications[before:]
-                    extra = f"（收到 {len(new_notes)} 則新通知）" if new_notes else ""
-                    self.wait_feedback = f"已到領卡時間（{p.time_label}），請帶繳費收據到駐警隊發卡中心。{extra}"
-                wait_options.append(Option("等到新學生證製作完成", until_card, "前往下一個工作日下午 13:00"))
+                    extra = tr('phone.extra_01', value=(len(new_notes))) if new_notes else ""
+                    self.wait_feedback = tr('phone.self_wait_feedback_03', time_label=(p.time_label), extra=(extra))
+                wait_options.append(Option(tr('phone.view_138'), until_card, tr('phone.view_139')))
             if unread:
-                wait_options.append(Option(f"查看未讀通知（{unread} 則）", lambda: self.go("notifications"), "立即查看剛收到的通知", "鈴"))
-            base_body = "寄件、製卡、教師回信與加簽審核需要遊戲內時間。你可以先處理其他待辦，或在這裡推進時間。"
-            body = f"{self.wait_feedback}\n\n{base_body}" if self.wait_feedback else (
-                f"{base_body}\n\n尚未確認送出的操作，會保留目前進度。"
+                wait_options.append(Option(tr('phone.view_140', unread=(unread)), lambda: self.go("notifications"), tr('phone.view_141'), "鈴"))
+            base_body = tr('phone.base_body_01')
+            body = tr('phone.format_01', wait_feedback=(self.wait_feedback), base_body=(base_body)) if self.wait_feedback else (
+                tr('phone.body_05', base_body=(base_body))
             )
-            return PhoneView("休息與等待", p.time_label, body, wait_options)
+            return PhoneView(tr('phone.view_18'), p.time_label, body, wait_options)
         if page == "guide":
-            return PhoneView("操作說明", "基本操作與遊戲機制",
-                             "【移動與視角】\n"
-                             "WASD / 方向鍵：移動角色\n"
-                             "空白鍵：移動中朝移動方向使出閃身步，靜止且附近沒有互動對象時左右交替閃身\n"
-                             "M：開啟地圖並停下角色。滾輪縮放，方向鍵或滑鼠左鍵拖曳平移，M 或 Esc 關閉。\n\n"
-                             "【oloo 滑板車】\n"
-                             "在薄荷綠站牌旁停下，按空白鍵免費借車。只有道路或小徑能按 F 上車，騎到路外會逐漸降到步行速度。放開方向鍵滑行，按住空白鍵煞車。\n"
-                             "站外按 F 下車保留，靠近後按 F 再騎，或按空白鍵牽車、放手。保留車可能被風吹走，校園內按 G 導航到保留車或最近的站，再按一次取消。\n"
-                             "騎車和牽車都不能走階梯。騎車時不能閃身或進門。牽車進門會把車停在外面。到站按 F 下車或牽車按空白鍵還車。\n\n"
-                             "【互動與出示物品】\n"
-                             "停下後按空白鍵可與門、櫃檯、機器互動\n"
-                             "B：開啟道具欄，A/D 選物品後按空白鍵出示或交付\n\n"
-                             "【手機、個人資料與時間】\n"
-                             "T：開啟／收起手機。首頁用 WASD 或方向鍵選圖示，在每排最左側按 A 或 ← 收起。\n"
-                             "空白／Enter 確認。App 內用 W/S 選擇，A／←／Esc 返回，底部橫條回首頁。\n"
-                             "P：開啟主角個人資料卡（姓名、學號、系級、學校與宿舍地址）\n"
-                             "H：隨時開啟全螢幕操作指南\n"
-                             "所有已開始的任務可同時進行，遊戲會自動存檔。")
+            return PhoneView(tr('phone.view_20'), tr('phone.view_142'),
+                             tr('phone.view_143'))
         if page == "result":
             options = []
             if self.result_help in ARTICLES:
                 topic = self.result_help
-                options.append(Option("查看相關辦理說明", lambda topic=topic: self.go("article", topic), ARTICLES[topic][0]))
-            options.append(Option("返回", self.back))
+                options.append(Option(tr('phone.view_144'), lambda topic=topic: self.go("article", topic), ARTICLES[topic][0]))
+            options.append(Option(tr('phone.view_145'), self.back))
             return PhoneView(self.result[0], "", self.result[1], options)
-        raise ValueError(f"未知的手機頁面：{page}")
+        raise ValueError(tr('phone.view_146', page=(page)))

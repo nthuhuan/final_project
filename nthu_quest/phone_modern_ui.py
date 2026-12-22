@@ -1,4 +1,5 @@
 """Modern Phone UI renderers for Messenger-style Chat and Gmail-style Email views."""
+from .strings import tr, label as display_name
 import math
 import pygame
 
@@ -10,10 +11,10 @@ from .profile import PROTAGONIST
 from .text_input import TextField, set_ime_input_rect as _set_ime_rect
 
 ROOM_META = {
-    "roommates": ("禮齋 103 室友群", "室", "3 位成員 · 宿舍群組"),
-    "senior": ("直屬學長", "學", "校園生活交流"),
-    "family": ("家人", "家", "線上 · 隨時可傳訊"),
-    "campus_group": ("系上新生通知群", "群", "開學週公告"),
+    "roommates": (tr('phone_modern_ui.room_meta_01'), "室", tr('phone_modern_ui.room_meta_02')),
+    "senior": ("直屬學長", "學", tr('phone_modern_ui.room_meta_03')),
+    "family": ("家人", "家", tr('phone_modern_ui.room_meta_04')),
+    "campus_group": (tr('phone_modern_ui.room_meta_05'), "群", tr('phone_modern_ui.room_meta_06')),
 }
 
 SPEAKER_AVATARS = {"室友阿翰": "翰", "室友小凱": "凱", "直屬學長": "學", "家人": "家", "系學會幹部": "系"}
@@ -308,8 +309,8 @@ class ModernPhoneController:
     # ------------------------------------------------------------------
     def _draw_chat_list(self, screen, inner, phone, progress, t):
         self._draw_status_bar(screen, inner, progress, t)
-        subtitle = phone.llm_notice or ("AI 自由對話已啟用" if phone.llm_enabled else "校園聯絡人")
-        top = self._draw_app_header(screen, inner, "通訊", subtitle, t, avatar="訊")
+        subtitle = phone.llm_notice or (tr('phone_modern_ui.subtitle_01') if phone.llm_enabled else tr('phone_modern_ui.subtitle_02'))
+        top = self._draw_app_header(screen, inner, tr('phone_modern_ui.top_01'), subtitle, t, avatar="訊")
         rooms = tuple(ROOM_META)
         y = top + 10
         gap = 8
@@ -327,7 +328,7 @@ class ModernPhoneController:
             lines = [(option.label, 16, INK)]
             if row_h >= 75:
                 lines.append((role_sub, 11, MUTED))
-            lines.append(("輸入中…" if busy else option.detail, 13, "#137572" if busy else MUTED))
+            lines.append((tr('phone_modern_ui.draw_chat_list_01') if busy else option.detail, 13, "#137572" if busy else MUTED))
             pitch = 22 if row_h >= 75 else 21
             line_y = card.centery - pitch * (len(lines) - 1) // 2
             for label, size, color in lines:
@@ -335,7 +336,7 @@ class ModernPhoneController:
                 screen.blit(image, image.get_rect(midleft=(tx, line_y)))
                 line_y += pitch
 
-        footer = "W/S 或點擊選擇 · 空白/Enter 確認 · A/Esc 返回"
+        footer = tr('phone_modern_ui.footer_01')
         t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
         self._home_bar = draw_home_indicator(
             screen, inner, clickable=True,
@@ -374,7 +375,7 @@ class ModernPhoneController:
         busy = phone._room_busy(room)
         top = self._draw_app_header(
             screen, inner, title,
-            phone.llm_notice or ("對方正在輸入中…" if busy else subtitle),
+            phone.llm_notice or (tr('phone_modern_ui.top_02') if busy else subtitle),
             t, avatar=icon_ch,
         )
 
@@ -517,7 +518,7 @@ class ModernPhoneController:
             input_font = t.font(14)
             self._chat_input_rect = inner_input
             self._chat_input_font = input_font
-            placeholder = "等待對方回覆…" if busy else ("輸入訊息… (Enter 送出)" if self.chat_input_focused else "點此或按空白鍵輸入訊息…")
+            placeholder = tr('phone_modern_ui.placeholder_01') if busy else (tr('phone_modern_ui.placeholder_02') if self.chat_input_focused else tr('phone_modern_ui.placeholder_03'))
             caret = self.chat_field.render(
                 screen, inner_input, input_font,
                 active=self.chat_input_focused,
@@ -531,15 +532,15 @@ class ModernPhoneController:
             can_send = bool(self.chat_field.text.strip()) and not busy
             send_bg = ("#176343" if self._is_hovered(send_btn) else "#15746f") if can_send else "#738b9e"
             panel_fn(screen, send_btn, send_bg, None, 16)
-            s_img = t.image("送出", 13, "#ffffff")
+            s_img = t.image(tr('phone_modern_ui.s_img_01'), 13, "#ffffff")
             screen.blit(s_img, s_img.get_rect(center=send_btn.center))
 
         if llm_mode and self.chat_input_focused:
-            footer = "Enter 送出 · Shift+Enter 換行 · Esc 離開輸入"
+            footer = tr('phone_modern_ui.footer_02')
         elif llm_mode:
-            footer = "空白/Enter 確認 · W/S 選快捷 · A/Esc 返回"
+            footer = tr('phone_modern_ui.footer_03')
         else:
-            footer = "滾輪捲動 · W/S 選擇 · 空白/Enter 送出 · A/Esc 返回"
+            footer = tr('phone_modern_ui.footer_04')
         t.draw(screen, t.fit(footer, inner.w - 24, 11), (inner.x + 14, inner.bottom - 29), 11, MUTED)
         self._home_bar = draw_home_indicator(
             screen, inner, clickable=True,
@@ -554,8 +555,8 @@ class ModernPhoneController:
         enrollment = progress.enrollment
         unread = sum(not r.read for r in enrollment.replies)
         top = self._draw_app_header(
-            screen, inner, "NTHU Mail",
-            f"{unread} 封未讀回信" if unread else "中文課加簽往來信箱",
+            screen, inner, tr('phone_modern_ui.email_app_title'),
+            tr('phone_modern_ui.top_03', unread=(unread)) if unread else tr('phone_modern_ui.top_04'),
             t, avatar="郵",
         )
 
@@ -579,7 +580,7 @@ class ModernPhoneController:
             provided = getattr(enrollment, "provided_info", set())
             for item in all_items:
                 done = item in provided
-                txt = item
+                txt = display_name(item)
                 w = t.font(11).size(txt)[0] + (20 if done else 14)
                 chip = pygame.Rect(cx, cy, w, 19)
                 panel_fn(screen, chip, "#d8efe0" if done else "#eef2ea", None, 9)
@@ -629,14 +630,14 @@ class ModernPhoneController:
             badge = pygame.Rect(inner.x + 12, inner.bottom - 54, inner.w - 24, 20)
             self._list_overflow_badge = badge
             if self._list_hidden_above and self._list_hidden_below:
-                cue = f"▲ 上方 {self._list_hidden_above} 項 · ▼ 下方還有 {self._list_hidden_below} 項 ({phone.index + 1}/{len(options)})"
+                cue = tr('phone_modern_ui.cue_01', _list_hidden_above=(self._list_hidden_above), _list_hidden_below=(self._list_hidden_below), value=(phone.index + 1), value_2=(len(options)))
             elif self._list_hidden_below:
-                cue = f"▼ 下方還有 {self._list_hidden_below} 項 · 滾輪 / 點擊往下 ({phone.index + 1}/{len(options)})"
+                cue = tr('phone_modern_ui.cue_02', _list_hidden_below=(self._list_hidden_below), value=(phone.index + 1), value_2=(len(options)))
             else:
-                cue = f"▲ 上方還有 {self._list_hidden_above} 項 · 滾輪 / 點擊往上 ({phone.index + 1}/{len(options)})"
+                cue = tr('phone_modern_ui.cue_03', _list_hidden_above=(self._list_hidden_above), value=(phone.index + 1), value_2=(len(options)))
             phone_art.scroll_hint(screen, badge, t, cue, self._is_hovered(badge), size=11)
 
-        t.draw(screen, t.fit("W/S 或點擊選擇 · 空白/Enter 確認 · A/Esc 返回", inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
+        t.draw(screen, t.fit(tr('phone_modern_ui.footer_01'), inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
         self._home_bar = draw_home_indicator(
             screen, inner, clickable=True,
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),
@@ -644,7 +645,7 @@ class ModernPhoneController:
 
     def _draw_mail_list(self, screen, inner, phone, progress, t, panel_fn, *, is_inbox):
         self._draw_status_bar(screen, inner, progress, t)
-        title = "收件匣 · 教授回覆" if is_inbox else "寄件備份"
+        title = tr('phone_modern_ui.title_01') if is_inbox else tr('phone_modern_ui.title_02')
         top = self._draw_app_header(
             screen, inner, title, TEACHER, t,
             avatar="教" if is_inbox else "我",
@@ -683,11 +684,11 @@ class ModernPhoneController:
                     tx = card.x + 52
                     tw = max(80, card.right - tx - 24)
                     subject_line = (
-                        "Re: 中文課加簽 — 同意加簽" if verdict == "approved"
-                        else "Re: 中文課加簽" if verdict == "impolite"
-                        else "Re: 中文課加簽 — 請補充資訊"
+                        tr('phone_modern_ui.subject_line_01') if verdict == "approved"
+                        else tr('phone_modern_ui.subject_line_02') if verdict == "impolite"
+                        else tr('phone_modern_ui.subject_line_03')
                     )
-                    ts = f"第{record.time // 1440 + 1}天 {record.time % 1440 // 60:02}:{record.time % 60:02}"
+                    ts = tr('phone_modern_ui.ts_01', value=(record.time // 1440 + 1), value_2=(record.time % 1440 // 60), value_3=(record.time % 60))
                     t.draw(screen, t.fit(TEACHER, tw - 66, 13), (tx, card.y + 8), 13, INK)
                     ts_img = t.image(ts, 11, MUTED)
                     screen.blit(ts_img, ts_img.get_rect(topright=(card.right - 24, card.y + 9)))
@@ -698,8 +699,8 @@ class ModernPhoneController:
                     self._draw_avatar(screen, (card.x + 26, card.centery), 36, "我")
                     tx = card.x + 52
                     tw = max(80, card.right - tx - 14)
-                    ts = f"第{record.time // 1440 + 1}天 {record.time % 1440 // 60:02}:{record.time % 60:02}"
-                    t.draw(screen, t.fit(f"寄給：{TEACHER}", tw - 66, 13), (tx, card.y + 8), 13, INK)
+                    ts = tr('phone_modern_ui.ts_01', value=(record.time // 1440 + 1), value_2=(record.time % 1440 // 60), value_3=(record.time % 60))
+                    t.draw(screen, t.fit(tr('phone_modern_ui.draw_mail_list_01', TEACHER=(TEACHER)), tw - 66, 13), (tx, card.y + 8), 13, INK)
                     ts_img = t.image(ts, 11, MUTED)
                     screen.blit(ts_img, ts_img.get_rect(topright=(card.right - 12, card.y + 9)))
                     t.draw(screen, t.fit(record.draft.text("subject"), tw, 14), (tx, card.y + 28), 14, "#245443")
@@ -716,14 +717,14 @@ class ModernPhoneController:
                 badge = pygame.Rect(inner.x + 12, inner.bottom - 54, inner.w - 24, 20)
                 self._list_overflow_badge = badge
                 if self._list_hidden_above and self._list_hidden_below:
-                    cue = f"▲ 上方 {self._list_hidden_above} 封 · ▼ 下方還有 {self._list_hidden_below} 封 ({phone.index + 1}/{len(items)})"
+                    cue = tr('phone_modern_ui.cue_04', _list_hidden_above=(self._list_hidden_above), _list_hidden_below=(self._list_hidden_below), value=(phone.index + 1), value_2=(len(items)))
                 elif self._list_hidden_below:
-                    cue = f"▼ 下方還有 {self._list_hidden_below} 封 · 滾輪 / 點擊往下 ({phone.index + 1}/{len(items)})"
+                    cue = tr('phone_modern_ui.cue_05', _list_hidden_below=(self._list_hidden_below), value=(phone.index + 1), value_2=(len(items)))
                 else:
-                    cue = f"▲ 上方還有 {self._list_hidden_above} 封 · 滾輪 / 點擊往上 ({phone.index + 1}/{len(items)})"
+                    cue = tr('phone_modern_ui.cue_06', _list_hidden_above=(self._list_hidden_above), value=(phone.index + 1), value_2=(len(items)))
                 phone_art.scroll_hint(screen, badge, t, cue, self._is_hovered(badge), size=11)
 
-        t.draw(screen, t.fit("W/S 或點擊閱讀 · 空白/Enter 確認 · A/Esc 返回", inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
+        t.draw(screen, t.fit(tr('phone_modern_ui.draw_mail_list_02'), inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
         self._home_bar = draw_home_indicator(
             screen, inner, clickable=True,
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),
@@ -739,25 +740,25 @@ class ModernPhoneController:
             reply = enrollment.replies[index]
             verdict = getattr(reply, "verdict", "") or ("approved" if reply.approved else "incomplete")
             badge_label, badge_bg, badge_fg = {
-                "approved": ("已同意加簽", "#d8efe0", "#1d6b4b"),
-                "impolite": ("態度遭拒", "#fbe2de", "#a83226"),
-                "incomplete": ("需補充資訊", "#fdf0d5", "#945f12"),
-            }.get(verdict, ("回信", "#e7ece6", INK))
-            sender = f"{TEACHER} <chinese@nthu.edu.tw>"
+                "approved": (tr('phone_modern_ui.badge_label_badge_bg_badge_fg_01'), "#d8efe0", "#1d6b4b"),
+                "impolite": (tr('phone_modern_ui.badge_label_badge_bg_badge_fg_02'), "#fbe2de", "#a83226"),
+                "incomplete": (tr('phone_modern_ui.badge_label_badge_bg_badge_fg_03'), "#fdf0d5", "#945f12"),
+            }.get(verdict, (tr('phone_modern_ui.badge_label_badge_bg_badge_fg_04'), "#e7ece6", INK))
+            sender = tr('phone_modern_ui.format_01', TEACHER=(TEACHER))
             recipient = PROTAGONIST.email_sender
-            ts = f"第 {reply.time // 1440 + 1} 天 {reply.time % 1440 // 60:02}:{reply.time % 60:02}"
-            subject = "Re: 中文課加簽申請"
+            ts = tr('phone_modern_ui.ts_02', value=(reply.time // 1440 + 1), value_2=(reply.time % 1440 // 60), value_3=(reply.time % 60))
+            subject = tr('phone_modern_ui.subject_01')
             body_text = reply.body
-            top = self._draw_app_header(screen, inner, "閱讀郵件", "收件匣", t)
+            top = self._draw_app_header(screen, inner, tr('phone_modern_ui.top_05'), tr('phone_modern_ui.top_06'), t)
         else:
             sent = enrollment.sent[index]
-            badge_label, badge_bg, badge_fg = ("已寄出", "#e4efe8", "#235c47")
+            badge_label, badge_bg, badge_fg = (tr('phone_modern_ui.badge_label_badge_bg_badge_fg_05'), "#e4efe8", "#235c47")
             sender = PROTAGONIST.email_sender
-            recipient = f"{TEACHER} <chinese@nthu.edu.tw>"
-            ts = f"第 {sent.time // 1440 + 1} 天 {sent.time % 1440 // 60:02}:{sent.time % 60:02}"
+            recipient = tr('phone_modern_ui.format_02', TEACHER=(TEACHER))
+            ts = tr('phone_modern_ui.ts_02', value=(sent.time // 1440 + 1), value_2=(sent.time % 1440 // 60), value_3=(sent.time % 60))
             subject = sent.draft.text("subject")
             body_text = sent.draft.free_body.strip() if sent.draft.is_freeform else sent.draft.render()
-            top = self._draw_app_header(screen, inner, "已寄出的郵件", "寄件備份", t)
+            top = self._draw_app_header(screen, inner, tr('phone_modern_ui.top_07'), tr('phone_modern_ui.title_02'), t)
 
         options = view.options
         btn_h = 40
@@ -775,8 +776,8 @@ class ModernPhoneController:
 
         # Sender metadata block
         meta_y = card.y + 38
-        t.draw(screen, t.fit(f"寄件者：{sender}", card.w - 24, 12), (card.x + 12, meta_y), 12, "#355447")
-        t.draw(screen, t.fit(f"收件者：{recipient}  ·  {ts}", card.w - 24, 11), (card.x + 12, meta_y + 18), 11, MUTED)
+        t.draw(screen, t.fit(tr('phone_modern_ui.draw_mail_reader_01', sender=(sender)), card.w - 24, 12), (card.x + 12, meta_y), 12, "#355447")
+        t.draw(screen, t.fit(tr('phone_modern_ui.draw_mail_reader_02', recipient=(recipient), ts=(ts)), card.w - 24, 11), (card.x + 12, meta_y + 18), 11, MUTED)
         div_y = meta_y + 40
         pygame.draw.line(screen, "#e4ebe3", (card.x + 12, div_y), (card.right - 12, div_y), 1)
 
@@ -813,7 +814,7 @@ class ModernPhoneController:
                 img = t.image(t.fit(opt.label, btn.w - 24, 14), 14, INK)
                 screen.blit(img, img.get_rect(center=btn.center))
 
-        t.draw(screen, t.fit("滾輪捲文 · 空白/Enter 確認 · A/Esc 返回", inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
+        t.draw(screen, t.fit(tr('phone_modern_ui.draw_mail_reader_03'), inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, MUTED)
         self._home_bar = draw_home_indicator(
             screen, inner, clickable=True,
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),

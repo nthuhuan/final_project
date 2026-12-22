@@ -1,4 +1,5 @@
 """Non-blocking OpenAI API client and campus-aware prompt builders."""
+from .strings import tr
 import json
 import queue
 import re
@@ -154,7 +155,7 @@ def build_progress_context(progress):
 def _extract_json(text):
     raw = str(text or "").strip()
     if not raw:
-        raise ValueError("模型未回傳內容。")
+        raise ValueError(tr('llm.extract_json_01'))
     try:
         return json.loads(raw)
     except ValueError:
@@ -162,14 +163,14 @@ def _extract_json(text):
     match = re.search(r"\{[\s\S]*\}", raw)
     if match:
         return json.loads(match.group(0))
-    raise ValueError("無法解析模型回傳的 JSON 格式。")
+    raise ValueError(tr('llm.extract_json_02'))
 
 
 def call_openai_chat(api_key, model, messages, *, json_mode=True, timeout=DEFAULT_TIMEOUT, url=OPENAI_CHAT_URL):
     """Blocking HTTPS call to OpenAI Chat Completions API using stdlib urllib."""
     key = str(api_key or "").strip()
     if not key:
-        raise ValueError("尚未設定 OpenAI API Key。")
+        raise ValueError(tr('llm.call_openai_chat_01'))
     payload = {
         "model": str(model or "gpt-4o-mini").strip() or "gpt-4o-mini",
         "messages": messages,
@@ -199,23 +200,23 @@ def call_openai_chat(api_key, model, messages, *, json_mode=True, timeout=DEFAUL
         except Exception:
             detail = ""
         if err.code == 401:
-            raise RuntimeError("API Key 無效或未授權（401），請檢查設定。") from err
+            raise RuntimeError(tr('llm.call_openai_chat_02')) from err
         if err.code == 404 or error_code == "model_not_found":
-            raise RuntimeError("找不到模型或沒有使用權限，請在設定更換模型後重試。") from err
+            raise RuntimeError(tr('llm.call_openai_chat_03')) from err
         if err.code == 429:
-            raise RuntimeError("API 額度不足或請求過於頻繁（429）。") from err
-        raise RuntimeError(f"OpenAI API 錯誤（HTTP {err.code}）{('：' + detail) if detail else ''}") from err
+            raise RuntimeError(tr('llm.call_openai_chat_04')) from err
+        raise RuntimeError(tr('llm.call_openai_chat_05', code=(err.code), value=(('：' + detail) if detail else ''))) from err
     except urllib.error.URLError as err:
-        raise RuntimeError(f"無法連線到 OpenAI API：{err.reason}") from err
+        raise RuntimeError(tr('llm.call_openai_chat_06', reason=(err.reason))) from err
     except TimeoutError as err:
-        raise RuntimeError("連線逾時，請稍後再試。") from err
+        raise RuntimeError(tr('llm.call_openai_chat_07')) from err
 
     choices = data.get("choices") or []
     if not choices:
-        raise RuntimeError("OpenAI 未回傳任何回覆。")
+        raise RuntimeError(tr('llm.call_openai_chat_08'))
     content = choices[0].get("message", {}).get("content", "")
     if not content:
-        raise RuntimeError("OpenAI 回覆內容為空。")
+        raise RuntimeError(tr('llm.call_openai_chat_09'))
     return str(content)
 
 
@@ -237,13 +238,13 @@ def parse_chat_response(room, raw_text):
     valid_speakers = persona["speakers"]
     data = _extract_json(raw_text)
     if not isinstance(data, dict):
-        raise ValueError("模型回覆格式不正確。")
+        raise ValueError(tr('llm.parse_chat_response_01'))
     speaker = str(data.get("speaker", "")).strip()
     if speaker not in valid_speakers:
         speaker = valid_speakers[0]
     reply = str(data.get("reply", "")).strip()
     if not reply:
-        raise ValueError("模型回覆內容為空。")
+        raise ValueError(tr('llm.parse_chat_response_02'))
     action = str(data.get("action", "none")).strip() if room == "family" else "none"
     if action not in {"none", "greet", "request_original", "send_address", "request_original_and_address"}:
         action = "none"
@@ -277,7 +278,7 @@ def build_email_review_messages(subject, body, context_summary, *, already_provi
 def parse_email_review_response(raw_text, *, already_provided=()):
     data = _extract_json(raw_text)
     if not isinstance(data, dict):
-        raise ValueError("模型評審回覆格式不正確。")
+        raise ValueError(tr('llm.parse_email_review_response_01'))
 
     raw_verdict = str(data.get("verdict", "")).strip().lower()
     if raw_verdict not in ("approved", "incomplete", "impolite"):
@@ -312,8 +313,7 @@ def parse_email_review_response(raw_text, *, already_provided=()):
             missing = ()
             if not reply or raw_verdict == "incomplete":
                 reply = (
-                    "同學你好，謝謝你補齊所有資料。我同意你加簽中文課，"
-                    "請再到加簽系統選擇「中文」，填寫理由並正式送出，審核通過後記得確認課表。"
+                    tr('llm.reply_01')
                 )
         else:
             verdict = "incomplete"
@@ -321,8 +321,7 @@ def parse_email_review_response(raw_text, *, already_provided=()):
             missing = remaining
             if not reply or raw_verdict == "approved":
                 reply = (
-                    f"同學你好，謝謝來信！目前還缺少以下資訊：{'、'.join(remaining)}，"
-                    "再麻煩回信補充這些漏掉的項目即可，已經提供過的資料不用重寫。"
+                    tr('llm.reply_02', value=('、'.join(remaining)))
                 )
     else:
         approved = (raw_verdict == "approved")
@@ -335,9 +334,9 @@ def parse_email_review_response(raw_text, *, already_provided=()):
             missing = filtered_missing or tuple(f for f in ENROLLMENT_INFO_FIELDS if f not in already)
         if not reply:
             if approved:
-                reply = "同學你好，謝謝你來信說明。我同意你加簽中文課，請再到加簽系統送出正式申請並確認課表。"
+                reply = tr('llm.reply_03')
             else:
-                reply = f"同學你好，請再補充以下缺少的資訊：{'、'.join(missing)}（已經提供過的資料不用重複寫）。"
+                reply = tr('llm.reply_04', value=('、'.join(missing)))
 
     return {
         "verdict": verdict,
@@ -392,7 +391,7 @@ class LLMManager:
                 api_key,
                 model,
                 [
-                    {"role": "system", "content": '請只回傳 JSON：{"ok": true}'},
+                    {"role": "system", "content": tr('llm.raw_01')},
                     {"role": "user", "content": "ping"},
                 ],
                 json_mode=True,
@@ -400,8 +399,8 @@ class LLMManager:
             )
             result = _extract_json(raw)
             if not isinstance(result, dict) or result.get("ok") is not True:
-                raise ValueError("模型未正確回應測試，請確認模型支援 JSON 回覆。")
-            return f"連線成功（模型：{model}）"
+                raise ValueError(tr('llm.worker_01'))
+            return tr('llm.worker_02', model=(model))
 
         def finish(value, error):
             self.testing_connection = False
