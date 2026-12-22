@@ -11,15 +11,31 @@ import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
 from .building_styles import BUILDING_STYLES, UNKNOWN_BUILDING
+from .che_art import che_props
+from .cheng_dorm_art import cheng_dorm_props
 from .delta_art import delta_props
+from .fengyun_art import fengyun_props
+from .foodcourt_art import foodcourt_props
 from .general_23_art import general_props
 from .general_4_art import general_4_props
+from .gymnasium_art import gymnasium_props
+from .hsin_dorm_art import hsin_dorm_props
+from .hong_dorm_art import hong_dorm_props
+from .hua_dorm_art import hua_dorm_props
 from .humanities_art import humanities_props
 from .li_dorm_art import li_dorm_props
 from .liu_art import liu_props
 from .macronix_art import macronix_props
 from .physics_art import physics_props
+from .qing_dorm_art import qing_dorm_props
+from .ren_dorm_art import ren_dorm_props
+from .shi_dorm_art import shi_dorm_props
+from .shuimu_art import shuimu_props
+from .swimming_pool_art import swimming_pool_props
+from .table_tennis_art import table_tennis_props
 from .xin_dorm_art import xin_dorm_props
+from .xue_dorm_art import xue_dorm_props
+from .yi_dorm_art import yi_dorm_props
 
 
 WALLS = {
@@ -458,6 +474,18 @@ def building_props(shape):
         props = delta_props(shape, rings)
         if props:
             return props
+    if shape.name == "小吃部":
+        props = foodcourt_props(shape, rings)
+        if props:
+            return props
+    if shape.name == "體育館":
+        props = gymnasium_props(shape, rings)
+        if props:
+            return props
+    if shape.name == "游泳池":
+        props = swimming_pool_props(shape, rings)
+        if props:
+            return props
     if shape.name == "人文社會學院":
         props = humanities_props(shape, rings)
         if props:
@@ -470,6 +498,10 @@ def building_props(shape):
         props = physics_props(shape, rings)
         if props:
             return props
+    if shape.name == "風雲樓":
+        props = fengyun_props(shape, rings)
+        if props:
+            return props
     profile = BUILDING_STYLES.get(shape.name, UNKNOWN_BUILDING)
     if shape.name in ("第二綜合大樓", "第三綜合大樓"):
         mask = _native_mask(shape.mask)
@@ -479,6 +511,22 @@ def building_props(shape):
     origin = pygame.Vector2(shape.bounds.topleft)*ART_SCALE
     props = []
     mask = _native_mask(shape.mask)
+    if shape.name == "桌球館":
+        props = table_tennis_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "誠齋":
+        props = cheng_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name in ("實齋", "實齋交誼廳"):
+        props = shi_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "義齋":
+        props = yi_dorm_props(shape, rings, mask)
+        if props:
+            return props
     if shape.name == "第四綜合大樓":
         props = general_4_props(shape, mask)
         if props:
@@ -487,7 +535,39 @@ def building_props(shape):
         props = macronix_props(shape, mask)
         if props:
             return props
+    if shape.name == "學齋":
+        props = xue_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "新齋":
+        props = hsin_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "清齋":
+        props = qing_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "鴻齋":
+        props = hong_dorm_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "化工館":
+        props = che_props(shape, rings, mask)
+        if props:
+            return props
+    if shape.name == "華齋":
+        props = hua_dorm_props(shape, rings, mask)
+        if props:
+            return props
     roof = _roof(mask, rings, profile, shape.id)
+    if shape.name == "仁齋":
+        props = ren_dorm_props(shape, rings, mask, roof)
+        if props:
+            return props
+    if shape.name == "水木生活中心":
+        props = shuimu_props(shape, mask, roof)
+        if props:
+            return props
     if shape.name == "信齋":
         props = xin_dorm_props(shape, rings, mask, roof)
         if props:
