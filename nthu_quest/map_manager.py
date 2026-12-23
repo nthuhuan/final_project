@@ -19,14 +19,14 @@ SCALE = 0.25
 # This selects layers only; their paint order comes from the SVG document.
 MAP_LAYERS = frozenset({
     "打造未來的清華", "階梯", "小徑", "樹木", "停車位", "特別渲染",
-    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹", "ATM",
+    "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹", "龍柏", "ATM",
 })
 CONSTRUCTION = "打造未來的清華"
 BARRIERS = "圍欄障壁"
 BRIDGE_PATH = "path149"
 BRIDGE_RAILS = frozenset({"path150", "path151"})
 WALKWAYS = {"階梯", "小徑", "road"}
-OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "ATM"}
+OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "龍柏", "ATM"}
 SHAPES = {
     "rect": Rect, "circle": Circle, "ellipse": Ellipse,
     "line": SimpleLine, "polygon": Polygon, "polyline": Polyline,

@@ -82,20 +82,22 @@ class PixelRendererTests(unittest.TestCase):
             ("樹木", '<circle id="tree" cx="160" cy="240" r="40"/>'),
             ("櫻花樹", '<circle id="cherry" cx="320" cy="240" r="40"/>'),
             ("梅樹", '<circle id="plum" cx="480" cy="240" r="40"/>'),
+            ("龍柏", '<circle id="juniper" cx="600" cy="240" r="40"/>'),
             ("road", '<rect x="80" y="232" width="560" height="16"/>'),
             ("打造未來的清華", '<rect x="300" y="220" width="40" height="40"/>'),
             ("圍欄障壁", '<path d="M400 220 V260" fill="none" stroke="black" stroke-width="4"/>'),
         ])
-        self.assertEqual([campus.layer_counts[k] for k in ("樹木", "櫻花樹", "梅樹")], [1, 1, 1])
-        for x in (40, 80, 120):
+        self.assertEqual([campus.layer_counts[k] for k in ("樹木", "櫻花樹", "梅樹", "龍柏")], [1, 1, 1, 1])
+        for x in (40, 80, 120, 150):
             self.assertFalse(campus.can_stand((x, 67), radius=0))
         self.assertTrue(campus.can_stand((40, 60), radius=0))
         self.assertTrue(campus.can_stand((120, 60), radius=0))
+        self.assertTrue(campus.can_stand((150, 60), radius=0))
         self.assertFalse(campus.can_stand((80, 60), radius=0))
         self.assertFalse(campus.can_stand((100, 60), radius=0))
         renderer = CampusRenderer(campus)
-        self.assertEqual({p.kind for p in renderer.props if p.kind in ("樹木", "櫻花樹", "梅樹")},
-                         {"樹木", "櫻花樹", "梅樹"})
+        self.assertEqual({p.kind for p in renderer.props if p.kind in ("樹木", "櫻花樹", "梅樹", "龍柏")},
+                         {"樹木", "櫻花樹", "梅樹", "龍柏"})
 
     def test_lawn_does_not_generate_trees_or_change_traversal(self):
         campus = self.scene([("草皮", '<rect id="lawn" x="20" y="20" width="740" height="740"/>')])

@@ -191,7 +191,7 @@ python -m venv .venv
 | 圖層／物件 | 像素表現 |
 | --- | --- |
 | terrain 未另標示的地面 | 小尺寸灰米色像素地磚以約 14 度的輕微斜向交錯鋪設，以有限色階、短段亮邊、缺角與成簇磨耗表現石材，保留低對比細磚縫 |
-| 樹木、櫻花樹、梅樹 | 闊葉樹以大葉團、冷暖綠色變體及少量暖色新芽區分相鄰樹冠；櫻花樹為粉色花冠，梅樹為疏朗枝幹與白色梅花 |
+| 樹木、櫻花樹、梅樹、龍柏 | 闊葉樹以大葉團、冷暖綠色變體及少量暖色新芽區分相鄰樹冠；櫻花樹為粉色花冠，梅樹為疏朗枝幹與白色梅花；龍柏為深綠色、枝團上竄的錐形樹冠與彎曲叢生的樹幹 |
 | 草皮 | 灰綠色短草間透出細碎的淺褐色泥土，不額外生成樹木 |
 | road | 深灰柏油、碎石與磨耗細節 |
 | 小徑 | 灰色柏油與零星土色紋理，不加黃色外框；與道路接合處漸變為道路材質。棧道、棧橋的木板依步道方向橫跨鋪設，彎折處跟著轉向，板縫沿路程連續排列 |
@@ -275,7 +275,7 @@ python -m venv .venv
 
 ## 地圖編輯與碰撞
 
-`map_manager.py` 載入 **打造未來的清華、階梯、小徑、樹木、櫻花樹、梅樹、停車位、特別渲染、buildings、road、草皮、water、山壁、terrain、圍欄障壁、ATM** 十六種校園美術圖層，另讀取「互動點」圖層作為進出範圍，不改變原本通行規則。ATM 物件以 Inkscape 名稱識別，目前的「郵局」物件作為領錢任務地標，保留 SVG 的位置與變換。一般樹 396 棵、櫻花樹 60 棵、梅樹 43 棵沿用目前 SVG 的位置與分類；樹種由圖層名稱識別，不以編輯用填色推測。resources 的大型描圖 PNG、站點及未配對的其他建物互動點不加入遊戲互動。
+`map_manager.py` 載入 **打造未來的清華、階梯、小徑、樹木、櫻花樹、梅樹、龍柏、停車位、特別渲染、buildings、road、草皮、water、山壁、terrain、圍欄障壁、ATM** 十七種校園美術圖層，另讀取「互動點」圖層作為進出範圍，不改變原本通行規則。ATM 物件以 Inkscape 名稱識別，目前的「郵局」物件作為領錢任務地標，保留 SVG 的位置與變換。一般樹 492 棵、櫻花樹 60 棵、梅樹 43 棵、龍柏 20 棵（梅園參道兩側）沿用目前 SVG 的位置與分類；樹種由圖層名稱識別，不以編輯用填色推測。resources 的大型描圖 PNG、站點及未配對的其他建物互動點不加入遊戲互動。
 
 `foodcourt-1f.svg` 是小吃部一樓的主來源，包含使用者手工加入的三個內部互動點。`portals.py` 依兩張 SVG 的 Inkscape 名稱唯一配對，不依 SVG ID 相同與否猜測。`interior.py` 沿用目前碰撞規則，將地板填色扣除牆面、桌椅、櫃檯與回收桶，並以兩倍美術解析度呈現室內。`scenes.py` 管理安全落點、相機及單次按鍵切換。室內圖修改後勿以製圖腳本覆寫手工互動點；細節見 `nthu_map/buildings/foodcourt/README.md`。
 
@@ -314,7 +314,7 @@ python -m venv .venv
 
 - **只能在 terrain 校地內移動**：多個區域取聯集，依填充規則保留孔洞；玩家的整個碰撞範圍須在校地內，道路延伸到校地外也不能通行。缺少有效 terrain 時會明確報錯。
 - **施工區及圍欄優先阻擋**：施工區範圍完全不可走；圍欄只阻擋原本的線條，與道路重疊也仍阻擋。開放圍欄不補上端點連線，可繞過端點；封閉圍欄內部不會整片填成障礙。
-- **校地內的道路可跨越障礙圖層**：施工區與圍欄之外，階梯、小徑、road 即使與山壁、水域、建物、三種樹木、ATM 重疊也可走；其他山壁、水域、建物、正式樹木與 ATM 依原 SVG 輪廓阻擋。
+- **校地內的道路可跨越障礙圖層**：施工區與圍欄之外，階梯、小徑、road 即使與山壁、水域、建物、四種樹木、ATM 重疊也可走；其他山壁、水域、建物、正式樹木與 ATM 依原 SVG 輪廓阻擋。
 - **裝飾不新增碰撞**：校地外森林只有視覺作用；草皮不額外生成樹木，前後遮擋不會改變實際障礙。
 
 移動使用時間差與小步碰撞，並檢查沿途位置、圍欄交叉及 terrain 缺口。碰撞優先使用 SVG 輪廓線段的法線，避免把斜邊的像素階梯當成牆面方向；線段按 64 × 64 空間格索引。沿斜牆移動會保留連續接觸，避免每幀向牆靠近再被推開；轉角只採用擋住目前方向的牆面，遠離牆面、繞過端點或進入道路時解除接觸。無可用線段時才探測碰撞圖；沒有可行走空間時停止，角色的完整半徑與沿途檢查仍然保留。
@@ -326,7 +326,7 @@ python -m venv .venv
 美術參考使用新竹國立清華大學資料，保留各地標可辨識的形狀與設施，並以原創像素繪圖呈現；照片不代表 2026 年每個場地的即時狀態，也不另外將現實整修封閉加入遊戲。
 
 - 運動場地：[田徑場相簿](https://nthupeo.site.nthu.edu.tw/p/404-1265-156528.php)、[籃球場](https://peo.nthu.edu.tw/facility/facility16.php)、[排球場](https://peo.nthu.edu.tw/facility/facility17.php)、[網球場](https://peo.nthu.edu.tw/facility/facility14.php)、[棒球場](https://peo.nthu.edu.tw/facility/facility15.php)。
-- 梅貽琦校長墓園：[官方梅園導覽](https://attractions.site.nthu.edu.tw/p/406-1515-186932,r11.php?Lang=zh-tw)、[國家文化資產網](https://nchdb.boch.gov.tw/city/HCCG/assets/overview/commemorativeBuilding/20211207000002/)。方正石材平台、紀念牆、階梯、兩列龍柏與梅樹群為主要辨識特徵。
+- 梅貽琦校長墓園：[官方梅園導覽](https://attractions.site.nthu.edu.tw/p/406-1515-186932,r11.php?Lang=zh-tw)、[國家文化資產網](https://nchdb.boch.gov.tw/city/HCCG/assets/overview/commemorativeBuilding/20211207000002/)、[Wikimedia Commons 照片](https://commons.wikimedia.org/wiki/Category:Tomb_of_Mei_Yiqi)。白色高牆上的「勳昭作育」金字、下沉墓穴與九宮格大理石墓板、草縫石板廣場、兩側白色翼牆與龍柏為主要辨識特徵。
 - 成功湖畔溜冰場：[官方場地用途表](https://dsa.site.nthu.edu.tw/p/404-1266-222955.php?Lang=en)確認為 Roller Skating Arena；青綠色硬地參考[工學院成功湖畔文章](https://coenthu.pixnet.net/blog/posts/10023297956)中的 2010 年梅竹賽照片，並非冰刀場。
 - 建築外觀：[校園建物索引](https://campusmap.cc.nthu.edu.tw/xml/Markersite.xml)、[新齋資料](https://sthousing.site.nthu.edu.tw/p/404-1254-13727.php?Lang=zh-tw)、[綠建築圖集](https://construc.site.nthu.edu.tw/p/412-1167-17768.php?Lang=zh-tw)、[旺宏館導覽](https://attractions.site.nthu.edu.tw/p/406-1515-187049,r8697.php?Lang=zh-tw)。樓層高度與細節依遊戲閱讀尺度簡化。
 
@@ -394,4 +394,4 @@ python -m venv .venv
 
 報修開發預覽使用 `--quest 7`；`--preview repair-fault/repair-filed/ending` 分別為發現故障、已取得報修紀錄、七任務完成待回書桌。`--phone` 另可選 `repair_home/repair_form/repair_track/repair_record`。
 
-驗證涵蓋真實 SVG 圖層、三種樹木、道路／障礙重疊、施工與圍欄優先級、校地範圍、巢狀變換與孔洞、出生點與任務點、碰撞滑動、移動速度、任務觸發與鏡頭。渲染另檢查固定素材、前後遮擋與透明度過渡、外圍森林與施工純白；近景、全圖及各地標預覽仍需逐張目視檢查。中文介面優先採系統微軟正黑體，其他系統請安裝 Noto Sans CJK 字型。
+驗證涵蓋真實 SVG 圖層、四種樹木、道路／障礙重疊、施工與圍欄優先級、校地範圍、巢狀變換與孔洞、出生點與任務點、碰撞滑動、移動速度、任務觸發與鏡頭。渲染另檢查固定素材、前後遮擋與透明度過渡、外圍森林與施工純白；近景、全圖及各地標預覽仍需逐張目視檢查。中文介面優先採系統微軟正黑體，其他系統請安裝 Noto Sans CJK 字型。

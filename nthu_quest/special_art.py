@@ -1,8 +1,8 @@
 """Original pixel treatments for the seven named campus landmark areas.
 
-Reference photographs: NTHU Physical Education Office facility galleries,
-NTHU's Mei Garden landscape guide, and the College of Engineering's 2010
-Chengkung Lake gallery (the outdoor roller rink has a cyan hard surface).
+Reference photographs: NTHU Physical Education Office facility galleries and
+the College of Engineering's 2010 Chengkung Lake gallery (the outdoor roller
+rink has a cyan hard surface). President Mei's tomb lives in mei_tomb_art.
 """
 import math
 from random import Random
@@ -10,6 +10,7 @@ from random import Random
 import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
+from .mei_tomb_art import mei_ground, mei_props
 
 
 def _frame(shape):
@@ -139,6 +140,8 @@ def special_ground(shape):
         return image
     p = _frame(shape)
     name = shape.name
+    if name == "梅貽琦校長墓園":
+        return _clip(mei_ground(shape, p), shape)
     base = ("#6e9262" if name in ("操場", "田徑場", "網球場") else
             "#b5b4a2" if name in ("籃球場", "排球場") else
             "#ae785d" if name == "棒球場" else
@@ -191,18 +194,6 @@ def special_ground(shape):
         _capsule(image, p, "#337f8c", .012, .035, 2)
         _capsule(image, p, "#a3d5c8", .045, .13, 1)
         _line(image, p, "#7ec4c3", ((.20, .55), (.80, .55)))
-    elif name == "梅貽琦校長墓園":
-        _box(image, p, "#8b9784", 0, 0, 1, 1)
-        _box(image, p, "#8e9287", .14, .10, .86, .92)
-        _box(image, p, "#c5c5b6", .18, .13, .82, .88)
-        for u in (.26, .38, .50, .62, .74):
-            _line(image, p, "#a0a69a", ((u, .13), (u, .88)))
-        for v in (.25, .37, .49, .61, .73, .85):
-            _line(image, p, "#a0a69a", ((.18, v), (.82, v)))
-        for v in (.77, .80, .83, .86):
-            _box(image, p, "#e0ddc9", .34, v, .66, v+.02)
-        _box(image, p, "#d8d8c9", .30, .25, .70, .55)
-        _box(image, p, "#f0ebd8", .33, .27, .67, .50)
     return _clip(image, shape)
 
 
@@ -247,6 +238,8 @@ def special_props(shape):
     if not shape.bounds.width or not shape.bounds.height:
         return []
     p = _frame(shape)
+    if shape.name == "梅貽琦校長墓園":
+        return mei_props(shape, p)
     props = []
     if shape.name == "籃球場":
         for court in _basketball_courts(p):
@@ -286,49 +279,4 @@ def special_props(shape):
     elif shape.name in ("操場", "田徑場"):
         for u in (.285, .715):
             props.extend(_net(shape, p(u, .45), p(u, .55), 8, "football-goal"))
-    elif shape.name == "梅貽琦校長墓園":
-        a, b = p(.23, .19), p(.77, .19)
-        up = pygame.Vector2(0, -25)
-
-        def wall(image, local):
-            aa, bb = local(a), local(b)
-            pygame.draw.polygon(image, "#9a9e91", [aa, bb, bb+up, aa+up])
-            pygame.draw.polygon(image, "#e8e5d5", [aa+pygame.Vector2(0, -2), bb+pygame.Vector2(0, -2), bb+up, aa+up])
-            pygame.draw.line(image, "#fcf1d9", aa+up, bb+up, 2)
-            # Four small gold calligraphic clusters imply the inscription.
-            # At this scale no fabricated readable text is claimed.
-            for f in (.32, .44, .56, .68):
-                center = aa.lerp(bb, f)+up*.61
-                x, y = round(center.x), round(center.y)
-                pygame.draw.line(image, "#a58c4a", (x-2, y-2), (x+2, y-2))
-                pygame.draw.line(image, "#a58c4a", (x, y-4), (x, y+2))
-                pygame.draw.line(image, "#a58c4a", (x-2, y+1), (x+3, y+1))
-                image.set_at((max(0, min(image.get_width()-1, x+2)), max(0, min(image.get_height()-1, y))), "#c4ab68")
-
-        # Narrow columns follow the ground line even when the wall is rotated.
-        whole = _object(shape, [a, b, a+up, b+up], wall, (a.y+b.y)/2, "memorial-wall")
-        wall_occluder = ("special-wall", shape.id)
-        for x in range(0, whole.rect.width, 6):
-            box = pygame.Rect(x, 0, min(6, whole.rect.width-x), whole.rect.height)
-            strip = whole.image.subsurface(box).copy()
-            world_x = whole.rect.x+x+box.width/2-shape.bounds.x*ART_SCALE
-            fraction = max(0, min(1, (world_x-a.x)/(b.x-a.x))) if abs(b.x-a.x) > .1 else .5
-            depth = shape.bounds.y+a.lerp(b, fraction).y/ART_SCALE
-            props.append(Prop(strip, box.move(whole.rect.topleft), depth, "memorial-wall", occluder_id=wall_occluder))
-        for u in (.12, .88):
-            for v in (.35, .53, .71, .88):
-                root = p(u, v)
-                top = root+pygame.Vector2(0, -31)
-
-                def cypress(image, local, root=root):
-                    r = local(root)
-                    x, y = round(r.x), round(r.y)
-                    pygame.draw.rect(image, "#665944", (x-1, y-9, 3, 10))
-                    pygame.draw.polygon(image, "#304f46", [(x, y-32), (x+4, y-26), (x+3, y-24), (x+7, y-13), (x+5, y-6), (x-5, y-5), (x-7, y-12), (x-3, y-25)])
-                    pygame.draw.polygon(image, "#517452", [(x, y-30), (x+2, y-23), (x+1, y-20), (x+4, y-12), (x+2, y-8), (x-4, y-8), (x-3, y-20)])
-                    for dx, dy in ((0, -25), (-2, -21), (1, -16), (-3, -12), (0, -9)):
-                        pygame.draw.line(image, "#8c9d63", (x+dx, y+dy), (x+dx+2, y+dy))
-
-                props.append(_object(shape, [root+pygame.Vector2(-8, 1), top+pygame.Vector2(8, -2)],
-                                     cypress, root.y, "memorial-cypress"))
     return props

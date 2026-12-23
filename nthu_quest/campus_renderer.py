@@ -16,6 +16,7 @@ from .building_art import building_props
 from .construction_art import (construction_fence_props, construction_ground_tile,
                                construction_mist_props, veil_building_prop)
 from .special_art import special_ground, special_props
+from .mei_tomb_art import juniper_tree
 from .path_materials import GroundMaterials
 from .deck_art import deck_image
 from .atm_art import atm_props
@@ -100,6 +101,8 @@ class CampusRenderer:
                 self.props.extend(construction_mist_props(shape))
             elif shape.kind == "ATM":
                 self.props.extend(atm_props(shape))
+            elif shape.kind == "龍柏":
+                self.props.append(juniper_tree(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
                 self.props.extend(shape_trees(shape))
             elif shape.kind == "圍欄障壁":
