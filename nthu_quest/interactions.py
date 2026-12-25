@@ -4,8 +4,8 @@ from dataclasses import dataclass
 
 import pygame
 
+from .achievements import NOTEBOOK_THIEF
 from .audio import play_sfx
-from .scenes import SERVICE_POINTS
 from .navigation import Navigator
 from .portals import box_touches, make_interaction_box
 from .course import CLASS_SCENE, LECTURE, AFTER_CLASS_STORY, classroom_seat, classroom_seats
@@ -50,6 +50,8 @@ class WorldActions:
         rental = getattr(s, "oloo", None)
         if rental and rental.navigation_target:
             return rental.navigation_target
+        if not p.navigation_on:
+            return None
         if (p.ending_available or p.ready_to_return_home) and self.desk is not None:
             return ROOM_SCENE, self.desk, tr('interactions.navigation_target_01')
         if p.tracked == "campus" and not p.first.completed:
@@ -176,6 +178,7 @@ class WorldActions:
                 self.present(tr('interactions.before_travel_02'), tr('interactions.before_travel_04'))
             return False
         if self.bookshop_exit_gate():
+            self.progress.unlock_achievement(NOTEBOOK_THIEF)
             if self.on_alarm is not None:
                 self.on_alarm()
             self.present(

@@ -3,6 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import os
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +15,7 @@ import pygame
 
 from nthu_quest import game
 from nthu_quest.camera import Camera
+from nthu_quest.cutscene import Cutscene
 from nthu_quest.dorm import ROOM_SCENE, CAPTCHA, DESCRIPTION, RESIDENCE, desk_position
 from nthu_quest.hud import HUD
 from nthu_quest.interior import InteriorMap
@@ -30,52 +32,43 @@ from shared_maps import campus_map, interior_map
 class RepairPhoneTests(unittest.TestCase):
     def choose(self, phone, label):
         options = phone.view().options
-        index = next(i for i, opt in enumerate(options) if opt.label == label)
-        phone.indices[phone.path[-1]] = index
+        phone.indices[phone.path[-1]] = next(i for i, opt in enumerate(options) if opt.label == label)
         phone.choose()
 
-    def field(self, phone, field, value):
-        phone.go("repair_field", field)
-        self.choose(phone, value)
+    def problems(self, phone):
+        return {row.question.id for row in phone.form.rows if row.problem}
 
-    def test_phone_requires_fields_consent_verification_and_offers_help_on_error(self):
+    def test_phone_requires_every_answer_and_corrects_mistakes_in_place(self):
         p = Progress(); phone = Phone(p)
         game.preview_progress(p, "repair-fault")
         # Can enter dorm repair system directly from browser without reading article first.
         phone.go("browser"); self.choose(phone, "宿舍修繕系統")
         self.assertFalse(p.repair.known)
-        self.choose(phone, "提出修繕申請")
-        self.choose(phone, "需修繕之地點"); self.choose(phone, "同住宿地點")
-        self.assertIn("未完整", phone.view().title)
-        self.assertFalse(phone.repair_draft.location)
-        phone.go("repair_form")
-        self.choose(phone, "申請人基本資料")
-        self.choose(phone, "填入我的學號、姓名與 Email"); phone.back()
-        for field, value in zip(("area", "dorm", "building", "room", "bed"), RESIDENCE):
-            self.field(phone, field, value)
-        self.assertEqual(phone.repair_draft.residence, RESIDENCE)
-        phone.go("repair_location"); self.choose(phone, "同住宿地點"); phone.back()
-        for field, value in (("category", "照明"), ("equipment", "桌燈"), ("description", "燈壞了。")):
-            self.field(phone, field, value)
-        phone.go("repair_preview")
+        self.choose(phone, "提出修繕申請"); self.choose(phone, "送出報修")
+        self.assertEqual(self.problems(phone), {"place", "item", "fault", "terms", "code"})
+        for answer in ("一樓走廊", "冷氣機", "燈壞了。"):
+            self.choose(phone, answer)
+        self.choose(phone, "看條款")
+        self.assertIn("應門", phone.view().body)
+        self.choose(phone, "同意並回到表單")
+        self.assertEqual(phone.page, "repair_form")
+        for key in (pygame.K_1, pygame.K_0, pygame.K_KP3, pygame.K_4):
+            self.assertTrue(phone.type_code(key))
+        self.choose(phone, "送出報修")
         self.assertFalse(p.repair.completed)
-        self.choose(phone, "確認送出修繕申請")
-        self.assertFalse(p.repair.completed)
-        self.assertIn("查看相關辦理說明", [o.label for o in phone.view().options])
-        for field, value in (("equipment", "日光燈"), ("description", DESCRIPTION)):
-            self.field(phone, field, value)
-        phone.go("repair_terms"); self.choose(phone, "確認資訊正確並同意上述條款")
-        phone.go("repair_captcha"); self.choose(phone, "輸入 0000")
-        phone.go("repair_preview"); self.choose(phone, "確認送出修繕申請")
-        self.assertFalse(p.repair.completed)
-        phone.go("repair_captcha"); self.choose(phone, "輸入 "+CAPTCHA)
-        phone.go("repair_preview")
+        self.assertEqual(self.problems(phone), {"place", "item", "fault", "code"})
+        for answer in ("我的寢室", "日光燈", DESCRIPTION):
+            self.choose(phone, answer)
+        self.assertTrue(phone.repair_draft.agreed, "Other answers must not silently take back the consent")
         # Closing/reopening and changing tracked tasks preserve an unsubmitted draft.
         phone.opened = False; p.track("english"); phone.opened = True
+        phone.type_code(pygame.K_BACKSPACE); phone.type_code(pygame.K_3)
+        self.assertEqual(phone.repair_draft.captcha, CAPTCHA)
         self.assertFalse(p.repair.completed)
-        self.choose(phone, "確認送出修繕申請")
+        self.choose(phone, "送出報修")
         receipt = p.repair.receipt
         self.assertTrue(p.repair.completed)
+        self.assertEqual(receipt.draft.residence, RESIDENCE)
         self.assertIn("2 床", phone.view().body)
         phone.go("repair_track"); self.choose(phone, "以保存的案件編號查詢")
         self.assertIn(receipt.number, phone.view().body)
@@ -201,6 +194,7 @@ class DormWorldTests(unittest.TestCase):
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE), pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],  # Skip the closing scene.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)],
             [pygame.event.Event(pygame.QUIT)],
@@ -219,7 +213,7 @@ class DormWorldTests(unittest.TestCase):
              patch.object(game, 'InteriorMap', side_effect=lambda filename=None: self.foodcourt if filename is None else self.maps[Path(filename).stem]), \
              patch.object(game, 'Progress', side_effect=create_progress), patch.object(game, 'HUD', side_effect=create_hud), \
              patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
-             patch.object(pygame.event, 'get', side_effect=events), \
+             patch.object(pygame.event, 'get', side_effect=events), patch.object(Cutscene, 'SETTLE', 0), \
              patch.object(pygame.key, 'get_pressed', side_effect=[defaultdict(bool, {pygame.K_d: i > 0}) for i in range(len(events))]), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
@@ -227,6 +221,58 @@ class DormWorldTests(unittest.TestCase):
         self.assertEqual(frames[1], frames[2])
         self.assertEqual(frames[1], frames[3])
         self.assertFalse(any(frame[1] for frame in frames))
+
+    def test_new_game_wakes_up_first_and_an_interrupted_morning_starts_over(self):
+        record = {}
+        original_hud, original_progress = game.HUD, game.Progress
+        def create_hud(*args):
+            record['ui'] = original_hud(*args)
+            return record['ui']
+        def create_progress(*args):
+            record['p'] = original_progress(*args)
+            return record['p']
+        class Renderer:
+            def __init__(self, floor): self.floor = floor
+            def prepare_overview(self, *args, **kwargs): pass
+            def apply_construction(self, *args): pass
+            def draw(self, screen, camera, position, viewport, player_image=None):
+                record['frames'].append((record['ui'].guide_open, record['p'].minutes))
+                return camera.transform(self.floor.size, position, viewport)
+
+        def play(events, save):
+            record.update(frames=[], scenes=[])
+            def watched(kind):
+                def begin(*args):
+                    record['scenes'].append(kind.__name__)
+                    return kind(*args)
+                return begin
+            with patch.object(sys, 'argv', ['main.py', '--save-file', save]), \
+                 patch.object(game, 'INDOOR_SCENES', tuple(self.maps)), \
+                 patch.object(game, 'CampusMap', return_value=self.campus), \
+                 patch.object(game, 'InteriorMap', side_effect=lambda filename=None: self.foodcourt if filename is None else self.maps[Path(filename).stem]), \
+                 patch.object(game, 'Progress', side_effect=create_progress), patch.object(game, 'HUD', side_effect=create_hud), \
+                 patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
+                 patch.object(game, 'opening', watched(game.opening)), patch.object(game, 'ending', watched(game.ending)), \
+                 patch.object(pygame.event, 'get', side_effect=events), patch.object(Cutscene, 'SETTLE', 0), \
+                 patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
+                 patch.object(pygame.key, 'get_focused', return_value=True):
+                game.main()
+            return record['scenes'], record['frames']
+
+        key = lambda k: [pygame.event.Event(pygame.KEYDOWN, key=k)]
+        leave = [pygame.event.Event(pygame.QUIT)]
+        with TemporaryDirectory() as folder:
+            save = str(Path(folder)/"save.json")
+            # Closed halfway: the game has not begun, so there is nothing to draw or to save yet.
+            self.assertEqual(play([[], [], leave], save), (["opening"], []))
+            self.assertEqual(record['p'].minutes, 540)
+            self.assertFalse(Path(save).exists())
+            # Skipped: the guide follows at once.
+            scenes, frames = play([[], key(pygame.K_SPACE), key(pygame.K_ESCAPE), [], leave], save)
+            self.assertEqual((scenes, frames), (["opening"], [(True, 540), (True, 540)]))
+            # From then on the save is resumed without either of them.
+            scenes, frames = play([[], leave], save)
+            self.assertEqual((scenes, [guide for guide, _ in frames]), ([], [False, False]))
 
     def test_escape_never_exits_and_phone_back_ignores_a_repeat_in_real_loop(self):
         record, frames = {}, []
@@ -254,6 +300,7 @@ class DormWorldTests(unittest.TestCase):
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
             [pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE),
              pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],  # Skips the closing scene.
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)],
             [pygame.event.Event(pygame.QUIT)],
         ]
@@ -273,12 +320,12 @@ class DormWorldTests(unittest.TestCase):
              patch.object(game, 'InteriorMap', side_effect=lambda filename=None: self.foodcourt if filename is None else self.maps[Path(filename).stem]), \
              patch.object(game, 'HUD', side_effect=create_hud), \
              patch.object(game, 'CampusRenderer', Renderer), patch.object(game, 'IndoorRenderer', Renderer), \
-             patch.object(pygame.event, 'get', side_effect=events), \
+             patch.object(pygame.event, 'get', side_effect=events), patch.object(Cutscene, 'SETTLE', 0), \
              patch.object(pygame.key, 'get_pressed', return_value=defaultdict(bool)), \
              patch.object(pygame.key, 'get_focused', return_value=True):
             game.main()
 
-        self.assertEqual(len(frames), len(events))
+        self.assertEqual(len(frames), len(events)-1)  # The scene takes the place of one frame.
         self.assertEqual(frames[0], (False, "home", False))
         self.assertEqual(frames[2], (True, "tasks", False))
         self.assertEqual(frames[3], (True, "home", False))   # Esc returned once, repeat ignored

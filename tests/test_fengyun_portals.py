@@ -405,6 +405,7 @@ class FengyunPortalTests(unittest.TestCase):
             game.main()
         return record
 
+    @patch("nthu_quest.game.load_user_settings", new=UserSettings)
     def test_moving_space_dashes_past_shelf_and_exit_without_interacting(self):
         floor = self.floors["fengyun-bookshop"]
         shelf = safe_spawn(floor, self.point(floor, "筆記本"), self.radius)
@@ -631,11 +632,13 @@ class FengyunPortalTests(unittest.TestCase):
         self.assertIsNotNone(world.bookshop_exit_gate())
         self.assertIsNotNone(world.travel_gate())
         self.assertIsNone(world.prompt)
+        self.assertNotIn("notebook_thief", progress.achievements)
         manager.release_space()
         manager.begin_frame()
         self.assertTrue(manager.press_space(world.interact, before_travel=world.before_travel))
         self.assertEqual(manager.scene, "fengyun-bookshop")
         self.assertEqual(len(alarms), 1)
+        self.assertIn("notebook_thief", progress.achievements)
         self.assertIn("警報", dialogs[-1][0])
         self.assertIn("放回", dialogs[-1][1])
 

@@ -77,7 +77,9 @@ class LayerTests(unittest.TestCase):
     def test_paint_order_for_every_layer_follows_svg_order(self):
         palette = ["#173b51", "#833254", "#518439", "#7c3e81", "#a06e27", "#d33126",
                    "#838383", "#d6c478", "#3aaf36", "#37b7db", "#364b37", "#a9cda0", "#ab237d",
-                   "#ddb6cf", "#ece1d8", "#26734f"]
+                   "#ddb6cf", "#ece1d8", "#26734f", "#5b2d1f", "#c2f04a", "#1a1f6e", "#f07ab0",
+                   "#7f9fff", "#40e0c0", "#8a5a00", "#5e9c8c", "#d98f6a"]
+        self.assertGreaterEqual(len(set(palette)), len(MAP_LAYERS))
         colors = dict(zip(sorted(MAP_LAYERS), palette))
         layers = [(name, f'<path d="M80 200 H400" fill="none" stroke="{color}" stroke-width="80"/>'
                    if name == "圍欄障壁" else

@@ -1,11 +1,11 @@
-"""Full-screen Settings modal (BGM volume + OpenAI API) and Gmail-style Email composer."""
+"""Full-screen Settings modal (volume, sidestep sound, OpenAI API) and Gmail-style Email composer."""
 from .strings import tr, label as display_name
 import pygame
 
 from .audio import play_click_sfx
 from .course import TEACHER
 from .profile import PROTAGONIST
-from .text_input import TextField, read_clipboard_text, set_ime_input_rect as _set_ime_rect
+from .text_input import TextField, set_ime_input_rect as _set_ime_rect
 from .user_settings import DEFAULT_OPENAI_MODEL, clamp_volume_percent
 
 INK = "#183c34"
@@ -16,9 +16,9 @@ GOLD = "#f2cc77"
 
 
 class SettingsModal:
-    """In-game Settings overlay for BGM volume (80% == default 0.2) and OpenAI API."""
+    """In-game Settings overlay for BGM volume (80% == default 0.2), the sidestep sound and OpenAI API."""
 
-    ITEMS = ("volume", "api_key", "model", "test", "save")
+    ITEMS = ("volume", "sidestep", "api_key", "model", "test", "save")
 
     def __init__(self, user_settings, *, on_volume_change=None, on_save=None, on_test=None):
         self.settings = user_settings
@@ -103,6 +103,12 @@ class SettingsModal:
         if self._on_volume_change is not None:
             self._on_volume_change(self.settings.bgm_volume_percent)
 
+    def _set_sidestep_sound(self, enabled):
+        if enabled != self.settings.sidestep_sound:
+            self.settings.sidestep_sound = enabled
+            if self._on_save is not None:
+                self._on_save(self.settings)
+
     def handle_text_input(self, text):
         if not self.text_input_active or self.field is None:
             return False
@@ -132,7 +138,9 @@ class SettingsModal:
             if rect.collidepoint(pos):
                 self.index = idx
                 play_click_sfx()
-                if key_name == "api_key":
+                if key_name == "sidestep":
+                    self._set_sidestep_sound(not self.settings.sidestep_sound)
+                elif key_name == "api_key":
                     self._begin_edit("api_key")
                 elif key_name == "model":
                     self._begin_edit("model")
@@ -206,8 +214,13 @@ class SettingsModal:
             delta = -5 if key in (pygame.K_a, pygame.K_LEFT) else 5
             self._adjust_volume(delta)
             return True
+        if item == "sidestep" and key in (pygame.K_a, pygame.K_LEFT, pygame.K_d, pygame.K_RIGHT):
+            self._set_sidestep_sound(key in (pygame.K_d, pygame.K_RIGHT))
+            return True
         if key in (pygame.K_SPACE, pygame.K_RETURN, pygame.K_KP_ENTER):
-            if item == "api_key":
+            if item == "sidestep":
+                self._set_sidestep_sound(not self.settings.sidestep_sound)
+            elif item == "api_key":
                 self._begin_edit("api_key")
             elif item == "model":
                 self._begin_edit("model")
@@ -230,7 +243,7 @@ class SettingsModal:
         shade = pygame.Surface((width, height), pygame.SRCALPHA)
         shade.fill((9, 24, 19, 180))
         screen.blit(shade, (0, 0))
-        rect = pygame.Rect(0, 0, min(700, max(380, width - 48)), min(560, max(380, height - 48)))
+        rect = pygame.Rect(0, 0, min(700, max(380, width - 48)), min(612, max(380, height - 48)))
         rect.center = screen.get_rect().center
         panel_fn(screen, rect, PAPER, "#91ad97", 18)
 
@@ -249,6 +262,8 @@ class SettingsModal:
 
         rows = [
             ("volume", tr('settings_ui.rows_01'), tr('settings_ui.format_01', bgm_volume_percent=(self.settings.bgm_volume_percent))),
+            ("sidestep", tr('settings_ui.sidestep_label'),
+             tr('settings_ui.sidestep_on') if self.settings.sidestep_sound else tr('settings_ui.sidestep_off')),
             ("api_key", tr('settings_ui.api_key_label'), self.settings.masked_api_key()),
             ("model", tr('settings_ui.rows_02'), self.settings.openai_model),
             ("test", tr('settings_ui.rows_03'), tr('settings_ui.rows_04')),
@@ -256,23 +271,37 @@ class SettingsModal:
         ]
 
         y = rect.y + 92
-        row_gap = 8
-        avail_h = max(200, rect.bottom - 108 - y)
-        row_h = min(66, max(46, (avail_h - row_gap * (len(rows) - 1)) // len(rows)))
+        avail_h = rect.bottom - 108 - y
+        # The switch takes one line, the other rows two. A low window only has room for one line each.
+        row_gap, switch_h = 8, 44
+        volume_h = row_h = min(66, (avail_h - switch_h) // (len(rows) - 1) - row_gap)
+        compact = row_h < 56
+        if compact:
+            row_gap, volume_h = 6, 50
+            row_h = switch_h = min(44, (avail_h - volume_h) // (len(rows) - 1) - row_gap)
+        heights = {"volume": volume_h, "sidestep": switch_h}
 
         self._row_rects = []
         self._edit_rect = None
         self._volume_bar_rect = None
 
         for idx, (key_name, label, value) in enumerate(rows):
-            card = pygame.Rect(rect.x + 28, y + idx * (row_gap + row_h), rect.w - 56, row_h)
+            card = pygame.Rect(rect.x + 28, y, rect.w - 56, heights.get(key_name, row_h))
+            y = card.bottom + row_gap
             self._row_rects.append((key_name, card))
             selected = idx == self.index
             is_editing_row = self.editing == key_name
             bg = "#d7e3cf" if (selected or is_editing_row) else "#e9ecdf"
             border = "#2d6a4f" if is_editing_row else ("#9bb38d" if selected else "#d4dcce")
             panel_fn(screen, card, bg, border, 10)
-            t.draw(screen, t.fit(label, card.w - 28, 16), (card.x + 14, card.y + 8), 16, INK)
+            title = t.image(t.fit(label, card.w - 28, 16), 16, INK)
+            one_line = key_name == "sidestep" or (compact and key_name != "volume")
+            if one_line:
+                screen.blit(title, title.get_rect(midleft=(card.x + 14, card.centery)))
+                box = pygame.Rect(card.x + title.get_width() + 28, card.y + 3, card.w - title.get_width() - 38, card.h - 6)
+            else:
+                screen.blit(title, (card.x + 14, card.y + 8))
+                box = pygame.Rect(card.x + 12, card.y + 30, card.w - 24, max(24, card.h - 36))
 
             if key_name == "volume":
                 pct = self.settings.bgm_volume_percent
@@ -286,10 +315,17 @@ class SettingsModal:
                     pygame.draw.rect(screen, "#2d6a4f", pygame.Rect(bar.x, bar.y, fill_w, bar.h), border_radius=6)
                 tick_x = bar.x + round(bar.w * 0.8)
                 pygame.draw.line(screen, "#b89643", (tick_x, bar.y - 3), (tick_x, bar.bottom + 3), 2)
-                if row_h >= 60:
+                if card.h >= 60:
                     t.draw(screen, tr('settings_ui.draw_02'), (card.x + 14, bar.bottom + 4), 11, MUTED)
+            elif key_name == "sidestep":
+                on = self.settings.sidestep_sound
+                switch = pygame.Rect(0, 0, 44, 24)
+                switch.midright = (card.right - 14, card.centery)
+                pygame.draw.rect(screen, "#2d6a4f" if on else "#a3b0a2", switch, border_radius=12)
+                pygame.draw.circle(screen, "#ffffff", (switch.right - 12 if on else switch.x + 12, switch.centery), 9)
+                state = t.image(value, 15, INK if on else MUTED)
+                screen.blit(state, state.get_rect(midright=(switch.x - 10, card.centery)))
             elif is_editing_row and self.field is not None:
-                box = pygame.Rect(card.x + 12, card.y + 30, card.w - 24, max(24, card.h - 36))
                 panel_fn(screen, box, "#ffffff", "#2d6a4f", 6)
                 inner = box.inflate(-10, -4)
                 font = t.font(14)
@@ -297,6 +333,9 @@ class SettingsModal:
                 self._edit_font = font
                 caret = self.field.render(screen, inner, font, active=True, text_color="#124e3c", cursor_visible=cursor_visible)
                 _set_ime_rect(caret)
+            elif one_line:
+                text = t.image(t.fit(value, box.w - 4, 14), 14, "#3b5649")
+                screen.blit(text, text.get_rect(midright=(card.right - 14, card.centery)))
             else:
                 t.draw(screen, t.fit(value, card.w - 28, 14), (card.x + 14, card.y + 34), 14, "#3b5649")
 
@@ -309,6 +348,8 @@ class SettingsModal:
             footer = tr('settings_ui.footer_01')
         elif self.ITEMS[self.index] == "api_key":
             footer = tr('settings_ui.footer_02')
+        elif self.ITEMS[self.index] == "sidestep":
+            footer = tr('settings_ui.footer_04')
         else:
             footer = tr('settings_ui.footer_03')
         t.draw(screen, t.fit(footer, rect.w - 56, 13), (rect.x + 28, rect.bottom - 34), 13, MUTED)

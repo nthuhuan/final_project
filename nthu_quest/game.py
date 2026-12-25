@@ -8,7 +8,7 @@ import sys
 
 import pygame
 
-from .achievements import OLOO_SCOOTER
+from .achievements import HAWAII_JET, OLOO_SCOOTER
 from .ui_common import cjk_font_path
 from .audio import (
     DEFAULT_AUDIO_VOLUMES, play_sfx, play_sidestep_sfx, set_music_volume_percent,
@@ -19,11 +19,15 @@ from .map_manager import CampusMap
 from .player import Player
 from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .camera import Camera
+from .photos import Photographer
 from .places import PlaceWatcher
+from .pothole import PotholeSpill
 from .campus_dog import CampusDogs
 from .campus_weather import CampusPlane, WindGust
 from .slope import SlopeSlide
+from .traffic_light import TrafficLight
 from .campus_renderer import CampusRenderer
+from .cutscene import ending, opening
 from .interior import InteriorMap, IndoorRenderer
 from .player_art import PlayerArt
 from .oloo import Oloo
@@ -43,9 +47,12 @@ from .settings import (
     load_plane_speed,
     load_player_scale,
     load_real_seconds_per_game_minute,
+    load_red_light_seconds,
     load_sidestep_start_ms,
+    load_sprint_multiplier,
     load_text_scale,
     load_ui_scale,
+    load_wind_strength,
 )
 from .markers import draw_markers
 from .progress import Progress
@@ -291,11 +298,15 @@ def _run(argv):
     loss_options = parser.add_mutually_exclusive_group()
     loss_options.add_argument("--card-loss-in", type=int, metavar="MINUTES", help=tr('game.run_06'))
     loss_options.add_argument("--no-card-loss", action="store_true", help=tr('game.run_07'))
+    parser.add_argument("--cutscene", choices=("opening", "ending"), help=tr('game.run_27'))
+    parser.add_argument("--cutscene-at", type=float, default=0.0, metavar="SECONDS", help=tr('game.run_28'))
     parser.add_argument("--save-file", type=Path, default=None, help=tr('game.run_08'))
     parser.add_argument("--new-game", action="store_true", help=tr('game.run_09'))
     args = parser.parse_args(argv)
     if args.card_loss_in is not None and args.card_loss_in < 0:
         parser.error(tr('game.run_10'))
+    if args.cutscene == "ending" and args.preview is None:
+        args.preview = "ending"
     if args.smoke_test:
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -314,11 +325,14 @@ def _run(argv):
         dialogue_speed = load_dialogue_chars_per_second()
         oloo_motion = load_oloo_motion()
         oloo_decel_seconds = load_oloo_off_road_decel_seconds()
+        wind_strength = load_wind_strength()
+        red_light_seconds = load_red_light_seconds()
         plane_speed = load_plane_speed()
         plane_scale = load_plane_scale()
         plane_start, plane_end = load_plane_route()
         audio_volumes = load_audio_volumes(DEFAULT_AUDIO_VOLUMES)
         sidestep_start_ms = load_sidestep_start_ms()
+        sprint_multiplier = load_sprint_multiplier()
         occluder_opacity = load_occluder_opacity()
         load_indoor_scale()
     except (ValueError, OSError, KeyError) as error:
@@ -355,7 +369,8 @@ def _run(argv):
         for idx, name in enumerate(INDOOR_SCENES, 1):
             report_loading(tr('game.run_14'), tr('game.run_16', idx=(idx), indoor_total=(indoor_total)))
             interiors[name] = InteriorMap(indoor_map_path(name))
-        player = Player(start, radius=math.ceil(Player.RADIUS/camera.follow_zoom), speed=load_move_speed())
+        player = Player(start, radius=math.ceil(Player.RADIUS/camera.follow_zoom), speed=load_move_speed(),
+                        sprint_multiplier=sprint_multiplier)
         scenes = SceneManager(campus, interior, player, camera, interiors)
         if ROOM_SCENE in scenes.maps:
             scenes.set_home(ROOM_SCENE, desk_position(scenes))
@@ -424,7 +439,7 @@ def _run(argv):
     )
     player_art = PlayerArt()
     dev_flags = bool(args.smoke_test or args.preview or args.at or args.scene is not None
-                     or args.quest != 1 or args.phone or args.inventory
+                     or args.quest != 1 or args.phone or args.inventory or args.cutscene
                      or args.card_loss_in is not None or args.no_card_loss)
     save_path = args.save_file if args.save_file is not None else SAVE_PATH
     save_enabled = args.save_file is not None or not dev_flags
@@ -461,20 +476,32 @@ def _run(argv):
         if args.phone != "home":
             ui.phone.go(args.phone)
     ui.bag_open = args.inventory
-    if not loaded_save and not dev_flags and not progress.guide_seen and not progress.finished and not ui.modal:
-        ui.open_guide()
     world = WorldActions(
         scenes, progress, ui.present,
         on_alarm=ui.trigger_alarm,
         on_sit=lambda: setattr(player_art, "facing", "right"),
     )
     ui.on_use_item = world.use_item
+    world.navigator.prepare()
     places = PlaceWatcher(campus)
     slope = SlopeSlide(campus)
+    spill = PotholeSpill(oloo)
+    lights = renderer.traffic_light = TrafficLight(campus, red_light_seconds)
     campus_dogs = CampusDogs.spawn(campus)
-    wind = WindGust()
-    plane = CampusPlane(speed=plane_speed, scale=plane_scale, start=plane_start, end=plane_end)
+    wind = WindGust(strength=wind_strength)
+    plane = CampusPlane(speed=plane_speed, scale=plane_scale, start=plane_start, end=plane_end,
+                        flown=HAWAII_JET.id in progress.achievements)
     class_npcs = classroom_npcs(scenes) if CLASS_SCENE in indoor_renderers else []
+    photographer = Photographer(scenes, renderer, indoor_renderers, world, class_npcs)
+    # A scene plays instead of the game. Until the opening is over there is nothing to save.
+    begins = not loaded_save and not dev_flags and not progress.guide_seen and not progress.finished and not ui.modal
+    play = opening() if begins or args.cutscene == "opening" else None
+    if args.cutscene == "ending":
+        progress.finish()
+        play = ending(progress, photographer.take)
+    if play is not None:
+        play.seek(args.cutscene_at)
+    ended = progress.finished
     if not ui.modal and not progress.finished:
         world.on_scene_entered()
     viewport = screen.get_rect()
@@ -511,6 +538,24 @@ def _run(argv):
                 pygame.key.stop_text_input()
                 pygame.key.set_repeat(0)
 
+    def window_event(event):
+        """Closing and resizing work the same way during a scene as in the game."""
+        nonlocal running, screen, viewport
+        if event.type == pygame.QUIT:
+            running = False
+        elif (resized := _resize_event_size(event)) is not None:
+            if resized[0] > 0 and resized[1] > 0:
+                target_size = (max(min_window_size[0], resized[0]), max(min_window_size[1], resized[1]))
+                current = pygame.display.get_surface()
+                if current is not None and current.get_size() == target_size:
+                    screen = current
+                else:
+                    screen = pygame.display.set_mode(target_size, display_flags)
+                viewport = screen.get_rect()
+        else:
+            return False
+        return True
+
     def scene_switched(origin):
         player_art.cancel_sidestep(clear_afterimages=True)
         world.on_scene_changed(origin)
@@ -521,7 +566,7 @@ def _run(argv):
         if oloo.riding or not world.before_travel(scene, checkpoint):
             return False
         if oloo.pushing:
-            oloo.park(player)
+            oloo.park_beside(player, scenes.checkpoints)
         return True
 
     def scooter_action():
@@ -535,6 +580,28 @@ def _run(argv):
 
     while running:
         dt = clock.tick(60)/1000
+        if play is not None:
+            for event in pygame.event.get():
+                if window_event(event):
+                    continue
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_F8:
+                    if music_available and not getattr(event, "repeat", False):
+                        toggle_music_mute()
+                else:
+                    play.handle(event)
+            if pygame.key.get_focused():
+                play.update(dt)
+            if not play.over:
+                play.draw(screen)
+                pygame.display.flip()
+            else:
+                play = None
+                if begins:
+                    begins = False
+                    ui.open_guide()
+            if args.smoke_test:
+                running = False
+            continue
         if not progress.finished:
             remainder_seconds = progress.advance_elapsed(remainder_seconds + dt)
         autosave_timer += dt
@@ -551,18 +618,9 @@ def _run(argv):
         movement = (int(keys[pygame.K_d] or keys[pygame.K_RIGHT])-int(keys[pygame.K_a] or keys[pygame.K_LEFT]),
                     int(keys[pygame.K_s] or keys[pygame.K_DOWN])-int(keys[pygame.K_w] or keys[pygame.K_UP]))
         for event in events:
-            if event.type == pygame.QUIT:
-                running = False
-            elif (resized := _resize_event_size(event)) is not None:
-                if resized[0] > 0 and resized[1] > 0:
-                    target_size = (max(min_window_size[0], resized[0]), max(min_window_size[1], resized[1]))
-                    current = pygame.display.get_surface()
-                    if current is not None and current.get_size() == target_size:
-                        screen = current
-                    else:
-                        screen = pygame.display.set_mode(target_size, display_flags)
-                    viewport = screen.get_rect()
-            elif event.type == pygame.WINDOWFOCUSGAINED:
+            if window_event(event):
+                continue
+            if event.type == pygame.WINDOWFOCUSGAINED:
                 if ui.text_input_active:
                     reset_ime_rect_cache()
                     pygame.key.start_text_input()
@@ -634,6 +692,8 @@ def _run(argv):
                         scenes.camera.toggle_instant()
                     elif key == pygame.K_g:
                         oloo.toggle_navigation(None if scenes.indoors else player.position)
+                    elif key == pygame.K_n:
+                        ui.toggle_navigation()
                     continue
                 if key == pygame.K_SPACE:
                     if ui.settings_modal.opened or ui.composer.opened or ui.dialog or ui.profile_open or ui.guide_open or ui.phone.opened:
@@ -643,9 +703,11 @@ def _run(argv):
                     elif oloo.riding:
                         braking = True  # Include a short tap released within this frame.
                         continue
+                    elif spill.active:
+                        continue  # Still sitting on the road.
                     elif (not scenes.indoors and not slope.active and not player.sidestepping
                           and oloo.handles_space(player, any(movement))
-                          and (any(movement) or not scenes.nearby_checkpoint())):
+                          and (any(movement) or not (scenes.nearby_checkpoint() or world.nearby()))):
                         handled = scenes.press_space(item_action=scooter_action)
                     else:
                         fresh_space = not scenes._space_down
@@ -657,9 +719,11 @@ def _run(argv):
                     if handled and not args.smoke_test:
                         play_sfx("action")
                 elif key == pygame.K_f and not ui.modal and not ui.changed and not scenes.indoors:
-                    if not scenes.transitioned and not slope.active and oloo.toggle_ride(player):
+                    if not scenes.transitioned and not slope.active and not spill.active and oloo.toggle_ride(player):
                         if oloo.riding:
                             progress.unlock_achievement(OLOO_SCOOTER)
+                        elif oloo.pushing:
+                            oloo.facing = player_art.facing
                         player.cancel_sidestep()
                         player_art.cancel_sidestep()
                         sidestep_requests = 0
@@ -704,14 +768,22 @@ def _run(argv):
         # Phone navigation consumes input, but the visible campus keeps moving.
         outdoor_active = (scene_active and not scenes.indoors and not scenes.camera.overview
                           and not ui.pauses_campus)
-        wind.update(dt, enabled=outdoor_active)
+        # A gust would sweep away someone who waits at the lights, so no new one rises there.
+        wind.update(dt, enabled=outdoor_active and (wind.active or not lights.waiting))
         if outdoor_active:
             oloo.update_parked(dt, wind)
         if summon_plane and outdoor_active:
             plane.summon(viewport)
         plane.update(dt, viewport, enabled=outdoor_active)
+        # Only the left key: Windows offers Filter Keys when the right one is held.
+        sprint = keys[pygame.K_LSHIFT] and not (oloo.riding or oloo.pushing)
         if can_control and oloo.riding:
             direction = oloo.ride(player, movement, dt, wind, progress, braking=braking)
+            if spill.ride(player, player.position.distance_to(before), progress):
+                renderer.pothole = spill.hole
+                save_dirty = True
+        elif can_control and spill.update(player, campus, dt):
+            direction = player.position - before
         elif can_control and not scenes.indoors and not oloo.pushing and slope.update(player, progress, dt):
             player_art.cancel_sidestep()
             direction = player.position - before
@@ -719,7 +791,7 @@ def _run(argv):
             direction = movement
             if sidestep_requests and not oloo.pushing:
                 for _ in range(sidestep_requests):
-                    if not args.smoke_test:
+                    if not args.smoke_test and user_settings.sidestep_sound:
                         play_sidestep_sfx()
                     step_dir, stationary = player.start_sidestep(direction)
                     progress.sidesteps += 1
@@ -731,13 +803,13 @@ def _run(argv):
                     )
             if oloo.pushing or (not scenes.indoors and oloo.roads is not None
                                 and oloo.roads.crossing_fengyun_landing(player, direction)):
-                oloo.roads.move(player, direction, dt, wind, progress)
+                oloo.roads.move(player, direction, dt, wind, progress, sprint=sprint)
             elif not scenes.indoors:
-                wind.apply(player, scenes.active_map, progress, dt, direction)
+                wind.apply(player, scenes.active_map, progress, dt, direction, sprint=sprint)
             elif player.sidestepping:
-                player.update_sidestep(dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
+                player.update_sidestep(dt, scenes.active_map, sprint=sprint, speed_scale=scenes.active_visual_scale)
             else:
-                player.move(direction, dt, scenes.active_map, speed_scale=scenes.active_visual_scale)
+                player.move(direction, dt, scenes.active_map, sprint, speed_scale=scenes.active_visual_scale)
             check_stairs = getattr(scenes, "check_stair_transition", None)
             if check_stairs is not None and check_stairs(before):
                 scene_switched(scene_before_move)
@@ -746,9 +818,13 @@ def _run(argv):
             player.cancel_sidestep()
             player_art.cancel_sidestep(clear_afterimages=True)
         moved = scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
-        player_art.update(direction, dt, moving=moved, position=player.position)
+        player_art.update(direction, dt, moving=moved, sprint=sprint, position=player.position)
         if oloo.pushing:
             oloo.face_movement(direction)
+        if scenes.indoors:
+            lights.leave()
+        elif outdoor_active:
+            lights.update(dt, player.position, progress)
         if not scenes.indoors:
             progress.visited |= places.at(player.position)
             if campus_dogs is not None:
@@ -799,7 +875,8 @@ def _run(argv):
         else:
             active_renderer = indoor_renderers[scenes.scene] if scenes.indoors else renderer
             render_pos = world.seat_chair if (world.seated_in_class and world.seat_chair is not None) else player.position
-            render_sprite = player_art.render(seated=world.seated_in_class, sliding=slope.active)
+            render_sprite = player_art.render(seated=world.seated_in_class, sliding=slope.active or spill.active,
+                                              flip=spill.active and spill.heading.x < 0)
             if oloo.riding:
                 render_sprite = riding_sprite(oloo.facing)
             active_renderer.afterimages = None if world.seated_in_class else player_art.render_afterimages()
@@ -816,8 +893,9 @@ def _run(argv):
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
             if prompt and can_control and (any(movement) or player.sidestepping):
                 prompt = tr('game.prompt_01') + prompt if prompt.startswith("空白鍵") else tr('game.prompt_02')
-            if not scenes.indoors and not slope.active:
-                prompt = oloo.prompt(player, prompt, any(movement) or player.sidestepping)
+            if not scenes.indoors and not (slope.active or spill.active):
+                prompt = oloo.prompt(player, prompt, any(movement) or player.sidestepping,
+                                     at_door=scenes.prompt is not None)
             ui.navigation_position = world.navigator.arrow_position
             if camera.overview and not ui.modal and not scenes.floor_menu_open:
                 hint = small_font.render(tr('game.hint_01'), True, "#f3f1e6", "#1a332d")
@@ -827,9 +905,14 @@ def _run(argv):
             if scenes.floor_menu_open:
                 ui.draw_floor_menu(screen, scenes)
         pygame.display.flip()
+        if progress.finished and not ended:
+            ended = True
+            persist_progress()
+            play = ending(progress, photographer.take)
         if args.smoke_test:
             running = False
-    persist_progress()
+    if not begins:
+        persist_progress()
     if args.screenshot:
         args.screenshot.parent.mkdir(parents=True, exist_ok=True)
         pygame.image.save(screen, str(args.screenshot))

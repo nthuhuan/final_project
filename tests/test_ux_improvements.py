@@ -267,6 +267,7 @@ class TypographyWrapTests(unittest.TestCase):
         settings = UserSettings(openai_api_key="sk-keep-me-safe")
         ui = HUD(Progress(), user_settings=settings)
         ui.key(pygame.K_o)
+        ui.key(pygame.K_s)
         ui.key(pygame.K_s)  # move to api_key row
         # First Delete only warns and preserves key
         ui.key(pygame.K_DELETE)

@@ -84,6 +84,60 @@ class SettingsAndLLMTests(unittest.TestCase):
         self.assertEqual(get_music_volume_percent(), 55)
         set_music_volume_percent(80)
 
+    def test_sidestep_sound_stays_on_unless_the_file_says_false(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "user-settings.json"
+            self.assertTrue(load_user_settings(path).sidestep_sound)
+            path.write_text('{"bgm_volume_percent": 25}', encoding="utf-8")  # Saved before the switch existed.
+            self.assertTrue(load_user_settings(path).sidestep_sound)
+            for value, expected in ((True, True), (False, False), (None, True), ("off", True)):
+                path.write_text(json.dumps({"bgm_volume_percent": 25, "sidestep_sound": value}), encoding="utf-8")
+                settings = load_user_settings(path)
+                self.assertIs(settings.sidestep_sound, expected)
+                self.assertEqual(settings.bgm_volume_percent, 25)
+                save_user_settings(settings, path)
+                self.assertIs(json.loads(path.read_text(encoding="utf-8"))["sidestep_sound"], expected)
+
+    def test_sidestep_switch_saves_at_once_and_leaves_the_volume_alone(self):
+        saved = []
+        settings = UserSettings(bgm_volume_percent=40)
+        ui = HUD(Progress(), user_settings=settings, on_save_settings=lambda s: saved.append(s.sidestep_sound))
+        ui.key(pygame.K_o)
+        ui.key(pygame.K_s)
+        ui.key(pygame.K_d)  # Already on.
+        self.assertEqual(saved, [])
+        ui.key(pygame.K_a)
+        ui.key(pygame.K_LEFT)
+        self.assertEqual(saved, [False])
+        ui.key(pygame.K_RIGHT)
+        ui.activate()  # Space
+        ui.key(pygame.K_RETURN)
+        self.assertEqual(saved, [False, True, False, True])
+
+        ui.draw(pygame.Surface((1000, 720)), "清華大學校園", None, pygame.Vector2(0, 0), None)
+        ui.settings_modal.index = 0
+        ui.handle_mouse_down(dict(ui.settings_modal._row_rects)["sidestep"].center)
+        self.assertEqual(ui.settings_modal.ITEMS[ui.settings_modal.index], "sidestep")
+        self.assertFalse(settings.sidestep_sound)
+        self.assertEqual(settings.bgm_volume_percent, 40)
+        self.assertTrue(ui.settings_modal.opened)
+
+    def test_settings_rows_fit_above_the_status_message_in_every_window(self):
+        for size in ((640, 480), (896, 672), (1200, 820), (1680, 1148)):
+            with self.subTest(size=size):
+                ui = HUD(Progress(), ui_scale=1.4, text_scale=1.2)
+                ui.open_settings()
+                ui.settings_modal.set_test_status("測試失敗", ok=False)
+                with patch.object(ui.type, "paragraph") as paragraph:
+                    ui.draw(pygame.Surface(size), "清華大學校園", None, pygame.Vector2(0, 0), None)
+                names, rows = zip(*ui.settings_modal._row_rects)
+                self.assertEqual(names, ui.settings_modal.ITEMS)
+                status = paragraph.call_args.args[2]
+                for above, below in zip(rows, (*rows[1:], status)):
+                    self.assertGreater(above.h, ui.type.font(16).get_ascent())
+                    self.assertLess(above.bottom, below.top)
+                self.assertTrue(rows[0].contains(ui.settings_modal._volume_bar_rect))
+
     def test_textfield_cursor_selection_ime_and_whitespace_strip(self):
         field = TextField("你好清華大學", multiline=True)
         # Shift+Left selects last 2 characters
@@ -138,6 +192,7 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui.key(pygame.K_d)
         self.assertEqual(settings.bgm_volume_percent, 80)
 
+        ui.key(pygame.K_s)  # The sidestep switch.
         ui.key(pygame.K_s)
         ui.key(pygame.K_RETURN)
         self.assertTrue(ui.text_input_active)
@@ -296,6 +351,7 @@ class SettingsAndLLMTests(unittest.TestCase):
         draft = ui.phone.mail_draft
         ui.key(pygame.K_t)
         ui.key(pygame.K_o)
+        ui.key(pygame.K_s)
         ui.key(pygame.K_s)
         ui.key(pygame.K_RETURN)
         ui.handle_text_input("test-key")

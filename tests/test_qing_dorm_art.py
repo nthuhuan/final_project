@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.qing_dorm_art import HEIGHT
+from nthu_quest.buildings.qing_dorm_art import HEIGHT
 
 
 class QingDormArtTests(unittest.TestCase):

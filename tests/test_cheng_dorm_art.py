@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.cheng_dorm_art import FAN, GOLD, GREEN, HEIGHT, PORCH
+from nthu_quest.buildings.cheng_dorm_art import FAN, GOLD, GREEN, HEIGHT, PORCH
 
 
 class ChengDormArtTests(unittest.TestCase):

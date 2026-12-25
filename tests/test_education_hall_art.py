@@ -7,8 +7,8 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.education_hall_art import (BLUE, CANOPY, DOOR, HEIGHT, LOW, PANEL_LIGHT, RAIL, SHED_LIGHT,
-                                           SHEET, SIGN, SKYLIGHT_LIGHT, _corners, _parts)
+from nthu_quest.buildings.education_hall_art import (BLUE, CANOPY, DOOR, HEIGHT, LOW, PANEL_LIGHT, RAIL, SHED_LIGHT,
+                                                     SHEET, SIGN, SKYLIGHT_LIGHT, _corners, _parts)
 
 MARGIN = 24
 TOP = HEIGHT+MARGIN

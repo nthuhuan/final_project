@@ -9,6 +9,7 @@ import pygame
 from .map_assets import CAMPUS_MAP
 from .art_types import RenderShape
 from .portals import read_checkpoints
+from .tree_species_art import TREE_LAYERS
 from svgelements import (
     Path, Circle, Ellipse, Rect, SimpleLine, Polygon, Polyline, Matrix,
     Color, Close, Line, CubicBezier, QuadraticBezier,
@@ -16,17 +17,19 @@ from svgelements import (
 
 LABEL = "{http://www.inkscape.org/namespaces/inkscape}label"
 SCALE = 0.25
+MARKINGS = "路面標線"
 # This selects layers only; their paint order comes from the SVG document.
 MAP_LAYERS = frozenset({
     "打造未來的清華", "階梯", "小徑", "樹木", "停車位", "特別渲染",
     "buildings", "road", "草皮", "water", "山壁", "terrain", "圍欄障壁", "櫻花樹", "梅樹", "龍柏", "ATM",
-})
+    MARKINGS,
+}) | TREE_LAYERS
 CONSTRUCTION = "打造未來的清華"
 BARRIERS = "圍欄障壁"
 BRIDGE_PATH = "path149"
 BRIDGE_RAILS = frozenset({"path150", "path151"})
 WALKWAYS = {"階梯", "小徑", "road"}
-OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "龍柏", "ATM"}
+OBSTACLES = {"山壁", "water", "buildings", "樹木", "櫻花樹", "梅樹", "龍柏", "ATM"} | TREE_LAYERS
 SHAPES = {
     "rect": Rect, "circle": Circle, "ellipse": Ellipse,
     "line": SimpleLine, "polygon": Polygon, "polyline": Polyline,

@@ -17,7 +17,7 @@ os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame
 from nthu_quest import strings
-from nthu_quest.dorm import RepairDraft, RESIDENCE
+from nthu_quest.dorm import RESIDENCE
 from nthu_quest.phone import Phone
 from nthu_quest.progress import Progress
 from nthu_quest.quest import NotebookQuest
@@ -40,7 +40,7 @@ class TextCatalogTests(unittest.TestCase):
     def test_all_references_and_format_parameters_exist(self):
         formatter = Formatter()
         referenced = set()
-        for path in (ROOT / "nthu_quest").glob("*.py"):
+        for path in (ROOT / "nthu_quest").rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                         and node.func.id == "tr"):
@@ -80,20 +80,16 @@ class TextCatalogTests(unittest.TestCase):
 
     def test_edited_form_labels_do_not_change_repair_values(self):
         data = copy.deepcopy(self.data)
-        data["labels"].update({"一二區": "宿舍一、二區", "禮齋": "禮齋宿舍", "照明": "照明設備"})
+        data["labels"].update({"日光燈": "天花板燈管", "冷氣機": "冷氣"})
         with patch.object(strings, "_catalog", self.catalog(data)):
             progress = Progress()
             progress.repair.broken = True
             phone = Phone(progress)
-            phone.go("repair_field", "category")
-            option = next(o for o in phone.view().options if o.label == "照明設備")
+            phone.go("repair_form")
+            option = next(o for o in phone.view().options if o.label == "天花板燈管")
             option.action()
-            self.assertEqual(phone.repair_draft.category, "照明")
-            phone.go("repair_residence")
-            phone.repair_draft = RepairDraft(area=RESIDENCE[0], dorm=RESIDENCE[1],
-                                            building=RESIDENCE[2], room=RESIDENCE[3], bed=RESIDENCE[4])
-            self.assertIn("禮齋宿舍", phone.view().options[0].detail)
-            self.assertEqual(phone.repair_draft.residence, RESIDENCE)
+            self.assertEqual((phone.repair_draft.category, phone.repair_draft.equipment), ("照明", "日光燈"))
+            self.assertEqual(phone.repair_draft.for_me().residence, RESIDENCE)
 
     def test_rendering_and_measurement_use_the_same_edited_map_label(self):
         pygame.font.init()

@@ -17,7 +17,7 @@ from nthu_quest.campus_weather import CampusPlane, WindGust
 from nthu_quest.player import Player
 from nthu_quest.progress import Progress
 import test_achievements as achievement_tests
-from shared_maps import campus_map
+from shared_maps import campus_map, interior_map
 
 
 def setUpModule():
@@ -40,7 +40,7 @@ def gust(direction=(1, 0)):
 
 
 class WindTests(unittest.TestCase):
-    def test_idle_player_is_blown_at_seventy_percent_in_every_direction(self):
+    def test_idle_player_is_blown_at_forty_percent_in_every_direction(self):
         for speed in (45, 87.75):
             for angle in range(0, 360, 45):
                 player = Player((0, 0), speed=speed)
@@ -49,12 +49,20 @@ class WindTests(unittest.TestCase):
                 progress = Progress()
                 for _ in range(10):
                     wind.apply(player, OpenMap(), progress, 0.1)
-                self.assertLess(player.position.distance_to(direction * speed * 0.7), 1e-7)
+                self.assertLess(player.position.distance_to(direction * speed * 0.4), 1e-7)
                 self.assertEqual(progress.achievements, {"strong_wind"})
                 self.assertEqual(len([n for n in progress.notifications if n.badge]), 1)
 
+    def test_the_configured_strength_scales_the_push(self):
+        for strength in (0, 0.25, 1):
+            player, wind, progress = Player((0, 0), speed=45), gust(), Progress()
+            wind.strength = strength
+            wind.apply(player, OpenMap(), progress, 0.1)
+            self.assertAlmostEqual(player.position.x, 4.5 * strength)
+            self.assertEqual("strong_wind" in progress.achievements, strength > 0)
+
     def test_upwind_and_downwind_movement_keep_input_and_drift(self):
-        for movement, expected in (((1, 0), 76.5), ((-1, 0), -13.5)):
+        for movement, expected in (((1, 0), 63), ((-1, 0), -27)):
             player = Player((0, 0), speed=45)
             wind = gust()
             for _ in range(10):
@@ -78,7 +86,7 @@ class WindTests(unittest.TestCase):
         for _ in range(6):
             wind.apply(player, OpenMap(), Progress(), 0.04)
         self.assertAlmostEqual(player.position.x, 45 * player.SIDESTEP_DISTANCE_SECONDS)
-        self.assertAlmostEqual(player.position.y, 45 * 0.7 * 0.24)
+        self.assertAlmostEqual(player.position.y, 45 * 0.4 * 0.24)
 
     def test_stopped_by_a_wall_does_not_unlock_or_tunnel(self):
         class Wall(OpenMap):
@@ -103,7 +111,7 @@ class WindTests(unittest.TestCase):
         for _ in range(10):
             wind.apply(player, Wall(), Progress(), 0.1)
         self.assertLessEqual(player.position.x, 20)
-        self.assertAlmostEqual(player.position.y, 31.5 / 2**0.5, places=5)
+        self.assertAlmostEqual(player.position.y, 18 / 2**0.5, places=5)
 
     def test_gusts_repeat_with_different_directions_and_pause_their_timers(self):
         wind = WindGust(Random(13))
@@ -147,21 +155,19 @@ class PlaneTests(unittest.TestCase):
         self.screen = pygame.Surface((1200, 820), pygame.SRCALPHA)
         self.viewport = self.screen.get_rect()
 
-    def flight(self, outbound=True):
+    def flight(self):
         plane = CampusPlane(Random(8))
-        plane.wait = 0
+        plane.grace = plane.wait = 0
         plane.update(0.1, self.viewport)
-        plane.outbound = outbound
         return plane
 
     def test_jet_is_compact_antialiased_and_cached(self):
-        for outbound in (True, False):
-            plane = self.flight(outbound)
-            sprite, rect = plane.frame(self.viewport)
-            self.assertEqual(rect.w, 158)
-            self.assertIs(sprite, plane.frame(self.viewport)[0])
-            self.assertGreater(pygame.mask.from_surface(sprite, 0).count(),
-                               pygame.mask.from_surface(sprite, 254).count())
+        plane = self.flight()
+        sprite, rect = plane.frame(self.viewport)
+        self.assertEqual(rect.w, 158)
+        self.assertIs(sprite, plane.frame(self.viewport)[0])
+        self.assertGreater(pygame.mask.from_surface(sprite, 0).count(),
+                           pygame.mask.from_surface(sprite, 254).count())
 
     def test_scale_and_speed_are_independent(self):
         for scale in (0.5, 1.0, 2.0):
@@ -176,30 +182,25 @@ class PlaneTests(unittest.TestCase):
     def test_same_screen_distance_at_high_and_low_frame_rates(self):
         for size in ((640, 480), (1200, 820), (1920, 1080)):
             viewport = pygame.Rect((0, 0), size)
-            for outbound in (True, False):
-                for fps in (60, 5, 1):
-                    with self.subTest(size=size, outbound=outbound, fps=fps):
-                        plane = self.flight(outbound)
-                        plane.fraction = 0.5
-                        start = pygame.Vector2(plane.frame(viewport)[1].center)
-                        for _ in range(fps):
-                            plane.update(1 / fps, viewport)
-                        end = plane.frame(viewport)[1].center
-                        self.assertAlmostEqual(start.distance_to(end), 120, delta=1.5)
+            for fps in (60, 5, 1):
+                with self.subTest(size=size, fps=fps):
+                    plane = self.flight()
+                    plane.fraction = 0.5
+                    start = pygame.Vector2(plane.frame(viewport)[1].center)
+                    for _ in range(fps):
+                        plane.update(1 / fps, viewport)
+                    end = plane.frame(viewport)[1].center
+                    self.assertAlmostEqual(start.distance_to(end), 120, delta=1.5)
 
-    def test_departure_and_return_have_opposite_paths_with_the_nose_leading(self):
-        for outbound in (True, False):
-            plane = self.flight(outbound)
-            centers = []
-            for fraction in (0, 0.25, 0.5, 0.75, 1):
-                plane.fraction = fraction
-                _, rect = plane.frame(self.viewport)
-                centers.append(rect.center)
-            sign = -1 if outbound else 1
-            self.assertTrue(all((b[0] - a[0]) * sign > 0 and (b[1] - a[1]) * sign > 0
-                                for a, b in zip(centers, centers[1:])))
+    def test_departure_climbs_steadily_to_the_upper_left(self):
+        plane = self.flight()
+        centers = []
+        for fraction in (0, 0.25, 0.5, 0.75, 1):
+            plane.fraction = fraction
+            centers.append(plane.frame(self.viewport)[1].center)
+        self.assertTrue(all(b[0] < a[0] and b[1] < a[1] for a, b in zip(centers, centers[1:])))
 
-    def test_only_visible_departures_award_the_badge_once(self):
+    def test_only_a_visible_flight_awards_the_badge_once(self):
         plane, progress = self.flight(), Progress()
         self.assertFalse(plane.draw(self.screen, self.viewport, progress))
         self.assertFalse(progress.achievements)
@@ -209,44 +210,60 @@ class PlaneTests(unittest.TestCase):
         self.assertEqual(progress.achievements, {"hawaii_jet"})
         self.assertEqual(len([n for n in progress.notifications if n.badge]), 1)
 
-    def test_return_and_paused_view_never_award_the_badge(self):
-        plane, progress = self.flight(False), Progress()
+    def test_covered_view_does_not_award_and_a_pause_holds_the_flight(self):
+        plane, progress = self.flight(), Progress()
         plane.fraction = 0.5
-        self.assertTrue(plane.draw(self.screen, self.viewport, progress))
-        self.assertFalse(progress.achievements)
-        plane.outbound = True
         plane.draw(self.screen, self.viewport)  # A phone or dialog covers the view.
         self.assertFalse(progress.achievements)
         before = plane.fraction
         plane.update(99, self.viewport, enabled=False)
         self.assertEqual(plane.fraction, before)
+        self.assertTrue(plane.active)
 
-    def test_summon_starts_visible_then_resumes_random_round_trips(self):
+    def test_never_in_the_first_three_real_minutes_then_after_some_outdoor_play(self):
+        for enabled in (True, False):  # Time indoors and in menus counts as well.
+            with self.subTest(enabled=enabled):
+                plane = CampusPlane(Random(8))
+                self.assertTrue(16 <= plane.wait <= 32)
+                for _ in range(1799):
+                    plane.update(0.1, self.viewport, enabled=enabled)
+                    self.assertFalse(plane.active)
+                wait = plane.wait
+                self.assertTrue(16 <= wait <= 32)
+                plane.update(0.2, self.viewport, enabled=False)
+                # Coming outside does not bring it at once either.
+                plane.update(wait - 0.1, self.viewport)
+                self.assertFalse(plane.active)
+                plane.update(0.2, self.viewport)
+                self.assertTrue(plane.active)
+
+    def test_one_flight_per_game_and_none_after_a_saved_sighting(self):
+        plane = self.flight()
+        while plane.active:
+            plane.update(0.1, self.viewport)
+        for seen in (plane, CampusPlane(Random(8), flown=True)):
+            for _ in range(100):
+                seen.update(60, self.viewport)
+                self.assertFalse(seen.active)
+            self.assertFalse(seen.draw(self.screen, self.viewport))
+
+    def test_summon_flies_at_once_and_replaces_the_scheduled_flight(self):
         plane = CampusPlane(Random(8))
-        self.assertFalse(plane.active)
-        self.assertTrue(16 <= plane.wait <= 32)
         plane.summon(self.viewport)
-        self.assertTrue(plane.outbound)
         self.assertTrue(self.viewport.contains(plane.frame(self.viewport)[1]))
         self.assertTrue(plane.draw(self.screen, self.viewport))
         plane.update(20, self.viewport)
         self.assertFalse(plane.active)
-        self.assertFalse(plane.outbound)
-        self.assertTrue(24 <= plane.wait <= 52)
-        plane.update(plane.wait + 0.01, self.viewport)
-        self.assertTrue(plane.active)
-        self.assertFalse(plane.outbound)
+        plane.update(1000, self.viewport)
+        plane.update(1000, self.viewport)
+        self.assertFalse(plane.active)
 
-    def test_interior_endpoints_follow_the_viewport_and_reverse_exactly(self):
+    def test_interior_endpoints_follow_the_viewport(self):
         plane = CampusPlane(start=(0.2, 0.3), end=(0.8, 0.6))
         viewport = pygame.Rect(20, 30, 1000, 500)
         plane.summon(viewport)
         self.assertEqual(plane.frame(viewport)[1].center, (220, 180))
         plane.fraction = 1
-        self.assertEqual(plane.frame(viewport)[1].center, (820, 330))
-        plane.outbound = False
-        self.assertEqual(plane.frame(viewport)[1].center, (220, 180))
-        plane.fraction = 0
         self.assertEqual(plane.frame(viewport)[1].center, (820, 330))
         viewport.size = (500, 400)
         self.assertEqual(plane.frame(viewport)[1].center, (420, 270))
@@ -267,18 +284,6 @@ class PlaneTests(unittest.TestCase):
                 step = pygame.Vector2(plane.frame(self.viewport)[1].center) - rect.center
                 self.assertAlmostEqual(step.length(), 120, delta=1.5)
                 self.assertGreater(step.dot(pygame.Vector2(end) - start), 0)
-
-    def test_multiple_round_trips_are_scheduled_after_each_pass(self):
-        plane = self.flight()
-        for outbound in (True, False, True, False):
-            self.assertEqual(plane.outbound, outbound)
-            for _ in range(151):
-                plane.update(0.1, self.viewport)
-            self.assertFalse(plane.active)
-            self.assertGreater(plane.wait, 0)
-            plane.wait = 0
-            plane.update(0.1, self.viewport)
-            self.assertTrue(plane.active)
 
     def test_resize_preserves_flight_progress_and_both_ends_are_offscreen(self):
         plane = self.flight()
@@ -364,6 +369,27 @@ class AmbientAudioTests(unittest.TestCase):
 
 
 class GameLoopTests(unittest.TestCase):
+    def test_a_save_that_has_seen_the_plane_never_gets_another(self):
+        pygame.init()
+        self.addCleanup(pygame.init)
+        campus = campus_map()
+        for seen in (False, True):
+            class SavedProgress(Progress):
+                def __init__(self, *args):
+                    super().__init__(*args)
+                    if seen:
+                        self.achievements.add("hawaii_jet")
+
+            with patch.object(game, "CampusMap", return_value=campus), \
+                 patch.object(game, "Progress", SavedProgress), \
+                 patch.object(game, "INDOOR_SCENES", ()), \
+                 patch.object(game, "InteriorMap", return_value=interior_map()), \
+                 patch.object(game, "CampusPlane", wraps=CampusPlane) as planes, \
+                 patch.object(game, "start_background_music", return_value=False), \
+                 patch.object(pygame.event, "get", side_effect=[[pygame.event.Event(pygame.QUIT)]]):
+                game.main(["--scene", "campus", "--no-card-loss"])
+            self.assertEqual(planes.call_args.kwargs["flown"], seen)
+
     def test_phone_keeps_campus_and_audio_running_without_moving_player(self):
         pygame.init()
         self.addCleanup(pygame.init)
@@ -391,7 +417,8 @@ class GameLoopTests(unittest.TestCase):
         events = [[summon], [phone], [summon], [], [phone], [pygame.event.Event(pygame.QUIT)]]
         with patch.object(game, "CampusMap", return_value=campus), \
              patch.object(game, "Progress", RecordingProgress), \
-             patch.object(game, "WindGust", return_value=wind), \
+             patch.object(game, "WindGust", return_value=wind) as gusts, \
+             patch.object(game, "load_wind_strength", return_value=0.25), \
              patch.object(game, "CampusPlane", return_value=plane), \
              patch.object(game.CampusDogs, "spawn", return_value=dogs), \
              patch.object(game.Oloo, "update_parked") as parked, \
@@ -403,6 +430,7 @@ class GameLoopTests(unittest.TestCase):
             clock.return_value.tick.return_value = 16
             game.main(["--scene", "campus", "--at", str(start.x), str(start.y), "--no-card-loss"])
         self.assertTrue({"strong_wind", "hawaii_jet"} <= worlds[-1].achievements)
+        gusts.assert_called_once_with(strength=0.25)
         plane.summon.assert_called_once()
         self.assertEqual(wind.apply.call_count, 2)
         self.assertEqual(wind.draw.call_count, 5)

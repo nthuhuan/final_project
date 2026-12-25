@@ -15,7 +15,7 @@ from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.player_art import PlayerArt
-from nthu_quest.ya_dorm_art import (
+from nthu_quest.buildings.ya_dorm_art import (
     AC,
     AMBER,
     CANOPY_LIT,

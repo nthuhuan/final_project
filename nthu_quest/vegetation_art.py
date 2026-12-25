@@ -10,6 +10,7 @@ import random
 import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
+from .ground_art import TILES, ground_tile
 
 
 TILE_SIZE = 128
@@ -105,13 +106,22 @@ def _ripples():
                  for _ in range(360))
 
 
-@lru_cache(maxsize=_WATER_FRAMES)
-def _water_frame(frame):
+# Still water, troughs, a wave's shaded side, its light side and the crests.
+_WATER = ("#527a9d", "#476d93", "#496f94", "#7197b6", ("#6086a7", "#6a90b1", "#7d9fbb", "#94b2c8", "#adc4d2"))
+# Lakes with a colour of their own, by name. The rest share the blue above;
+# the murky pools of 荷塘 show between its lotus leaves.
+_LAKES = {
+    "荷塘": ("#4f6546", "#455a3d", "#475c3f", "#6a7f5a", ("#586e4c", "#627855", "#738863", "#889b76", "#a2b18f")),
+}
+
+
+@lru_cache(maxsize=_WATER_FRAMES*2)
+def _water_frame(frame, lake=""):
+    still, trough, shade, glint, highlights = _LAKES.get(lake, _WATER)
     tile = pygame.Surface(_WATER_SIZE)
-    tile.fill("#527a9d")
+    tile.fill(still)
     w, h = _WATER_SIZE
     angle = math.tau * frame / _WATER_FRAMES
-    highlights = ("#6086a7", "#6a90b1", "#7d9fbb", "#94b2c8", "#adc4d2")
 
     def line(color, x, y, length):
         x, y = x % w, y % h
@@ -129,18 +139,18 @@ def _water_frame(frame):
         cx = x + round(3 * swell + 2 * math.cos(wave))
         cy = y + round(.8 * math.sin(wave) + .45 * swell)
         if light < .38:
-            line("#476d93", cx - half, cy, half * 2)
+            line(trough, cx - half, cy, half * 2)
         else:
-            line("#496f94", cx - half - 1, cy + 1, half + 1)
+            line(shade, cx - half - 1, cy + 1, half + 1)
             line(highlights[round(4 * light * crest)], cx - half, cy, half * 2)
             if radius >= 6 and crest > .45:
-                line("#7197b6", cx + half + 2, cy - 1, round(4 * crest))
+                line(glint, cx + half + 2, cy - 1, round(4 * crest))
     return tile
 
 
-def water_texture(seconds):
-    """A seamless loop shared by every visible piece of water."""
-    return _water_frame(int(seconds * _WATER_FPS) % _WATER_FRAMES)
+def water_texture(seconds, lake=""):
+    """A seamless loop shared by every visible piece of a lake's water."""
+    return _water_frame(int(seconds * _WATER_FPS) % _WATER_FRAMES, lake if lake in _LAKES else "")
 
 
 def _lawn_texture(rng):
@@ -201,6 +211,8 @@ def make_texture(kind):
             "小徑": "path", "柏油": "road", "terrain": "terrain"}.get(kind, kind)
     if kind == "water":
         return water_texture(0)
+    if kind in TILES:
+        return ground_tile(kind)
     rng = random.Random(seed_for("ground/" + kind))
     if kind == "lawn":
         return _lawn_texture(rng)
@@ -629,8 +641,8 @@ def _fence_section(a, b, seed):
                 (a.y + b.y) / 2, "圍欄障壁")
 
 
-def fence_props(shape):
-    """Follow the actual sampled SVG curves with short wooden rail sections."""
+def fence_props(shape, section=_fence_section):
+    """Follow the actual sampled SVG curves with short rail sections, wooden unless told."""
     result = []
     for line_index, record in enumerate(shape.lines):
         points, closed = record
@@ -659,5 +671,5 @@ def fence_props(shape):
         if posts[-1].distance_squared_to(path[-1]) > .25:
             posts.append(path[-1])
         for index, (a, b) in enumerate(zip(posts, posts[1:])):
-            result.append(_fence_section(a, b, seed_for((shape.id, line_index, index))))
+            result.append(section(a, b, seed_for((shape.id, line_index, index))))
     return result

@@ -8,7 +8,7 @@ import pygame
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
-from nthu_quest.hall_of_fame_art import (
+from nthu_quest.buildings.hall_of_fame_art import (
     BLIND, CONCRETE_LIGHT, HEIGHTS, LED, LOUVRE, METAL, POST, SLAT, TOP,
     TRIM_BLACK, _canonical,
 )

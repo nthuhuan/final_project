@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.xin_dorm_art import HEIGHT
+from nthu_quest.buildings.xin_dorm_art import HEIGHT, YARD
 
 
 class XinDormArtTests(unittest.TestCase):
@@ -25,7 +25,10 @@ class XinDormArtTests(unittest.TestCase):
             self.assertEqual(prop.occluder_id, ("building", shape.id))
             pos = prop.rect.move(-origin.x, HEIGHT-origin.y)
             if prop.kind == "building-roof":
-                roof.draw(pygame.mask.from_surface(prop.image), pos.topleft)
+                # The drying yard before block C has a lower roof of its own.
+                lift = round(prop.depth*ART_SCALE)-prop.rect.bottom
+                self.assertIn(lift, (HEIGHT, YARD))
+                roof.draw(pygame.mask.from_surface(prop.image), (pos.x, pos.y-HEIGHT+lift))
             scene.blit(prop.image, pos.move(16, 0))
         self.assertEqual(roof.count(), expected.count())
         self.assertEqual(roof.overlap_area(expected, (0, 0)), expected.count())
@@ -47,6 +50,16 @@ class XinDormArtTests(unittest.TestCase):
             self.assertGreater(glass.overlap_area(pygame.Mask(area.size, fill=True), area.topleft), 10)
         self.assertEqual(self.dorm.mask.count(), original.count())
         self.assertEqual(original.overlap_area(self.dorm.mask, (0, 0)), original.count())
+
+    def test_the_drying_yard_is_one_storey_high(self):
+        """The front half of the traced block C is a low shelter, not a wing of rooms."""
+        roofs = [p for p in building_props(self.dorm) if p.kind == "building-roof"]
+        low = [p for p in roofs if round(p.depth*ART_SCALE)-p.rect.bottom == YARD]
+        area = sum(pygame.mask.from_surface(p.image).count() for p in low)
+        self.assertGreater(area, 6000)
+        self.assertLess(area, sum(pygame.mask.from_surface(p.image).count() for p in roofs)/2)
+        top = pygame.transform.average_color(max(low, key=lambda p: p.rect.w).image, consider_alpha=True)
+        self.assertGreater(top[0], top[2]+25)                # Yellowed sheets, not concrete.
 
     def test_winding_and_block_order_do_not_move_facades(self):
         rings = tuple(list(reversed(r[3:]+r[:3])) for r in reversed(self.dorm.polygons))

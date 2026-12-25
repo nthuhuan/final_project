@@ -140,59 +140,38 @@
       ]
     },
     {
-      "name": "detail-central-stairs門前0-0",
-      "point": [
-        1804.25,
-        330.75
-      ]
-    },
-    {
-      "name": "detail-central-stairs室內0-0",
-      "point": [
-        1804.25,
-        337.25
-      ]
-    },
-    {
-      "name": "detail-central-stairs門前0-1",
-      "point": [
-        1901.75,
-        330.75
-      ]
-    },
-    {
-      "name": "detail-central-stairs室內0-1",
-      "point": [
-        1901.75,
-        337.25
-      ]
-    },
-    {
-      "name": "detail-central-stairs室內",
-      "point": [
-        1853.0,
-        347.0
-      ]
-    },
-    {
-      "name": "detail-central-stairs入口平台",
+      "name": "中央電梯前",
       "point": [
         1852.35,
-        347.0
+        341.8
       ]
     },
     {
-      "name": "detail-central-stairs上樓梯段",
+      "name": "detail-central-stairs門內",
       "point": [
-        1806.915,
+        1805.615,
+        357.4
+      ]
+    },
+    {
+      "name": "detail-central-stairs梯段",
+      "point": [
+        1805.615,
         384.05
       ]
     },
     {
-      "name": "detail-central-stairs上樓轉折",
+      "name": "detail-central-stairs轉角平台",
       "point": [
-        1806.915,
-        424.285
+        1805.615,
+        423.05
+      ]
+    },
+    {
+      "name": "detail-central-stairs後側梯段",
+      "point": [
+        1852.35,
+        423.05
       ]
     },
     {
@@ -541,16 +520,16 @@
       ]
     },
     {
-      "name": "detail-central-stairs封閉下樓側",
-      "point": [
-        1897.785,
-        384.05
-      ]
-    },
-    {
       "name": "中央井道",
       "point": [
         1852.35,
+        376.25
+      ]
+    },
+    {
+      "name": "detail-central-stairs-right未開放",
+      "point": [
+        1899.085,
         384.05
       ]
     },
@@ -746,59 +725,38 @@
           ]
         },
         {
-          "name": "detail-central-stairs門前0-0",
-          "point": [
-            1804.25,
-            330.75
-          ]
-        },
-        {
-          "name": "detail-central-stairs室內0-0",
-          "point": [
-            1804.25,
-            337.25
-          ]
-        },
-        {
-          "name": "detail-central-stairs門前0-1",
-          "point": [
-            1901.75,
-            330.75
-          ]
-        },
-        {
-          "name": "detail-central-stairs室內0-1",
-          "point": [
-            1901.75,
-            337.25
-          ]
-        },
-        {
-          "name": "detail-central-stairs室內",
-          "point": [
-            1853.0,
-            347.0
-          ]
-        },
-        {
-          "name": "detail-central-stairs入口平台",
+          "name": "中央電梯前",
           "point": [
             1852.35,
-            347.0
+            341.8
           ]
         },
         {
-          "name": "detail-central-stairs上樓梯段",
+          "name": "detail-central-stairs門內",
           "point": [
-            1806.915,
+            1805.615,
+            357.4
+          ]
+        },
+        {
+          "name": "detail-central-stairs梯段",
+          "point": [
+            1805.615,
             384.05
           ]
         },
         {
-          "name": "detail-central-stairs上樓轉折",
+          "name": "detail-central-stairs轉角平台",
           "point": [
-            1806.915,
-            424.285
+            1805.615,
+            423.05
+          ]
+        },
+        {
+          "name": "detail-central-stairs後側梯段",
+          "point": [
+            1852.35,
+            423.05
           ]
         },
         {
@@ -1011,7 +969,7 @@
   ],
   "inventory": {
     "colored_areas": 1,
-    "rooms": 20,
+    "rooms": 19,
     "stairs": 4,
     "shafts": 3,
     "curved_fixtures": 1,

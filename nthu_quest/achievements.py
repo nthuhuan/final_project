@@ -17,6 +17,9 @@ WOOF_WOOF = Achievement("woof_woof", tr('achievements.woof_woof_01'), tr('achiev
 STRONG_WIND = Achievement("strong_wind", tr('achievements.strong_wind_01'), tr('achievements.strong_wind_02'))
 HAWAII_JET = Achievement("hawaii_jet", tr('achievements.hawaii_jet_01'), tr('achievements.hawaii_jet_02'))
 OLOO_SCOOTER = Achievement("oloo_scooter", tr('achievements.oloo_scooter_01'), tr('achievements.oloo_scooter_02'))
+POTHOLE = Achievement("pothole", tr('achievements.pothole_01'), tr('achievements.pothole_02'))
+RED_LIGHT_WAIT = Achievement("red_light_wait", tr('achievements.red_light_wait_01'), tr('achievements.red_light_wait_02'))
+NOTEBOOK_THIEF = Achievement("notebook_thief", tr('achievements.notebook_thief_01'), tr('achievements.notebook_thief_02'))
 
 
 # Display order on the phone's achievement page.
@@ -25,6 +28,7 @@ ACHIEVEMENTS = (
     Achievement("course_add_master", tr('achievements.achievements_03'), tr('achievements.achievements_04'), lambda p: p.is_complete("enrollment")),
     Achievement("money_lover", tr('achievements.achievements_05'), tr('achievements.achievements_06'), lambda p: p.is_complete("atm")),
     Achievement("wordless_book", tr('achievements.achievements_07'), tr('achievements.achievements_08'), lambda p: p.is_complete("notebook")),
+    NOTEBOOK_THIEF,
     # The parcel is one step of the English waiver rather than a task of its own.
     Achievement("value_parcel", tr('achievements.achievements_09'), tr('achievements.achievements_10'), lambda p: p.english.family == "collected"),
     Achievement("wow_damn", tr('achievements.wow_damn_name'), tr('achievements.achievements_11'), lambda p: p.is_complete("english")),
@@ -39,5 +43,7 @@ ACHIEVEMENTS = (
     STRONG_WIND,
     HAWAII_JET,
     OLOO_SCOOTER,
+    POTHOLE,
+    RED_LIGHT_WAIT,
 )
 ACHIEVEMENT_IDS = frozenset(achievement.id for achievement in ACHIEVEMENTS)

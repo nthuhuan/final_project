@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.yi_dorm_art import BLUE, GOLD, HEIGHT, SIGN
+from nthu_quest.buildings.yi_dorm_art import BLUE, GOLD, HEIGHT, SIGN
 
 
 class YiDormArtTests(unittest.TestCase):

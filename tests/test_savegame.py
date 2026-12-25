@@ -117,7 +117,7 @@ class SaveGameTests(unittest.TestCase):
         p1.chats.reply("senior", "shop")
 
         phone1 = Phone(p1)
-        phone1.exam = "ielts"
+        phone1.exam, phone1.exam_score, phone1.exam_confirmed = "ielts", "6.5", True
         phone1.mail_draft = MailDraft(recipient="teacher", subject="clear")
         phone1.application_course = COURSE_ID
         phone1.application_reason = "想加強表達能力"
@@ -166,7 +166,7 @@ class SaveGameTests(unittest.TestCase):
         self.assertIn("senior:shop", p2.chats.used)
         self.assertEqual(p2.chats.messages["senior"], p1.chats.messages["senior"])
         self.assertTrue(p2.chats.lamp_noted and p2.chats.repair_noted)
-        self.assertEqual(phone2.exam, "ielts")
+        self.assertEqual((phone2.exam, phone2.exam_score, phone2.exam_confirmed), ("ielts", "6.5", True))
         self.assertEqual(phone2.mail_draft, phone1.mail_draft)
         self.assertEqual(phone2.application_course, COURSE_ID)
         self.assertEqual(phone2.application_reason, "想加強表達能力")
@@ -371,6 +371,7 @@ class SaveGameTests(unittest.TestCase):
 
         def make_progress(*args):
             p = original_progress(*args)
+            p.guide_seen = True  # Otherwise a new game begins with the opening.
             captured.append(p)
             return p
 

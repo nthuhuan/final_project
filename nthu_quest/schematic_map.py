@@ -48,7 +48,15 @@ SHORT_LABELS = {
     "第一綜合大樓": tr('schematic_map.short_labels_06'),
     "第二綜合大樓": "第二綜合大樓",
     "水木生活中心": "水木生活中心",
+    "原住民族科學發展中心（竹屋）": "竹屋",
 }
+
+# Minor structures are labelled last, so they never hide a main building's name.
+MINOR_BUILDINGS = frozenset((
+    "原住民族科學發展中心（竹屋）", "學齋水塔", "齋區配水池", "儒齋蓄水池", "義齋曬衣場",
+    "棒球場休息區與打擊練習場", "西院宿舍35", "宏亮美術館工務所",
+    "藝術學院工務所", "清華大學配水池",
+))
 
 
 class CampusSchematicMap:
@@ -58,11 +66,9 @@ class CampusSchematicMap:
     CARD_BG = "#1a332d"
     CARD_BORDER = "#6d937e"
     LAND_FILL = "#dce5d1"
-    LAND_OUTLINE = "#6f8d77"
     HILL_FILL = "#c5d6b7"
     LAWN_FILL = "#cfe0bc"
     WATER_FILL = "#78acc9"
-    WATER_OUTLINE = "#4b7f9d"
     CONSTRUCTION_FILL = "#c9d4d0"
     ROAD_OUTLINE = "#8d9c92"
     ROAD_FILL = "#f7f6ee"
@@ -252,7 +258,7 @@ class CampusSchematicMap:
         def sort_key(item):
             name, lm = item
             is_key = name in self._key_building_names
-            return (0 if is_key else 1, priority_index.get(name, 999), -lm.bounds.w * lm.bounds.h, name)
+            return (0 if is_key else 2 if name in MINOR_BUILDINGS else 1, priority_index.get(name, 999), -lm.bounds.w * lm.bounds.h, name)
 
         placed = []
         label_clip = base.get_rect().inflate(-8, -8)

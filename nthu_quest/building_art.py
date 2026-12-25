@@ -11,52 +11,8 @@ import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
 from .building_styles import BUILDING_STYLES, UNKNOWN_BUILDING
-from .administration_art import administration_props
-from .alumni_gymnasium_art import alumni_gymnasium_props
-from .che_art import che_props
-from .chemistry_art import chemistry_props
-from .cheng_dorm_art import cheng_dorm_props
-from .delta_art import delta_props
-from .education_art import education_props
-from .education_hall_art import education_hall_props
-from .electric_shop_art import electric_shop_props
-from .engineering_3_art import engineering_3_props
-from .fengyun_art import fengyun_props
-from .foodcourt_art import foodcourt_props
-from .general_23_art import general_props
-from .general_4_art import general_4_props
-from .gymnasium_art import gymnasium_props
-from .hall_of_fame_art import hall_of_fame_props
-from .health_center_art import health_center_props
-from .hsin_dorm_art import hsin_dorm_props
-from .hong_dorm_art import hong_dorm_props
-from .hua_dorm_art import hua_dorm_props
-from .hui_dorm_art import hui_dorm_props
-from .humanities_art import humanities_props
-from .li_dorm_art import li_dorm_props
-from .liu_art import liu_props
-from .macronix_art import macronix_props
-from .materials_art import materials_props
-from .ming_dorm_art import ming_dorm_props
-from .mong_art import mong_props
-from .physics_art import physics_props
-from .ping_dorm_art import ping_dorm_props
-from .qing_dorm_art import qing_dorm_props
-from .reading_room_art import reading_room_props
-from .ren_dorm_art import ren_dorm_props
-from .ru_dorm_art import ru_dorm_props
-from .shan_dorm_art import shan_dorm_props
-from .shi_dorm_art import shi_dorm_props
-from .shuimu_art import shuimu_props
-from .swimming_pool_art import swimming_pool_props
-from .table_tennis_art import table_tennis_props
-from .tsmc_art import tsmc_props
-from .wen_dorm_art import wen_dorm_props
-from .xin_dorm_art import xin_dorm_props
-from .xue_dorm_art import xue_dorm_props
-from .ya_dorm_art import ya_dorm_props
-from .yi_dorm_art import yi_dorm_props
-from .zyxel_hall_art import zyxel_hall_props
+from .buildings import own_artwork
+from .buildings.general_23_art import general_props
 
 
 WALLS = {
@@ -491,196 +447,18 @@ def building_props(shape):
     rings = _rings(shape)
     if not rings:
         return []
-    if shape.name == "台達館":
-        props = delta_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "小吃部":
-        props = foodcourt_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "體育館":
-        props = gymnasium_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "游泳池":
-        props = swimming_pool_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "人文社會學院":
-        props = humanities_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "劉炯朗館":
-        props = liu_props(shape, rings, _native_mask(shape.mask))
-        if props:
-            return props
-    if shape.name == "物理館":
-        props = physics_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "風雲樓":
-        props = fengyun_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "第一綜合大樓":
-        props = administration_props(shape, rings)
-        if props:
-            return props
-    if shape.name == "合勤演藝聽":
-        props = zyxel_hall_props(shape, rings)
-        if props:
-            return props
     profile = BUILDING_STYLES.get(shape.name, UNKNOWN_BUILDING)
+    mask = _native_mask(shape.mask)
     if shape.name in ("第二綜合大樓", "第三綜合大樓"):
-        mask = _native_mask(shape.mask)
         return general_props(shape, mask, profile, _roof_layout(mask, rings),
                              _front_edges(rings, 1, drift=0))
+    props = own_artwork(shape, rings, mask)
+    if props:
+        return props
     height = 5+FLOOR_HEIGHT*profile.floors
     origin = pygame.Vector2(shape.bounds.topleft)*ART_SCALE
     props = []
-    mask = _native_mask(shape.mask)
-    if shape.name == "校友體育館":
-        props = alumni_gymnasium_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "桌球館":
-        props = table_tennis_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "誠齋":
-        props = cheng_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name in ("實齋", "實齋交誼廳"):
-        props = shi_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "義齋":
-        props = yi_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "第四綜合大樓":
-        props = general_4_props(shape, mask)
-        if props:
-            return props
-    if shape.name == "學習資源中心":
-        props = macronix_props(shape, mask)
-        if props:
-            return props
-    if shape.name == "學齋":
-        props = xue_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "新齋":
-        props = hsin_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "清齋":
-        props = qing_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "鴻齋":
-        props = hong_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "化工館":
-        props = che_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "化學館":
-        props = chemistry_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "華齋":
-        props = hua_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "明齋":
-        props = ming_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "蒙民偉樓":
-        props = mong_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "儒齋":
-        props = ru_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "善齋":
-        props = shan_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "平齋":
-        props = ping_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "文齋":
-        props = wen_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "慧齋":
-        props = hui_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "雅齋":
-        props = ya_dorm_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "台積館：科技管理學院":
-        props = tsmc_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "竹師教育學院大樓":
-        props = education_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "教育館":
-        props = education_hall_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "電工房":
-        props = electric_shop_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "學生閱讀活動室":
-        props = reading_room_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "材料科技館":
-        props = materials_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "工程三館":
-        props = engineering_3_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "醫輔大樓":
-        props = health_center_props(shape, rings, mask)
-        if props:
-            return props
-    if shape.name == "清華名人堂、餐廳":
-        props = hall_of_fame_props(shape, rings, mask)
-        if props:
-            return props
     roof = _roof(mask, rings, profile, shape.id)
-    if shape.name == "仁齋":
-        props = ren_dorm_props(shape, rings, mask, roof)
-        if props:
-            return props
-    if shape.name == "水木生活中心":
-        props = shuimu_props(shape, mask, roof)
-        if props:
-            return props
-    if shape.name == "信齋":
-        props = xin_dorm_props(shape, rings, mask, roof)
-        if props:
-            return props
-    if shape.name == "禮齋":
-        props = li_dorm_props(shape, rings, mask, roof)
-        if props:
-            return props
     occluder = ("building", shape.id)
     # Short edge panels vary their depth with the supporting ground edge.
     for edge_index, (a, b, normal) in enumerate(_front_edges(rings, height)):

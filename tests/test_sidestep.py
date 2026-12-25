@@ -19,6 +19,7 @@ from nthu_quest.phone import Phone
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.progress import Progress
+from nthu_quest.user_settings import UserSettings
 from shared_maps import campus_map
 
 
@@ -194,6 +195,7 @@ class SidestepGameLoopTest(unittest.TestCase):
         with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(game, "load_user_settings", UserSettings), \
              patch.object(game, "play_sfx") as action, \
              patch.object(game, "play_sidestep_sfx", side_effect=lambda: audio_starts.append(len(triggers))) as play_sfx, \
              patch.object(pygame.time, "Clock", FixedClock), \
@@ -215,6 +217,50 @@ class SidestepGameLoopTest(unittest.TestCase):
         self.assertEqual(play_sfx.call_count, 5)
         self.assertEqual(audio_starts, [0, 1, 2, 3, 4])
         action.assert_not_called()
+
+    def test_switch_in_settings_silences_the_sidestep_without_a_restart(self):
+        settings = UserSettings(sidestep_sound=False)
+        worlds, heard, saved = [], [], []
+
+        class RecordingProgress(Progress):
+            def __init__(self, *args):
+                super().__init__(*args)
+                worlds.append(self)
+
+        class FixedClock:
+            def tick(self, rate):
+                return 30
+
+        def press(key):
+            return pygame.event.Event(pygame.KEYDOWN, key=key)
+
+        release = pygame.event.Event(pygame.KEYUP, key=pygame.K_SPACE)
+        events = [
+            [press(pygame.K_SPACE)],  # A silent sidestep.
+            [release, press(pygame.K_o)],
+            [press(pygame.K_s)],
+            [press(pygame.K_SPACE)],  # Switches the sound on.
+            [release, press(pygame.K_ESCAPE)],
+            [press(pygame.K_SPACE)],
+            [pygame.event.Event(pygame.QUIT)],
+        ]
+        with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
+             patch.object(game, "CampusMap", return_value=self.campus), \
+             patch.object(game, "Progress", RecordingProgress), \
+             patch.object(game, "load_user_settings", return_value=settings), \
+             patch.object(game, "save_user_settings", side_effect=lambda s: saved.append(s.sidestep_sound)), \
+             patch.object(game, "play_sfx") as action, \
+             patch.object(game, "play_sidestep_sfx", side_effect=lambda: heard.append(worlds[-1].sidesteps)), \
+             patch.object(pygame.time, "Clock", FixedClock), \
+             patch.object(pygame.event, "get", side_effect=events), \
+             patch.object(pygame.key, "get_pressed", side_effect=lambda: defaultdict(bool)), \
+             patch.object(pygame.key, "get_focused", return_value=True):
+            game.main()
+
+        self.assertEqual(worlds[-1].sidesteps, 2)
+        self.assertEqual(heard, [1])  # Only the second one, after the first had been counted.
+        action.assert_called_once_with("action")
+        self.assertEqual(set(saved), {True})
 
     def test_space_in_phone_modal_does_not_trigger_sidestep(self):
         triggers = []

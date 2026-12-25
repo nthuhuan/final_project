@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pygame
 
+from .settings import DEFAULT_SPRINT_MULTIPLIER
+
 
 CHARACTER_DIR = Path(__file__).resolve().parents[1] / "assets" / "characters"
 _FRAME_SIZE = {
@@ -129,7 +131,7 @@ class PlayerArt:
         direction = pygame.Vector2(direction)
         self._face_movement(direction)
         if moving and direction.length_squared():
-            self.elapsed += step_dt * (1.65 if sprint else 1)
+            self.elapsed += step_dt * (DEFAULT_SPRINT_MULTIPLIER if sprint else 1)
             self.frame = int(self.elapsed * 8) % 4
         else:
             self.elapsed = 0.0
@@ -146,9 +148,9 @@ class PlayerArt:
             ghosts.append((pos, ghost))
         return ghosts
 
-    def render(self, *, seated=False, sliding=False):
+    def render(self, *, seated=False, sliding=False, flip=False):
         if sliding:
-            return character_frame("slide")
+            return character_frame("slide", flip=flip)
         if seated:
             return character_frame("classroom", 3, 1)
         if self.sidestepping:

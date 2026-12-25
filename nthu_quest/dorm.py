@@ -8,6 +8,7 @@ from .profile import PROTAGONIST
 
 ROOM_SCENE = "li-dorm-103"
 RESIDENCE = ("一二區", "禮齋", "禮齋", "103", "2")
+COMMON_HALLWAY = ("一二區", "禮齋", "禮齋", "公共走廊", "")
 DESCRIPTION = tr('dorm.description_01')
 CAPTCHA = "1033"
 
@@ -51,18 +52,10 @@ class RepairDraft:
     def residence(self):
         return self.area, self.dorm, self.building, self.room, self.bed
 
-    def change(self, field, value):
-        changes = {field: value}
-        # Match the live form's cascading location selectors.
-        if field == "area":
-            changes.update(dorm="", building="")
-        elif field == "dorm":
-            changes["building"] = value
-        elif field == "category":
-            changes["equipment"] = ""
-        if field not in {"agreed", "captcha"}:
-            changes["agreed"] = False
-        return replace(self, **changes)
+    def for_me(self):
+        """The form knows who applies and where they live, so nobody has to type that."""
+        area, dorm, building, room, bed = RESIDENCE
+        return replace(self, applicant=True, area=area, dorm=dorm, building=building, room=room, bed=bed)
 
 
 @dataclass(frozen=True)
@@ -105,27 +98,22 @@ class DormRepairMission:
             return tr('dorm.objective_01')+self.receipt.number+tr('dorm.objective_02')
         return tr('dorm.objective_03')
 
+    def problems(self, draft):
+        """What is wrong with a draft, by question of the form."""
+        checks = (("place", draft.location == RESIDENCE, tr('dorm.wrong_place')),
+                  ("item", (draft.category, draft.equipment) == ("照明", "日光燈"), tr('dorm.wrong_item')),
+                  ("fault", draft.description == DESCRIPTION, tr('dorm.wrong_fault')),
+                  ("terms", draft.agreed, tr('dorm.wrong_terms')),
+                  ("code", draft.captcha == CAPTCHA, tr('dorm.wrong_code')))
+        return {question: text for question, right, text in checks if not right}
+
     def submit(self, progress, draft):
-        if self.completed:
-            return tr('dorm.submit_01')+self.receipt.render()
-        if not self.broken:
-            return tr('dorm.submit_02')
-        if not draft.applicant:
-            return tr('dorm.submit_03')
-        if not all(draft.residence):
-            return tr('dorm.submit_04')
-        if draft.residence != RESIDENCE or draft.location != RESIDENCE:
-            return tr('dorm.submit_05')
-        if (draft.category, draft.equipment) != ("照明", "日光燈"):
-            return tr('dorm.submit_06')
-        if draft.description != DESCRIPTION:
-            return tr('dorm.submit_07')
-        if not draft.agreed:
-            return tr('dorm.submit_08')
-        if draft.captcha != CAPTCHA:
-            return tr('dorm.submit_09')
+        """File the repair, once. A draft with any mistake changes nothing."""
+        if (self.completed or not self.broken or not draft.applicant or draft.residence != RESIDENCE
+                or self.problems(draft)):
+            return False
         self.receipt = RepairReceipt(f"DR-{progress.minutes//1440+1:04}-103", progress.minutes, draft)
         progress.inventory.add("repair_receipt")
         progress.chats.note_repair_submitted()
         progress.notify(tr('dorm.submit_10'), tr('dorm.submit_11'))
-        return self.receipt.render()
+        return True

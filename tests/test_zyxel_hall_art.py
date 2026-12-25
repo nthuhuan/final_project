@@ -15,7 +15,7 @@ from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.player_art import PlayerArt
-from nthu_quest.zyxel_hall_art import (
+from nthu_quest.buildings.zyxel_hall_art import (
     AUDITORIUM, BAYS, BOX, DECK, GLASS, GLASS_DARK, IRON, OCHRE, ROOF, SIGN,
     TERRACE, TERRACE_FLOOR, TIMBER, WHITE, _canonical, _Plan,
 )

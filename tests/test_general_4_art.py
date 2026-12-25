@@ -6,7 +6,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.general_4_art import HEIGHT
+from nthu_quest.buildings.general_4_art import HEIGHT
 
 
 class GeneralFourArtTests(unittest.TestCase):

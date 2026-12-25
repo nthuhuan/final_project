@@ -18,14 +18,21 @@ from .construction_art import (construction_fence_props, construction_ground_til
 from .special_art import special_ground, special_props
 from .mei_tomb_art import juniper_tree
 from .path_materials import GroundMaterials
-from .deck_art import deck_image
+from .platform_art import platform_props
+from .road_marking_art import draw_marking
+from .street_art import street_props
+from .tree_species_art import TREE_LAYERS, species_tree
+from .deck_art import deck_image, is_deck
+from .ground_art import CLEARINGS
 from .atm_art import atm_props
-from .oloo_art import PUSH_FOOT_Y, fallen_sprite, parked_sprite, pushing_sprite, station_signs, station_vehicles
+from .oloo_art import (PUSH_FOOT_Y, fallen_sprite, parked_sprite, pothole_sprite, pushing_sprite, station_signs,
+                       station_vehicles)
 from .settings import load_forest_coverage
-from .map_manager import BRIDGE_PATH, BRIDGE_RAILS
+from .map_manager import BRIDGE_PATH, BRIDGE_RAILS, MARKINGS
 
 CHUNK = 256
 FOREST_CELL = 128
+BAYS = {"植草磚車格": "grass-paver", "紅磚車格": "brick"}    # Bays with a paving of their own.
 OCCLUSION_FADE_SECONDS = 0.20
 
 
@@ -70,6 +77,8 @@ class CampusRenderer:
         self.navigation_route = None
         self.npcs = []
         self.oloo = None
+        self.pothole = None  # Map position of a hole in the road.
+        self.traffic_light = None  # Lights the lamps on the signal posts.
         self.bridge_shape = None
         self.bridge_props = []
         self.ground_materials = GroundMaterials(campus)
@@ -82,11 +91,14 @@ class CampusRenderer:
                 self.forest_mask.draw(shape.mask, shape.bounds.topleft)
             if shape.kind in {"buildings", "water"}:
                 self.built_mask.draw(shape.mask, shape.bounds.topleft)
-            if shape.kind in {"terrain", "草皮", "山壁", "road", "water", "小徑", "階梯", "停車位", "特別渲染"}:
+            if shape.kind in {"terrain", "草皮", "山壁", "road", "water", "小徑", "階梯", "停車位", "特別渲染", MARKINGS}:
                 for cell in self._cells(shape.bounds, CHUNK):
                     self.ground_cells[cell].append(shape)
         for shape in self.shapes:
-            if shape.kind == "小徑" and any(word in shape.name for word in ("棧", "橋")):
+            if shape.kind == "特別渲染" and shape.name in CLEARINGS:
+                self.forest_mask.erase(shape.mask, shape.bounds.topleft)
+        for shape in self.shapes:
+            if is_deck(shape):
                 self.decks[shape.id] = deck_image(shape)
             if shape.kind == "buildings":
                 b_props = building_props(shape)
@@ -105,14 +117,22 @@ class CampusRenderer:
                 self.props.append(juniper_tree(shape))
             elif shape.kind in {"樹木", "櫻花樹", "梅樹"}:
                 self.props.extend(shape_trees(shape))
+            elif shape.kind in TREE_LAYERS:
+                self.props.append(species_tree(shape))
             elif shape.kind == "圍欄障壁":
-                rails = fence_props(shape)
+                rails = platform_props(shape) or street_props(shape) or fence_props(shape)
                 self.props.extend(rails)
                 if shape.id in BRIDGE_RAILS:
                     self.bridge_props.extend(rails)
             elif shape.kind == "特別渲染":
                 self.specials[shape.id] = special_ground(shape)
                 self.props.extend(special_props(shape))
+        # Fading and cutting out multiply the alpha channel; without one a panel
+        # would stay solid, or turn black where the actor is cut out.
+        for prop in self.props:
+            if not prop.image.get_flags() & pygame.SRCALPHA:
+                solid, prop.image = prop.image, pygame.Surface(prop.image.get_size(), pygame.SRCALPHA)
+                prop.image.blit(solid, (0, 0))
         # Wall-mounted machines share their supporting facade panel's draw
         # depth. A sloping wall panel can otherwise cover its own ATM because
         # the panel uses its midpoint rather than the machine's exact foot Y.
@@ -230,6 +250,8 @@ class CampusRenderer:
         origin = rect.x*S, rect.y*S
         _tile(image, make_texture("forest"), origin)
         for shape in shapes:
+            if shape.kind == MARKINGS:               # Painted last, over the finished asphalt.
+                continue
             mask = self._shape_mask(shape, rect)
             if not mask.count():
                 continue
@@ -262,6 +284,8 @@ class CampusRenderer:
             else:
                 material = {"terrain": "terrain", "草皮": "lawn", "山壁": "forest",
                             "road": "road", "小徑": "path", "停車位": "road"}[kind]
+                if kind == "停車位":
+                    material = BAYS.get(shape.name, material)
                 self._texture(image, material, mask, origin)
             if kind == "停車位":
                 markings = pygame.Surface(image.get_size(), pygame.SRCALPHA)
@@ -272,6 +296,7 @@ class CampusRenderer:
                 markings.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
                 image.blit(markings, (0, 0))
         self.ground_materials.finish(image, rect)
+        self._markings(image, rect, [shape for shape in shapes if shape.kind == MARKINGS])
         cons_local = _part(self.campus.construction_mask, (0, 0), rect)
         if cons_local.count():
             terrain_local = _part(self.campus.terrain_mask, (0, 0), rect)
@@ -285,6 +310,16 @@ class CampusRenderer:
         if len(self.chunks) > 48:
             self.chunks.popitem(last=False)
         return image
+
+    def _markings(self, image, rect, shapes):
+        if not shapes:
+            return
+        paint = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+        for shape in shapes:
+            draw_marking(paint, shape, (rect.x*S, rect.y*S))
+        terrain = _part(self.campus.terrain_mask, (0, 0), rect).scale(image.get_size())
+        paint.blit(_mask_image(terrain), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        image.blit(paint, (0, 0))
 
     def _scale_actor(self, sprite):
         if sprite is None or abs(self.player_scale - 1.0) <= 1e-4:
@@ -340,6 +375,7 @@ class CampusRenderer:
         """Find panels sorted ahead of the player that are actually behind them."""
         # A wall panel's midpoint can be nearer than the player's feet even
         # when the actual wall at the player's X is entirely behind them.
+        # An overhang has no footprint to measure; its own depth decides.
         x, y = round(position[0]), position[1]
         first_row = {}
         behind = set()
@@ -347,7 +383,7 @@ class CampusRenderer:
         for index in range(start, len(props)):
             prop = props[index]
             key = prop.occluder_id
-            if key is None or not prop.rect.colliderect(actor_rect):
+            if key is None or prop.overhang or not prop.rect.colliderect(actor_rect):
                 continue
             shape = self._building_footprints.get(key)
             if shape is None:
@@ -449,9 +485,13 @@ class CampusRenderer:
             dest = cell[0]*CHUNK*S-native.x, cell[1]*CHUNK*S-native.y
             if ground.get_flags() & pygame.SRCALPHA:
                 visible = ground.get_rect(topleft=dest).clip(image.get_clip())
-                _tile(image.subsurface(visible), water_texture(animation_time or 0.0),
+                lake = next(s.name for s in self.ground_cells[cell] if s.kind == "water")
+                _tile(image.subsurface(visible), water_texture(animation_time or 0.0, lake),
                       (native.x + visible.x, native.y + visible.y))
             image.blit(ground, dest)
+        if self.pothole is not None and not terrain_only:
+            hole = self._scale_actor(pothole_sprite())
+            image.blit(hole, hole.get_rect(center=(round(self.pothole.x * S) - native.x, round(self.pothole.y * S) - native.y)))
         underneath = (player_image is not None and position is not None and
                       getattr(self.campus, "elevation", "ground") == "ground")
         bridge_mask = None
@@ -463,6 +503,10 @@ class CampusRenderer:
             draw_road_glow(image, self.navigation_route, S, pygame.Vector2(-native.x, -native.y),
                            bridge_mask=bridge_mask)
         props = self.visible_props(native, terrain_only=terrain_only)
+        if self.traffic_light is not None and not terrain_only:
+            for lamps in self.traffic_light.lamps():
+                if native.colliderect(lamps.rect):
+                    insort_right(props, lamps, key=lambda prop: prop.depth)
         if self.oloo is not None and not terrain_only:
             for vehicle in station_vehicles(self.oloo.stations, native):
                 insort_right(props, vehicle, key=lambda prop: prop.depth)

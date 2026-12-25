@@ -116,7 +116,7 @@ class CampusSecurityPortalTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result[0],SCENE)
         self.assertTrue(entrance.touches(result[1],self.radius))
-        self.assertEqual(result[2],'駐警隊 → 郵局 ATM')
+        self.assertEqual(result[2],'離開駐警隊 → 郵局 ATM')
 
     def test_only_one_office_portal_is_registered_in_preview_and_campus_legend(self):
         manager=self.manager()

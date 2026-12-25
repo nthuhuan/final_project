@@ -27,22 +27,22 @@ class PhoneTests(unittest.TestCase):
         phone.indices[phone.path[-1]] = index
         phone.choose()
 
-    def test_reading_is_optional_and_wrong_submission_offers_guide_link(self):
+    def test_reading_is_optional_and_a_wrong_answer_is_marked_in_place(self):
         p = Progress(); phone = Phone(p)
         # Can enter the form directly from browser without reading any article first.
         phone.go("browser"); self.choose(phone, "英文免修線上申請表")
         self.assertNotIn("english", p.english.known)
-        # Wrong exam fails and offers a shortcut to the relevant guide article.
-        self.choose(phone, "選擇 TOEIC 800"); self.choose(phone, "確認送出申請表")
+        # A wrong exam stays on the page, with the reason beside the question.
+        for answer in ("TOEIC", "800", "內容和成績單正本相符", "送出申請表"):
+            self.choose(phone, answer)
         self.assertFalse(p.english.form_filed)
-        self.assertIn("查看相關辦理說明", [o.label for o in phone.view().options])
-        self.choose(phone, "查看相關辦理說明")
-        self.assertEqual(phone.page, "article")
-        self.assertIn("english", p.english.known)
-        phone.back(); phone.back()
-        self.choose(phone, "選擇 IELTS 6.5"); self.choose(phone, "確認送出申請表")
+        self.assertEqual(phone.page, "form")
+        self.assertEqual([row.question.id for row in phone.form.rows if row.problem], ["exam"])
+        for answer in ("IELTS", "6.5", "送出申請表"):
+            self.choose(phone, answer)
         self.assertTrue(p.english.form_filed)
-        self.assertNotIn("查看相關辦理說明", [o.label for o in phone.view().options])
+        self.assertEqual(phone.view().options, [])
+        self.assertEqual([state for _, state in phone.form.steps], ["done", "now", "later", "later"])
 
     def test_rest_skips_time_and_preserves_event_timestamps(self):
         p = Progress()
@@ -640,10 +640,13 @@ class PhoneTests(unittest.TestCase):
         for expected in ("林程桓", "男性", "191104029", "資工系一年級", "300044 新竹市光復路二段101號", "禮齋一樓 103"):
             self.assertIn(expected, profile_body)
         ui.phone.back()
-        ui.phone.go("form")
-        self.assertIn("林程桓", ui.phone.view().body)
-        self.assertIn("191104029", ui.phone.view().body)
-        ui.phone.back()
+        for page in ("form", "repair_form"):
+            p.repair.broken = True
+            ui.phone.go(page)
+            card = "\n".join(ui.phone.form.card)
+            self.assertIn("林程桓", card)
+            self.assertIn("191104029", card)
+            ui.phone.back()
         p.card.lose(p)
         ui.phone.go("card_details")
         self.assertIn("林程桓", ui.phone.view().body)

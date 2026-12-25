@@ -92,13 +92,24 @@ class EnglishMission:
     def read(self, topic):
         self.known.add(topic)
 
-    def file_form(self, correct=True):
-        if self.form_filed:
-            return tr('english.file_form_01')
-        if not correct:
-            return tr('english.file_form_02')
+    def problems(self, exam, score, confirmed):
+        """What does not match the certificate, by question of the form."""
+        if exam != "ielts":
+            return {"exam": tr('english.wrong_exam')}
+        checks = (("score", score == "6.5", tr('english.wrong_score')),
+                  ("same", confirmed, tr('english.not_confirmed')))
+        return {question: text for question, right, text in checks if not right}
+
+    def file_form(self):
         self.form_filed = True
-        return tr('english.file_form_03')
+
+    def steps(self):
+        """The way from the online form to the office as (text, "done", "now" or "later")."""
+        stages = ((tr('english.step_form'), self.form_filed), (tr('english.step_parcel'), self.family == "collected"),
+                  (tr('english.step_print'), self.printed), (tr('english.step_office'), self.accepted))
+        current = next((i for i, (_, done) in enumerate(stages) if not done), None)
+        return tuple((text, "done" if done else "now" if i == current else "later")
+                     for i, (text, done) in enumerate(stages))
 
     def collect(self, progress):
         if self.family == "collected":

@@ -4,6 +4,7 @@ import pygame
 from .course import CLASS_SCENE
 from .dorm import ROOM_SCENE
 from .marker_labels import place_marker_label
+from .place_names import door_label, labelled_door
 from .portals import box_touches
 from .strings import tr, label as display_name
 
@@ -64,9 +65,10 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
     for name, point in scenes.action_points.get(scenes.scene, {}).items():
         if target_anchor is None or (not point.touches(target[1], scenes.player.radius) and pygame.Vector2(point.center).distance_to(target_anchor) > near_thresh):
             markers.append((name, point.center, "#c9f5bf" if point is service else "#73cbb2", False))
+    door = labelled_door(scenes) if not scenes.indoors and zoom >= 2 else None
     for point in scenes.checkpoints:
         if target_anchor is None or (not point.touches(target[1], scenes.player.radius) and pygame.Vector2(point.center).distance_to(target_anchor) > near_thresh):
-            markers.append((point.name if scenes.indoors or zoom >= 2 else None, point.center,
+            markers.append((door_label(scenes, scenes.scene, point) if scenes.indoors or point is door else None, point.center,
                             "#c9f5bf" if point is nearby else "#73cbb2", False))
     screen.set_clip(viewport)
     occupied = []
@@ -99,7 +101,8 @@ def draw_markers(screen, scenes, player_art, renderer, viewport, zoom, origin, t
         else:
             canvas = screen
             draw_p = p
-        pygame.draw.circle(canvas, color, draw_p, dot_r if name else small_r, ring_w)
+        full_size = name or not scenes.indoors and zoom >= 2
+        pygame.draw.circle(canvas, color, draw_p, dot_r if full_size else small_r, ring_w)
         if name is None:
             continue
         label = font.render(display_name(name), True, "#ffffff")

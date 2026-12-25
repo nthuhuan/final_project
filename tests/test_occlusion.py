@@ -148,6 +148,33 @@ class OccluderTranslucencyTests(unittest.TestCase):
                 frame = renderer._region(world, (x, y), actor)
                 self.assertTrue(pygame.image.tobytes(frame, "RGB") == pygame.image.tobytes(expected, "RGB"))
 
+    def test_panels_without_an_alpha_channel_fade_and_clip_like_the_rest(self):
+        campus = self._scene(
+            '<g inkscape:label="buildings"><rect id="house" x="160" y="360" width="160" height="120"/></g>'
+        )
+        solid = pygame.Surface((40, 40))
+        solid.fill("#dddddd")
+        panel = Prop(solid, pygame.Rect(100, 160, 40, 40), 110, "building-wall", ("building", "house"))
+        with patch("nthu_quest.campus_renderer.building_props", return_value=[panel]):
+            renderer = CampusRenderer(campus, occluder_opacity=0.25)
+        actor = pygame.Surface((16, 24), pygame.SRCALPHA)
+        actor.fill("magenta")
+        world = pygame.Rect(0, 0, 200, 200)
+        self.assertEqual(renderer._region(world).get_at((105, 165))[:3], (221, 221, 221))
+        # Behind the house: the panel lets the ground and the actor through.
+        frame = renderer._region(world, (60, 95), actor)
+        self.assertNotEqual(frame.get_at((105, 165))[:3], (221, 221, 221))
+        self.assertGreater(frame.get_at((120, 180)).r-frame.get_at((120, 180)).g, 60)
+        # Beside it, the actor is cut out of the panel and leaves no black shape.
+        panel.rect.topleft = 60, 160
+        renderer.prop_cells.clear()
+        for cell in renderer._cells(panel.rect, 128*ART_SCALE):
+            renderer.prop_cells[cell].append(renderer.props.index(panel))
+        frame = renderer._region(world, (37, 95), actor)
+        self.assertEqual(frame.get_at((74, 180))[:3], (255, 0, 255))
+        ghost = [(x, y) for x in range(60, 100) for y in range(160, 200) if frame.get_at((x, y))[:3] == (0, 0, 0)]
+        self.assertEqual(ghost, [])
+
     def test_live_building_fades_both_ways_and_can_reverse_mid_transition(self):
         campus = self._scene(
             '<g inkscape:label="buildings"><rect id="house" x="160" y="360" width="160" height="120"/></g>'

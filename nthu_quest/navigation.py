@@ -1,9 +1,12 @@
-"""Scene portals and continuously updated campus road guidance."""
+"""Scene portals and continuously updated guidance across the campus."""
 from .strings import tr
 from collections import deque
 import math
 
 import pygame
+
+from .foot_paths import PAVED, FootPaths, Surroundings, foot_route, join_routes
+from .place_names import door_label
 
 
 def _clip_segment(x1, y1, x2, y2, bounds):
@@ -147,106 +150,136 @@ def draw_road_glow(image, route, scale, origin, *, bridge_mask=None):
 
 
 class Navigator:
+    ARRIVE, LEAVE = 14, 20  # So close on foot, the line gives way to the marker of the destination.
+    LOYALTY = 8  # Another door or way has to save this much before guidance switches to it.
+    KERB = 12  # Nobody nearer to a centre line than this needs leading to the road.
+
     def __init__(self, scenes):
         self.scenes = scenes
         self.components = {}
         self.graph = None
-        self.mode = "traditional"
-        self.road_route = None
-        self.arrow_position = None
-        self._target_key = None
-        self._traditional_reason = None
-        self._approach_point = None
-        self._destination_projections = {}
-        self._scooter_projection = None
+        self._surroundings = None
+        self._scooter = None
+        self.clear()
 
     def clear(self):
-        self.mode = "traditional"
+        self.mode = "traditional"  # "road" and "foot" draw a line; this one is an arrow alone.
         self.road_route = None
         self.arrow_position = None
         self._target_key = None
-        self._traditional_reason = None
-        self._approach_point = None
+        self._choice = None  # The door and mode in use.
 
-    def _road_destination(self, network, position):
-        """The elevated entrance must never snap to the road below it."""
-        s = self.scenes
-        preferred = None
-        for point in s.maps["campus"].checkpoints.values():
-            if point.name != "風雲樓2":
-                continue
-            spawn = s.portal_spawns.get(("campus", point.id), point.center)
-            if pygame.Vector2(position).distance_to(spawn) <= 1:
-                preferred = "path149"
-                break
-        rental = getattr(s, "oloo", None)
-        # A scooter can be directly underneath the elevated road.
-        level = rental.parked_level if rental and rental.navigation_target and position == rental.parked else None
-        key = (id(network), tuple(position), preferred, level)
-        if level:
-            # A gust can move the destination every frame. Only keep its latest projection.
-            if self._scooter_projection is None or self._scooter_projection[0] != key:
-                self._scooter_projection = (key, network.project(position, level=level))
-            return self._scooter_projection[1]
-        if key not in self._destination_projections:
-            self._destination_projections[key] = network.project(position, target=True, preferred_path=preferred)
-        return self._destination_projections[key]
-
-    def _plan_road(self, network, start, position):
-        end = self._road_destination(network, position)
-        return None if start is None or end is None else network.shortest_route(start, end)
-
-    def _guide(self, target, route=None, start=None):
-        self.road_route = None
-        self.arrow_position = None if target is None else pygame.Vector2(target[1])
-        s = self.scenes
-        if target is None or s.scene != "campus":
-            self.mode = "traditional"
-            return target
-        network = getattr(s.maps["campus"], "road_network", None)
-        if network is None:
-            self.mode = "traditional"
-            return target
-        if start is None:
-            start = network.project(s.player.position, level=getattr(s.campus, "elevation", "ground"))
-        if route is None:
-            route = self._plan_road(network, start, target[1])
-        if route is None:
-            self.mode = "traditional"
-            self._traditional_reason = None
-            return target
-        position = pygame.Vector2(s.player.position)
-        destination = pygame.Vector2(target[1])
-        arrival_distance = position.distance_to(route.end.point)
-        total = start.distance+route.length+route.end.point.distance_to(destination)
-        direct = position.distance_to(destination)
-        destination_level = "bridge" if route.end.path_id == "path149" else "ground"
-        same_level = getattr(s.campus, "elevation", "ground") == destination_level
-        # Separate entry/exit thresholds keep the final approach stable while
-        # the player crosses the edge of a plaza or a road projection changes.
-        if not same_level:
-            self._traditional_reason = None
-        elif arrival_distance <= 14:
-            self._traditional_reason = "arrival"
-            self._approach_point = route.end.point.copy()
-        elif (self._traditional_reason == "arrival" and self._approach_point is not None
-              and position.distance_to(self._approach_point) <= 20):
-            pass
-        elif self._traditional_reason == "shortcut" and start.distance > 4:
-            if not s.campus.can_move(position, destination, s.player.radius):
-                self._traditional_reason = None
+    @property
+    def _paths(self):
+        """Ways for a walker, or for a scooter while one is ridden or pushed: it cannot use stairs."""
+        rental = getattr(self.scenes, "oloo", None)
+        if rental is not None and (rental.riding or rental.pushing):
+            network, solver = rental.roads.network, rental.roads.collision
         else:
-            self._traditional_reason = None
-        # A straight chord is shorter than almost every curved road. Apply the
-        # comparison after leaving the road, with a clear same-height approach.
-        if (same_level and self._traditional_reason is None and start.distance > 8 and direct+6 < total
-                and s.campus.can_move(position, destination, s.player.radius)):
-            self._traditional_reason = "shortcut"
-        self.mode = "traditional" if self._traditional_reason else "road"
-        if self.mode == "road":
-            self.road_route = route
-            self.arrow_position = route.lookahead(32)
-        return target
+            solver = self.scenes.maps["campus"]
+            network = getattr(solver, "road_network", None)
+        return FootPaths.of(network, solver, self.scenes.player.radius) if network is not None else None
+
+    def _is_parked_scooter(self, position):
+        rental = getattr(self.scenes, "oloo", None)
+        return bool(rental is not None and rental.navigation_target and position == rental.parked)
+
+    def _approach(self, paths, position):
+        s = self.scenes
+        if self._is_parked_scooter(position):
+            if s.oloo.parked_level == "bridge":
+                return paths.upstairs(position)
+            # A gust moves the scooter a little every frame; lead to where it stood a moment ago.
+            kept = self._scooter
+            if kept is None or kept.network is not paths.network or kept.position.distance_to(position) > 8:
+                kept = self._scooter = paths.approach(position)
+            return kept
+        for point in s.maps["campus"].checkpoints.values():
+            if point.name == "風雲樓2":
+                spawn = s.portal_spawns.get(("campus", point.id), point.center)
+                if pygame.Vector2(position).distance_to(spawn) <= 1:
+                    return paths.upstairs(position)
+        return paths.approach(position)
+
+    def prepare(self):
+        """Work out the walk to every campus door while the loading screen is still up."""
+        paths = self._paths
+        if paths is not None:
+            for (scene, _), position in self.scenes.portal_spawns.items():
+                if scene == "campus":
+                    self._approach(paths, position)
+
+    def _ways(self, paths, player, on_ground, doors):
+        """Yield (cost, door, mode, how to build its route) for every way to any of the doors."""
+        start = paths.network.project(player, level="ground" if on_ground else "bridge")
+        found = ((door, self._approach(paths, position)) for door, position in doors.items())
+        approaches = {door: approach for door, approach in found if approach is not None}
+        if start is None or not approaches:
+            return
+
+        def by_road(lead, join, link, approach):
+            road = paths.network.shortest_route(join, link.projection)
+            return join_routes(lead, road, approach.leg(link.projection.point))
+
+        if on_ground:
+            for door, approach in approaches.items():
+                yield approach.on_foot(player), door, "foot", lambda approach=approach: foot_route(approach.leg(player))
+            if start.distance > self.KERB:
+                around = self._surroundings
+                if around is None or not around.serve(paths, player, approaches):
+                    around = self._surroundings = Surroundings(paths, player, start.distance, approaches)
+                way = around.way(player)
+                if way is not None:
+                    lead, door, join, link = way
+                    yield (around.walk.cost_from(player), door, "road",
+                           lambda: by_road(lead, join, link, approaches[door]))
+                    return
+        for door, approach in approaches.items():
+            cost, link = approach.from_road(start)
+            yield (start.distance*PAVED+cost, door, "road",
+                   lambda link=link, approach=approach: by_road((), start, link, approach))
+
+    def _outdoors(self, doors):
+        """Choose among doors (key -> position), lay the golden line and return the key."""
+        s, paths = self.scenes, self._paths
+        player = pygame.Vector2(s.player.position)
+        on_ground = getattr(s.campus, "elevation", "ground") == "ground"
+        ways = list(self._ways(paths, player, on_ground, doors)) if paths is not None else ()
+        cost, door, mode, route = min(
+            ways, key=lambda way: way[0]-(self.LOYALTY if way[1:3] == self._choice else 0), default=(math.inf,)*4)
+        if cost == math.inf:
+            door = min(doors, key=lambda door: player.distance_to(doors[door]))
+            self._point_at(doors[door])
+            return door
+        same_door = self._choice is not None and self._choice[0] == door
+        near = self.LEAVE if self.mode == "traditional" and same_door else self.ARRIVE
+        self._choice = door, mode
+        if self._left(paths, player, on_ground, doors[door]) <= near*PAVED:
+            self._point_at(doors[door])
+        else:
+            self.mode, self.road_route = mode, route()
+            self.arrow_position = self.road_route.lookahead(32)
+        return door
+
+    def _left(self, paths, player, on_ground, position):
+        """The cost of the last steps to a door, or infinity from another height."""
+        approach = self._approach(paths, position)
+        if approach.walk is not None:
+            return approach.on_foot(player) if on_ground else math.inf
+        return math.inf if on_ground else player.distance_to(position)*PAVED
+
+    def _point_at(self, position):
+        """The arrow alone, once a line would no longer help."""
+        self.mode = "traditional"
+        self.road_route = None
+        self.arrow_position = None if position is None else pygame.Vector2(position)
+
+    def _lead(self, doors):
+        if self.scenes.scene == "campus":
+            return self._outdoors(doors)
+        door = min(doors, key=lambda door: self.scenes.player.position.distance_to(doors[door]))
+        self._point_at(doors[door])
+        return door
 
     def component(self, scene, position):
         floor = self.scenes.maps[scene]
@@ -301,18 +334,20 @@ class Navigator:
 
     def toward(self, scene, position, label):
         s = self.scenes
-        key = (s.scene, scene, tuple(position), label)
+        # The wind keeps moving a parked scooter without making it another destination.
+        spot = None if self._is_parked_scooter(position) else tuple(position)
+        key = (s.scene, scene, spot, label)
         if key != self._target_key:
-            self._traditional_reason = None
-            self._approach_point = None
+            self._choice = None
             self.mode = "road" if s.scene == "campus" else "traditional"
             self._target_key = key
         target_component = self.component(scene, position)
         current_component = self.component(s.scene, s.player.position)
         if current_component is None or target_component is None:
-            return self._guide(None)
+            return self._point_at(None)
         if scene == s.scene and target_component == current_component:
-            return self._guide((scene, position, label))
+            self._lead({None: position})
+            return scene, position, label
         if self.graph is None:
             self._build_graph()
         positions = self._node_positions()
@@ -331,32 +366,11 @@ class Navigator:
         candidates = [node for node in distances if node[0] == s.scene and
                       self.component(s.scene, positions[node]) == current_component]
         if not candidates:
-            return self._guide(None)
+            return self._point_at(None)
         hops = min(distances[node] for node in candidates)
-        candidates = sorted(node for node in candidates if distances[node] == hops)
-        road_costs = {}
-        start = None
-        network = getattr(s.maps[s.scene], "road_network", None) if s.scene == "campus" else None
-        if network is not None and self.mode != "traditional":
-            start = network.project(s.player.position, level=getattr(s.campus, "elevation", "ground"))
-            # Compare candidate doors by length only; build geometry for the winner.
-            for node in candidates:
-                end = self._road_destination(network, positions[node])
-                length = None if start is None or end is None else network.route_length(start, end)
-                if length is not None:
-                    road_costs[node] = length+end.point.distance_to(positions[node])
-
-        def cost(node):
-            if node in road_costs:
-                return road_costs[node]
-            if road_costs:
-                return float("inf")
-            return s.player.position.distance_to(positions[node])
-
-        node = min(candidates, key=cost)
-        route = self._plan_road(network, start, positions[node]) if node in road_costs else None
+        node = self._lead({node: positions[node] for node in sorted(candidates) if distances[node] == hops})
         if node[1].startswith("stair:"):
             hop_name = tr('navigation.hop_name_01')
         else:
-            hop_name = s.maps[s.scene].checkpoints[node[1]].name
-        return self._guide((s.scene, positions[node], tr('navigation.next_hop', hop_name=hop_name, destination=label)), route, start)
+            hop_name = door_label(s, s.scene, s.maps[s.scene].checkpoints[node[1]])
+        return s.scene, positions[node], tr('navigation.next_hop', hop_name=hop_name, destination=label)

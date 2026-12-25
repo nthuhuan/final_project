@@ -6,7 +6,7 @@
 
 | 地圖 | 資料夾 | 圖面 | 已接入遊戲 |
 | --- | --- | --- | --- |
-| 校園 | [campus/](campus/) | `map.svg`、補充資料 `campus-overlay-data.json` | 校園主場景；補繪來源紀錄見 [footpath-notes.md](campus/footpath-notes.md) |
+| 校園 | [campus/](campus/) | `map.svg`、補充資料 `campus-overlay-data.json` | 校園主場景；圖層分區、命名規則與補繪紀錄見 [footpath-notes.md](campus/footpath-notes.md) |
 | 行政大樓 | [buildings/administration/](buildings/administration/README.md) | 1F 主棟、演藝廳棟、出納與銀行棟，以及 2F、3F | 主棟六個互動點已標記，尚未接入 |
 | 駐警隊 | [buildings/campus-security/](buildings/campus-security/README.md) | 1F 辦公室 | 入口已接入；發卡中心預留 |
 | 劉炯朗館（資訊電機館） | [buildings/ee/](buildings/ee/README.md) | 1–8F、125 教室 | 1F 與 125 教室；2–8F 待標記與接線 |

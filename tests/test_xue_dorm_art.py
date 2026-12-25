@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.xue_dorm_art import CROWN, HEIGHT, LETTER, LOBBY, PORTHOLE, RAIL, TOWER_DEPTH
+from nthu_quest.buildings.xue_dorm_art import CROWN, HEIGHT, LETTER, LOBBY, PORTHOLE, RAIL, TOWER_DEPTH
 
 
 class XueDormArtTests(unittest.TestCase):

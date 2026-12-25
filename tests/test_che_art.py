@@ -13,7 +13,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.che_art import (
+from nthu_quest.buildings.che_art import (
     BAND,
     GLASS_A,
     MAIN_H,

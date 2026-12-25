@@ -7,8 +7,8 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.hong_dorm_art import (FRAME, HEIGHT, LETTER, _FRONT, _GLYPHS,
-                                      _normalized, _tone)
+from nthu_quest.buildings.hong_dorm_art import (FRAME, HEIGHT, LETTER, _FRONT, _GLYPHS,
+                                                _normalized, _tone)
 
 
 class HongDormArtTests(unittest.TestCase):

@@ -15,10 +15,10 @@ from shared_maps import campus_map
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
-from nthu_quest.hui_dorm_art import (BINS, CROWN, EAST_COURT, HEIGHT, HYDRANT, LAP, LOWER_SILL,
-                                     OUTLINE, SIGN, STAIR, UPPER_SILL, WEST_COURT, WINGS,
-                                     _court_end, _east_end, _lounge, _north_wing, _rooms,
-                                     hui_dorm_props)
+from nthu_quest.buildings.hui_dorm_art import (BINS, CROWN, EAST_COURT, HEIGHT, HYDRANT, LAP, LOWER_SILL,
+                                               OUTLINE, SIGN, STAIR, UPPER_SILL, WEST_COURT, WINGS,
+                                               _court_end, _east_end, _lounge, _north_wing, _rooms,
+                                               hui_dorm_props)
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
 

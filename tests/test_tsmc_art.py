@@ -14,7 +14,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.tsmc_art import (
+from nthu_quest.buildings.tsmc_art import (
     BALCONY_FACE,
     BAND_LIGHT,
     BRICK,

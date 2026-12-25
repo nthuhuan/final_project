@@ -7,9 +7,9 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.ping_dorm_art import (AC, CAGE, CAGE_LIGHT, FIN_FRONT, HEIGHT, LETTER, PAD,
-                                      STEP, STEEL_LIGHT, _GLYPHS, _canonical, _face_tone,
-                                      _tone)
+from nthu_quest.buildings.ping_dorm_art import (AC, CAGE, CAGE_LIGHT, FIN_FRONT, HEIGHT, LETTER, PAD,
+                                                STEP, STEEL_LIGHT, _GLYPHS, _canonical, _face_tone,
+                                                _tone)
 
 MARGIN = 24
 TOP = HEIGHT+PAD+MARGIN

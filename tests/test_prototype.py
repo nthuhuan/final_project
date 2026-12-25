@@ -16,6 +16,7 @@ from nthu_quest.quest import Quest, FirstQuest, ATMQuest
 from svgelements import Path as SvgPath
 from nthu_quest.camera import Camera
 from nthu_quest.settings import load_follow_zoom
+from nthu_quest.user_settings import UserSettings
 from nthu_quest import game
 from shared_maps import campus_map
 
@@ -160,7 +161,7 @@ class PrototypeTests(unittest.TestCase):
                         for _ in range(20):
                             player.move(direction, 0.05, Wall(), sprint=sprint)
                             self.assertTrue(Wall().can_stand(player.position, player.radius))
-                        expected = Player.SPEED * (1.65 if sprint else 1) * math.sin(math.radians(incidence))
+                        expected = Player.SPEED * (1.5 if sprint else 1) * math.sin(math.radians(incidence))
                         self.assertAlmostEqual(player.position.dot(tangent), expected, delta=0.05)
                         before = player.position.copy()
                         player.move((0, 0), 1, Wall())
@@ -280,7 +281,7 @@ class PrototypeTests(unittest.TestCase):
             if blend == 1:
                 self.assertEqual(pygame.Vector2(self.campus.size)/2*zoom+origin, viewport.center)
 
-    def test_space_sidestep_ignores_shift_recovers_focus_and_exits_in_game_loop(self):
+    def test_space_sidesteps_left_shift_runs_and_focus_recovers_in_game_loop(self):
         deltas = []
         sidestep_triggers = []
 
@@ -306,7 +307,7 @@ class PrototypeTests(unittest.TestCase):
                 return 20
 
         # Space alone sidesteps left then right; Space+A sidesteps left faster
-        # than walking; walking back with D + Shift stays at normal speed.
+        # than walking; walking back with D is faster only with the left Shift.
         # Focus recovery and window close use the real loop.
         events = [
             [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)],
@@ -337,7 +338,9 @@ class PrototypeTests(unittest.TestCase):
         with patch.object(sys, "argv", ["main.py", "--scene", "campus"]), \
              patch.object(game, "CampusMap", return_value=self.campus), \
              patch.object(game, "Player", RecordingPlayer), \
+             patch.object(game, "load_user_settings", UserSettings), \
              patch.object(game, "play_sidestep_sfx") as play_sfx, \
+             patch.object(game, "load_sprint_multiplier", return_value=1.8), \
              patch.object(pygame.time, "Clock", FixedClock), \
              patch.object(pygame.event, "get", side_effect=events), \
              patch.object(pygame.key, "get_pressed", side_effect=[defaultdict(bool, s) for s in states]), \
@@ -353,9 +356,9 @@ class PrototypeTests(unittest.TestCase):
         self.assertLess(deltas[0].x, 0)
         self.assertGreater(deltas[1].x, 0)
         self.assertGreater(abs(deltas[2].x), deltas[15].x)
-        # Shift keys do not alter normal walking speed once sidestep finishes.
-        self.assertGreater(deltas[15].x, 0)
-        self.assertAlmostEqual(deltas[15].x, deltas[16].x)
+        # Holding the right key would bring up the Filter Keys prompt of Windows.
+        self.assertGreater(deltas[17].x, 0)
+        self.assertAlmostEqual(deltas[15].x, deltas[17].x * 1.8)
         self.assertAlmostEqual(deltas[16].x, deltas[17].x)
         self.assertEqual(deltas[18].length(), 0)
 

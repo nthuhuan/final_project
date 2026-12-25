@@ -1,4 +1,4 @@
-"""Short random gusts and repeatable jet departures/returns over the campus."""
+"""Short random gusts and a single jet departure over the campus."""
 import math
 from random import Random
 
@@ -6,17 +6,18 @@ import pygame
 
 from .achievements import HAWAII_JET, STRONG_WIND
 from .audio import loop_sfx, stop_sfx
-from .settings import DEFAULT_PLANE_END, DEFAULT_PLANE_SCALE, DEFAULT_PLANE_SPEED, DEFAULT_PLANE_START
+from .settings import (DEFAULT_PLANE_END, DEFAULT_PLANE_SCALE, DEFAULT_PLANE_SPEED, DEFAULT_PLANE_START,
+                       DEFAULT_WIND_STRENGTH)
 from .sky_art import jet_sprite
 
 
 class WindGust:
-    STRENGTH = 0.70
     WAIT = (12.0, 26.0)  # Seconds of active outdoor play between gusts.
     DURATION = (4.0, 7.0)
 
-    def __init__(self, rng=None):
+    def __init__(self, rng=None, *, strength=DEFAULT_WIND_STRENGTH):
         self.rng = rng or Random()
+        self.strength = strength  # Share of walking speed.
         self.wait = self.rng.uniform(*self.WAIT)
         self.remaining = 0.0
         self.duration = 0.0
@@ -47,15 +48,15 @@ class WindGust:
                 self.duration = self.remaining = self.rng.uniform(*self.DURATION)
                 self.elapsed = 0.0
 
-    def apply(self, player, campus, progress, dt, direction=(0, 0), *, speed_scale=1.0, drift=None):
+    def apply(self, player, campus, progress, dt, direction=(0, 0), *, sprint=False, speed_scale=1.0, drift=None):
         """Combine wind and input before collisions; walls cannot cause alternating pushes."""
         before = player.position.copy()
         if drift is None:
-            drift = self.direction * player.speed * self.STRENGTH if self.active else pygame.Vector2()
+            drift = self.direction * player.speed * self.strength if self.active else pygame.Vector2()
         if player.sidestepping:
-            player.update_sidestep(dt, campus, drift=drift)
+            player.update_sidestep(dt, campus, sprint=sprint, drift=drift)
         else:
-            player.move(direction, dt, campus, drift=drift, speed_scale=speed_scale)
+            player.move(direction, dt, campus, sprint, drift=drift, speed_scale=speed_scale)
         # A wind entirely blocked by a wall does not count, even if the player
         # walks along that wall. Moving against the wind also counts as being blown.
         if self.active and abs((player.position - before).dot(self.direction)) > 1e-7:
@@ -63,7 +64,7 @@ class WindGust:
 
     def sync_audio(self, *, audible):
         if self.active and audible:
-            # Fade the sound at either end; physical force stays exactly 70%.
+            # Fade the sound at either end; the physical force stays constant.
             gain = min(1.0, self.elapsed / 0.6, self.remaining / 0.7)
             loop_sfx("wind", gain=gain, pan=self.direction.x * 0.3)
         else:
@@ -105,20 +106,22 @@ class WindGust:
 
 
 class CampusPlane:
-    FIRST_WAIT = (16.0, 32.0)
-    WAIT = (24.0, 52.0)
+    """Flies over once per game, never during the opening minutes."""
+    GRACE = 180.0  # Real seconds since play began, counting indoors and in menus.
+    WAIT = (16.0, 32.0)  # Seconds of active outdoor play after that.
     BASE_WIDTH = 158
 
     def __init__(self, rng=None, *, speed=DEFAULT_PLANE_SPEED, scale=DEFAULT_PLANE_SCALE,
-                 start=DEFAULT_PLANE_START, end=DEFAULT_PLANE_END):
+                 start=DEFAULT_PLANE_START, end=DEFAULT_PLANE_END, flown=False):
         self.rng = rng or Random()
         self.speed = speed
         self.width = round(self.BASE_WIDTH * scale)
         self.start, self.end = start, end
-        self.wait = self.rng.uniform(*self.FIRST_WAIT)
+        self.grace = self.GRACE
+        self.wait = self.rng.uniform(*self.WAIT)
         self.fraction = 0.0
-        self.outbound = True
         self.active = False
+        self.flown = flown
 
     def _path(self, viewport):
         # At an edge, allow the whole sprite to enter/leave the screen.
@@ -136,8 +139,8 @@ class CampusPlane:
         return point(self.start, self.end), point(self.end, self.start)
 
     def summon(self, viewport):
-        """Skip the offscreen approach, including on vertical and diagonal routes."""
-        self.active = self.outbound = True
+        """Fly now, skipping the offscreen approach, also on vertical and diagonal routes."""
+        self.active = True
         start, end = self._path(viewport)
         self.fraction = 0.0
         for a, b, edge, far in ((start.x, end.x, viewport.left, viewport.right),
@@ -148,11 +151,14 @@ class CampusPlane:
                 self.fraction = max(self.fraction, min(0.5, (target - a) / (b - a)))
 
     def update(self, dt, viewport, *, enabled=True):
-        if not enabled:
-            return
         # No collision substeps here. Count the full frame even on slow map redraws.
         dt = max(dt, 0.0)
+        self.grace = max(0.0, self.grace - dt)
+        if not enabled:
+            return
         if not self.active:
+            if self.flown or self.grace:
+                return
             self.wait -= dt
             if self.wait > 0:
                 return
@@ -165,13 +171,10 @@ class CampusPlane:
         if self.fraction >= 1.0:
             self.fraction = 1.0
             self.active = False
-            self.outbound = not self.outbound
-            self.wait = self.rng.uniform(*self.WAIT)
+            self.flown = True
 
     def frame(self, viewport):
         start, end = self._path(viewport)
-        if not self.outbound:
-            start, end = end, start
         direction = end - start
         facing_left = direction.x < 0
         angle = math.degrees(math.atan2(direction.y, abs(direction.x)))
@@ -201,6 +204,6 @@ class CampusPlane:
         screen.set_clip(viewport)
         screen.blit(sprite, rect)
         screen.set_clip(old_clip)
-        if seen and self.outbound and progress is not None:
+        if seen and progress is not None:
             progress.unlock_achievement(HAWAII_JET)
         return seen

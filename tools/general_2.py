@@ -4,7 +4,7 @@ from library_trace import Trace
 from library_media import (
     INTERACTIVE_ROOM_COLOR, SEALED_ROOM_COLOR, room as polygon_room, sealed_room,
 )
-from stair_art import NUMBER_RE, draw_switchback_stairs
+from stair_art import NUMBER_RE, lerp_color, add_stair_trigger, draw_switchback_stairs
 
 
 SLUG = 'general-2-1f'
@@ -74,32 +74,72 @@ def toilet(t, x, y, w, h, identifier, side='top', accessible=False):
     t.a.inventory['toilet_cubicles'] += 1
 
 
+def flight(t, x, y, w, h, treads, identifier, shades, sideways=False, closed=False):
+    """Treads across the way one climbs; a closed flight shows them but cannot be entered."""
+    if closed:
+        t.rect('牆面',x,y,w,h,shades[0],identifier+'-closed','未開放的梯段')
+        t.blocked(identifier+'未開放',x+w/2,y+h/2)
+    for i in range(treads):
+        color = lerp_color(*shades,(i+.5)/treads)
+        tread = (x+w*i/treads,y,w/treads,h) if sideways else (x,y+h*i/treads,w,h/treads)
+        t.rect('裝飾',*tread,color,identifier if not i else None,'踏階' if not i else None)
+    for i in range(treads+1):
+        edge = (x+w*i/treads,y,x+w*i/treads,y+h) if sideways else (x,y+h*i/treads,x+w,y+h*i/treads)
+        t.a.line('裝飾',*t.p(*edge[:2]),*t.p(*edge[2:]),'#7d8f82',.8)
+
+
 def central_core(t, tea_title='茶水間', role='bottom'):
-    """Shared 1/2F stair, shaft and tea-room geometry in detail coordinates."""
+    """Shared 1/2F stairs round three sides of the lift, and the tea room below.
+
+    As on the plan in the building: the lift opens straight onto the corridor,
+    between the doors of the stairs, and the flight behind it runs sideways.
+    One climbs from the left door to the right one of the floor above, so the
+    right door of 1F and the left door of 2F lead to floors the game lacks.
+    """
     a = t.a
-    room(t,[(535,380),(743,380),(743,545),(535,545)],'detail-central-stairs','',
-         {0:[(565,380,40),(715,380,40)]},(640,400),color='#e0e4da',sealed=False)
-    draw_switchback_stairs(
-        a, *t.p(535, 380), 208, 165,
-        entry_end='top',
-        key='central-stairs',
-        role=role,
-        through=True,
-        identifier='detail-central-stairs',
-        walk_fn=t.walk,
-        blocked_fn=t.blocked,
-        text_fn=lambda label, px, py, size: t.label(label, px, py, size, kind='stair-dir'),
-        wall_inset=1.2,
-        div_half=37.0,
-        entry_depth=40.0,
-        turn_depth=51.0,
-        draw_floor=False,
-        draw_divider=False,
-        label_size=8.5,
-    )
-    a.lift(*t.p(602,420),74,74,'detail-central-shaft')
-    text(t,'井道',639,457,8)
-    t.blocked('中央井道',639,457)
+    left, right, corridor, bottom = 535, 743, 380, 545
+    front, landing, back = 405, 425, 489            # The doors, the first tread and the lift's back.
+    lift_left, lift_right = 598, 680
+    middle, gap, name = (lift_left+lift_right)/2, 36, 'detail-central-stairs'
+    up = role == 'bottom'
+
+    t.polygon('地板',[(left,corridor),(right,corridor),(right,bottom),(left,bottom)],'#e0e4da',name+'-floor')
+    for wall in ((left,corridor,left,bottom),(left,bottom,right,bottom),(right,bottom,right,corridor)):
+        t.wall(*wall)
+    for side,x in (('left',left),('right',right-20)):
+        t.rect('牆面',x,corridor,20,front-corridor,EDGE,f'{name}-{side}-column','柱')
+    a.lift(*t.p(lift_left,front),lift_right-lift_left,back-front,'detail-central-shaft')
+    t.rect('裝飾',middle-17,front,34,5,'#eef0e8','detail-central-lift-doors','電梯門',stroke=EDGE,width=.6)
+    a.line('裝飾',*t.p(middle,front),*t.p(middle,front+5),EDGE,.8)
+    text(t,'電梯',middle,front+45,8.5)
+    t.blocked('中央井道',middle,front+40)
+    t.walk('中央電梯前',middle,392)
+
+    pale, deep, shut = ('#f3f1e7','#dce1d5'), ('#d7ddd1','#b4bfb0'), ('#cbd1c6','#b9c1b4')
+    for x,inner,door,open_ in ((left+1.2,lift_left,lift_left-22,up),(lift_right,right-1.2,lift_right+22,not up)):
+        side = 'left' if x < middle else 'right'
+        t.wall(x,front,door-gap/2,front)
+        t.wall(door+gap/2,front,inner,front)
+        flight(t,x,landing,inner-x,back-landing,9,f'{name}-{side}',(pale if up else deep) if open_ else shut,closed=not open_)
+        if not open_:
+            t.rect('牆面',door-gap/2,front-1.5,gap,3,'#ac805c',f'{name}-{side}-door','關上的樓梯門')
+            continue
+        a.door(*t.p(door,front),gap,flip=True)
+        at = (x+inner)/2
+        text(t,'上' if up else '下',at,front+11,8.5,'stair-dir')
+        for start,end in (((at,landing+4),(at,back-5)),((at,back-5),(at-3,back-9)),((at,back-5),(at+3,back-9))):
+            a.line('裝飾',*t.p(*start),*t.p(*end),'#4a5c51',1)
+        t.walk(name+'門內',at,front+11)
+        t.walk(name+'梯段',at,(landing+back)/2)
+        t.walk(name+'轉角平台',at,(back+bottom)/2)
+    flight(t,lift_left,back,lift_right-lift_left,bottom-back-1.2,10,name+'-back',pale if up else deep,sideways=True)
+    t.walk(name+'後側梯段',middle,(back+bottom)/2)
+    # The zigzag with which plans cut a flight marks where the floor changes.
+    cut = [(middle+4,back+2),(middle-1,back+20),(middle+3,back+24),(middle-5,back+27),(middle-1,back+31),(middle-5,bottom-2)]
+    for start,end in zip(cut,cut[1:]):
+        a.line('裝飾',*t.p(*start),*t.p(*end),'#4c5c52',1)
+    add_stair_trigger(a,'central-stairs',role,t.vertices([(left+1.2,back),(right-1.2,back),(right-1.2,bottom-1.2),(left+1.2,bottom-1.2)]),
+                      back-landing,landing-front)
     a.inventory['stairs'] += 1
     a.inventory['shafts'] += 1
 

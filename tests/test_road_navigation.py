@@ -22,8 +22,8 @@ from nthu_quest.player import Player
 from nthu_quest.progress import Progress
 
 
-def road_map(path):
-    """Real loader and real curves, with an unobstructed synthetic plaza."""
+def road_map(path, layers=""):
+    """Real loader and real curves, on an open plaza unless more layers are given."""
     with TemporaryDirectory() as directory:
         source = Path(directory) / "campus.svg"
         source.write_text(
@@ -32,7 +32,7 @@ def road_map(path):
             'viewBox="0 0 800 800">'
             '<g inkscape:label="terrain"><rect width="800" height="800" fill="white"/></g>'
             f'<g inkscape:label="road_mid"><path id="route" d="{path}" '
-            'fill="none" stroke="blue" stroke-width="20"/></g></svg>',
+            f'fill="none" stroke="blue" stroke-width="20"/></g>{layers}</svg>',
             encoding="utf-8")
         return CampusMap(source)
 
@@ -85,19 +85,22 @@ class RoadNavigationTests(unittest.TestCase):
         self.assertLess(pygame.Vector2(route.points[0]).distance_to((20, 60)), 0.01)
         self.assertTrue(all(pygame.Vector2(point).y >= 60 - 0.01 for point in route.points))
 
-    def test_arrival_hysteresis_and_return_to_road_guidance(self):
+    def test_line_leads_up_to_the_door_and_gives_way_to_its_marker(self):
         self.guide()
-        self.scenes.player.position.update(148, 100)
+        self.scenes.player.position.update(148, 100)  # The end of the road is not the door.
+        self.guide()
+        self.assertEqual(self.navigator.road_route.points[-1], self.target)
+        self.scenes.player.position.update(158, 112)
         self.guide()
         self.assertEqual(self.navigator.mode, "traditional")
         self.assertIsNone(self.navigator.road_route)
         self.assertEqual(self.navigator.arrow_position, self.target)
-        self.scenes.player.position.update(143, 100)
+        self.scenes.player.position.update(156, 108)
         self.guide()
-        self.assertEqual(self.navigator.mode, "traditional", "Small endpoint jitter must not flicker")
-        self.scenes.player.position.update(132, 100)
+        self.assertEqual(self.navigator.mode, "traditional", "Small steps near the door must not flicker")
+        self.scenes.player.position.update(150, 104)
         self.guide()
-        self.assertEqual(self.navigator.mode, "road")
+        self.assertIsNotNone(self.navigator.road_route)
 
     def test_indoor_scene_restores_direct_arrow(self):
         self.guide()
@@ -110,26 +113,25 @@ class RoadNavigationTests(unittest.TestCase):
         self.assertIsNone(self.navigator.road_route)
         self.assertEqual(self.navigator.arrow_position, self.target)
 
-    def test_plaza_shortcut_changes_mode_and_uses_distance_hysteresis(self):
-        self.guide()
-        self.scenes.player.position.update(80, 111)
-        self.guide()
-        self.assertEqual(self.navigator.mode, "traditional")
-        self.assertEqual(self.navigator.arrow_position, self.target)
-        self.scenes.player.position.update(80, 106)
-        self.guide()
-        self.assertEqual(self.navigator.mode, "traditional")
-        self.scenes.player.position.update(80, 102)
+    def test_open_plaza_is_crossed_in_a_straight_line(self):
         self.guide()
         self.assertEqual(self.navigator.mode, "road")
-
-    def test_shorter_straight_line_through_obstacles_does_not_disable_road_guidance(self):
+        start = pygame.Vector2(95, 119)
+        self.scenes.player.position.update(start)
         self.guide()
-        self.scenes.player.position.update(80, 111)
-        with patch.object(self.campus, "can_move", return_value=False):
+        self.assertEqual(self.navigator.mode, "foot")
+        self.assertEqual(self.navigator.road_route.points, (start, self.target))
+        towards = self.navigator.arrow_position - start
+        self.assertAlmostEqual(towards.length(), 32, places=3)
+        self.assertLess(abs(towards.angle_to(self.target - start)), .1)
+        # Swaying a little does not switch back and forth between two ways that cost the same.
+        for y in (116, 119, 115, 118):
+            self.scenes.player.position.y = y
             self.guide()
+            self.assertEqual(self.navigator.mode, "foot")
+        self.scenes.player.position.update(20, 40)
+        self.guide()
         self.assertEqual(self.navigator.mode, "road")
-        self.assertIsNotNone(self.navigator.road_route)
 
     def test_start_projection_uses_elevation_and_bridge_entrance_is_explicit(self):
         self.campus.checkpoints = {
@@ -137,6 +139,7 @@ class RoadNavigationTests(unittest.TestCase):
         for level in ("ground", "bridge"):
             with self.subTest(level=level):
                 self.campus.elevation = level
+                self.campus.road_network.foot_paths = {}
                 navigator = Navigator(self.scenes)
                 with patch.object(self.campus.road_network, "project",
                                   wraps=self.campus.road_network.project) as project:
@@ -148,7 +151,7 @@ class RoadNavigationTests(unittest.TestCase):
                                     for call in project.call_args_list))
 
     def test_switching_targets_resets_arrival_and_clearing_removes_guidance(self):
-        self.scenes.player.position.update(148, 100)
+        self.scenes.player.position.update(158, 114)
         self.guide()
         self.assertEqual(self.navigator.mode, "traditional")
         self.navigator.toward("campus", (20, 20), "另一棟建築")
@@ -160,12 +163,14 @@ class RoadNavigationTests(unittest.TestCase):
         self.assertEqual(self.navigator.mode, "traditional")
 
     def test_equal_portal_hops_choose_shorter_road_over_closer_straight_line(self):
-        campus = road_map("M80 80 V600 H640 V80 H160")
+        # The nearer door is behind a building that reaches far down between the two.
+        campus = road_map("M80 80 V600 H640 V80 H160",
+                          '<g inkscape:label="buildings"><rect id="hall" x="104" y="0" width="32" height="560"/></g>')
         scenes = scene_stub(campus)
         first, second = pygame.Vector2(40, 20), pygame.Vector2(20, 100)
         campus.checkpoints = {
-            "a": SimpleNamespace(name="近卻繞遠入口"),
-            "b": SimpleNamespace(name="道路最近入口")}
+            "a": SimpleNamespace(id="a", name="近卻繞遠入口"),
+            "b": SimpleNamespace(id="b", name="道路最近入口")}
         inside = SimpleNamespace(size=(200, 200), walkable=pygame.Mask((200, 200), fill=True))
         scenes.maps["inside"] = inside
         for identifier, point in (("a", first), ("b", second)):
@@ -178,18 +183,14 @@ class RoadNavigationTests(unittest.TestCase):
         self.assertEqual(result[1], second)
         self.assertIn("道路最近入口", result[2])
         self.assertEqual(navigator.mode, "road")
-        # Once the player is using final-approach guidance, entrance comparison
-        # follows straight distance as it did before road navigation existed.
-        navigator.mode = "traditional"
-        result = navigator.toward("inside", (100, 100), "建築內部")
-        self.assertEqual(result[1], first)
-        self.assertIn("近卻繞遠入口", result[2])
+        scenes.player.position.update(60, 40)  # On the other side the choice turns round.
+        self.assertEqual(navigator.toward("inside", (100, 100), "建築內部")[1], first)
 
     def test_final_approach_does_not_oscillate_between_two_entrances(self):
         campus = road_map("M80 240 V600 H640 V240 H200")
-        scenes = scene_stub(campus, (20, 60))
-        entrances = {"a": pygame.Vector2(50, 60), "b": pygame.Vector2(20, 10)}
-        campus.checkpoints = {key: SimpleNamespace(name=key) for key in entrances}
+        scenes = scene_stub(campus, (60, 60))
+        entrances = {"a": pygame.Vector2(100, 60), "b": pygame.Vector2(20, 60)}
+        campus.checkpoints = {key: SimpleNamespace(id=key, name=key) for key in entrances}
         scenes.maps["inside"] = SimpleNamespace(
             size=(200, 200), walkable=pygame.Mask((200, 200), fill=True))
         for key, point in entrances.items():
@@ -199,35 +200,31 @@ class RoadNavigationTests(unittest.TestCase):
             scenes.portal_links["inside", key] = ("campus", key)
         navigator = Navigator(scenes)
         first = navigator.toward("inside", (100, 100), "建築內部")
-        self.assertEqual(first[1], entrances["b"], "Road distance selects B before final approach")
-        self.assertEqual(navigator.mode, "traditional")
-        for frame in range(6):
-            with self.subTest(frame=frame):
+        for sway in (0, 2, -2, 1, -1, 2):
+            with self.subTest(sway=sway):
+                scenes.player.position.x = 60 + sway
                 result = navigator.toward("inside", (100, 100), "建築內部")
-                self.assertEqual(result[1], entrances["a"], "Final approach compares straight distance")
-                self.assertEqual(navigator.mode, "traditional", "Standing still must not flicker guidance modes")
+                self.assertEqual(result[1], first[1], "Halfway between two doors the choice must not flicker")
+        scenes.player.position.x = 180 - first[1].x * 1.5  # Clearly nearer to the other door.
+        self.assertNotEqual(navigator.toward("inside", (100, 100), "建築內部")[1], first[1])
 
     def test_same_coordinates_on_another_height_are_not_arrival_or_shortcut(self):
-        position = self.scenes.player.position.copy()
-        start = SimpleNamespace(point=position + (12, 0), distance=12, path_id="surface")
-        end = SimpleNamespace(point=position.copy(), distance=0, path_id="path149")
-        ahead = position + (0, 32)
-        route = SimpleNamespace(start=start, end=end, length=300,
-                                points=(start.point, ahead, end.point),
-                                lookahead=lambda distance: ahead)
-        network = SimpleNamespace(
-            project=lambda point, *, target=False, **kwargs: end if target else start,
-            shortest_route=lambda source, destination: route)
-        with patch.object(self.campus, "road_network", network):
-            for level, end_path in (("ground", "path149"), ("bridge", "surface")):
-                with self.subTest(level=level, destination_path=end_path):
-                    self.campus.elevation = level
-                    end.path_id = end_path
-                    navigator = Navigator(self.scenes)
-                    navigator.toward("campus", position, "另一高度的入口")
-                    self.assertEqual(navigator.mode, "road")
-                    self.assertIs(navigator.road_route, route)
-                    self.assertEqual(navigator.arrow_position, ahead)
+        # The deck leaves the ground road at its northern end and passes over it further south.
+        campus = road_map("M80 400 H640 M80 400 V80 H400", """
+            <g inkscape:label="小徑"><path id="path149" d="M400 80 V640" fill="none" stroke="grey" stroke-width="24"/></g>
+            <g inkscape:label="互動點"><rect id="door" inkscape:label="風雲樓2" x="392" y="620" width="16" height="16"/></g>""")
+        door = campus.checkpoints["door"].center
+        for level, position, target in (("ground", (100, 150), door), ("bridge", (100, 100), (100, 104))):
+            with self.subTest(level=level):
+                campus.elevation = level
+                navigator = Navigator(scene_stub(campus, position))
+                navigator.toward("campus", target, "另一高度的入口")
+                self.assertEqual(navigator.mode, "road")
+                self.assertGreater(navigator.road_route.length, 150)
+        campus.elevation = "bridge"
+        navigator = Navigator(scene_stub(campus, (100, 150)))
+        navigator.toward("campus", door, "同一高度的入口")
+        self.assertEqual(navigator.mode, "traditional")
 
     def test_hud_arrow_uses_route_direction_then_returns_to_target(self):
         self.guide()

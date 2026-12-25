@@ -23,6 +23,7 @@ class Prop:
     depth: float       # Ground / footpoint Y in world coordinates.
     kind: str = "prop"
     occluder_id: object = None
+    overhang: bool = False  # Carried over open ground, outside the building's footprint.
 
 
 def seed_for(value):

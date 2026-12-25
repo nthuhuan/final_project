@@ -41,7 +41,9 @@ class EnglishTests(unittest.TestCase):
         e.collect(p); e.load_printer(p); e.print_documents(p)
         self.assertFalse(e.form_filed or e.printed or e.printer_loaded)
         self.assertEqual(p.transit, 10)
-        e.file_form(correct=False)
+        for answers in ((None, None, None), ("toeic", "800", True), ("ielts", "7.0", True), ("ielts", "6.5", None)):
+            self.assertTrue(e.problems(*answers), answers)
+        self.assertEqual(e.problems("ielts", "6.5", True), {})
         self.assertFalse(e.form_filed)
         e.file_form()
         self.assertTrue(e.form_filed)

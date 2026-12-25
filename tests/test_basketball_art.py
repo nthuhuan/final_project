@@ -12,7 +12,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE, RenderShape
 from nthu_quest.special_art import (
-    _basketball_courts, _frame, special_ground, special_props,
+    COURT_GREEN, COURT_LILAC, COURT_RED, POST_PAD, _basketball_courts, _frame, special_ground, special_props,
 )
 
 
@@ -67,6 +67,22 @@ class BasketballTests(unittest.TestCase):
                 local = (source(center, .04+.92*length)-origin)*ART_SCALE
                 self.assertTrue(self.white_near(art, local), (lane, length))
 
+    def test_green_courts_with_lilac_keys_lie_in_brick_red_margins(self):
+        shape, source = self.venue()
+        art = special_ground(shape)
+        origin = pygame.Vector2(shape.bounds.topleft)
+        width = (1-2*.025-3*.016)/4
+
+        def near(u, v, color):
+            x, y = map(round, (source(u, v)-origin)*ART_SCALE)
+            return pygame.mask.from_threshold(art.subsurface((x-4, y-4, 9, 9)), pygame.Color(color),
+                                              (1, 1, 1, 255)).count()
+        for lane in range(4):
+            left = .025+lane*(width+.016)
+            self.assertGreater(near(left+width*.5, .13, COURT_LILAC), 20, lane)
+            self.assertGreater(near(left+width*.2, .36, COURT_GREEN), 20, lane)
+        self.assertGreater(near(.025+width+.008, .3, COURT_RED), 8)
+
     def test_long_axes_turn_ninety_degrees_and_stay_parallel_after_svg_rotation(self):
         width = (1-2*.025-3*.016)/4
         for angle in (0, 31, -40, 89):
@@ -110,7 +126,7 @@ class BasketballTests(unittest.TestCase):
                         colors = [prop.image.get_at((px, py))
                                   for py in range(max(0, y-1), min(prop.image.get_height(), y+2))
                                   for px in range(max(0, x-1), min(prop.image.get_width(), x+2))]
-                        self.assertIn(pygame.Color("#e2e3ce"), colors)
+                        self.assertIn(pygame.Color(POST_PAD), colors)
                 for actual, wanted in zip(sorted(p.depth for p in props), sorted(expected)):
                     self.assertAlmostEqual(actual, wanted, places=5)
 

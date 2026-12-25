@@ -1,6 +1,6 @@
 """Compact campus HUD, lower-right phone and a horizontal item tray."""
 from .strings import tr, label as display_name
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 
 import pygame
@@ -8,6 +8,7 @@ import pygame
 from .achievements import ACHIEVEMENTS
 from .audio import play_click_sfx, play_sfx
 from .badge_art import badge_image
+from .form_art import draw_count, draw_form
 from .phone import Phone
 from . import inventory_art, phone_art
 from .phone_modern_ui import ModernPhoneController
@@ -66,6 +67,28 @@ class Dialog:
     progress_badge: str = ""
     revealed: int = 0
     delay: float = 1.0  # In character intervals, including the first character.
+    fields: list = field(default_factory=list)  # DigitFields above the choices.
+    focus: int | None = None  # The field being typed; None while the choices have the focus.
+    error: str = ""
+
+    def move(self, delta):
+        """Step through the fields and then the choices, round and round."""
+        place = len(self.fields) + self.index if self.focus is None else self.focus
+        place = (place + delta) % (len(self.fields) + len(self.choices))
+        self.focus = place if place < len(self.fields) else None
+        if self.focus is None:
+            self.index = place - len(self.fields)
+
+    def confirm(self):
+        """Run the selected choice. A finished field first leads to one that is not."""
+        if self.focus is None:
+            self.choices[self.index][1]()
+            return
+        missing = [i for i, item in enumerate(self.fields) if not item.complete]
+        if missing and self.focus not in missing:
+            self.focus = missing[0]
+        else:
+            self.choices[0][1]()
 
     @property
     def typing(self):
@@ -140,6 +163,7 @@ class HUD(HUDMessaging):
         self._hud_phone_btn = None
         self._hud_bag_btn = None
         self._hud_profile_btn = None
+        self._hud_navigation_btn = None
         self._profile_close_btn = None
         self._profile_ok_btn = None
         self._bag_rect = None
@@ -171,6 +195,7 @@ class HUD(HUDMessaging):
         self._phone_hidden_above = 0
         self._phone_hidden_below = 0
         self._dialog_option_hitboxes = []
+        self._dialog_field_hitboxes = []
         self._speech_box_rect = None
         self._speech_cancel_rect = None
         self._guide_next_btn = None
@@ -343,6 +368,17 @@ class HUD(HUDMessaging):
         self.profile_open = False
         self.changed = True
 
+    @property
+    def guiding(self):
+        """Whether the player asked for any guidance, towards a task or a scooter."""
+        return self.progress.navigation_on or bool(self.oloo and self.oloo.navigation_target)
+
+    def toggle_navigation(self):
+        self.progress.navigation_on = not self.guiding
+        if self.oloo:
+            self.oloo.navigation_target = None
+        self.changed = True
+
     def open_guide(self):
         self.phone.opened = False
         self.bag_open = False
@@ -401,11 +437,14 @@ class HUD(HUDMessaging):
         else:
             self._toast_time = 0
 
-    def present(self, title, body, choices=(), *, cancel_label=None, kind="event", speaker="", portrait="", progress_badge=""):
+    def present(self, title, body, choices=(), *, cancel_label=None, kind="event", speaker="", portrait="", progress_badge="",
+                fields=(), focus=0, error=""):
         title, body = display_name(title), display_name(body)
         options = list(choices)
         options.append((cancel_label or (tr('hud.present_01') if choices else tr('hud.present_02')), self.dismiss))
-        self.dialog = Dialog(title, body, options, kind=kind, speaker=speaker, portrait=portrait, progress_badge=progress_badge)
+        self.dialog = Dialog(title, body, options, kind=kind, speaker=speaker, portrait=portrait, progress_badge=progress_badge,
+                             fields=list(fields), focus=focus if fields else None, error=error)
+        self._dialog_field_hitboxes = []
         self.changed = True
 
     def dismiss(self):
@@ -425,7 +464,7 @@ class HUD(HUDMessaging):
             if dialog.typing:
                 dialog.revealed = len(dialog.body)
                 return True
-            dialog.choices[dialog.index][1]()
+            dialog.confirm()
         elif self.profile_open:
             self.close_profile()
         elif self.guide_open:
@@ -497,6 +536,17 @@ class HUD(HUDMessaging):
                 return True
         return False
 
+    def _hud_card_clicked(self, pos):
+        """The task and identity cards also respond beside the phone and item tray."""
+        if self._hud_navigation_btn is not None and self._hud_navigation_btn.collidepoint(pos):
+            play_click_sfx()
+            self.toggle_navigation()
+            return True
+        if self._hud_profile_btn is not None and self._hud_profile_btn.collidepoint(pos):
+            self.open_profile()
+            return True
+        return False
+
     def _phone_clicked(self):
         play_click_sfx()
         self.changed = True
@@ -518,9 +568,13 @@ class HUD(HUDMessaging):
                     self.activate()
                     return True
                 return True
+            for field_rect, idx in self._dialog_field_hitboxes:
+                if field_rect.collidepoint(pos):
+                    self.dialog.focus = idx
+                    return True
             for opt_rect, idx in self._dialog_option_hitboxes:
                 if opt_rect.collidepoint(pos):
-                    self.dialog.index = idx
+                    self.dialog.index, self.dialog.focus = idx, None
                     self.activate()
                     return True
             return True
@@ -604,14 +658,10 @@ class HUD(HUDMessaging):
                         bag.index = item_index
                     self.changed = True
                     return True
-            if self._hud_profile_btn is not None and self._hud_profile_btn.collidepoint(pos):
-                self.open_profile()
-                return True
-            return False
+            return self._hud_card_clicked(pos)
         if self.phone.opened:
             phone_hit = self._phone_rect is not None and self._phone_rect.collidepoint(pos)
-            if button == 1 and not phone_hit and self._hud_profile_btn is not None and self._hud_profile_btn.collidepoint(pos):
-                self.open_profile()
+            if button == 1 and not phone_hit and self._hud_card_clicked(pos):
                 return True
             if self.modern_phone.handles_page(self.phone.page):
                 titles = CHAT_ROOM_TITLES
@@ -679,12 +729,12 @@ class HUD(HUDMessaging):
             for opt_rect, opt_index in self._phone_option_hitboxes:
                 if opt_rect.collidepoint(pos):
                     self.phone.indices[self.phone.path[-1]] = opt_index
-                    self.phone.choose()
+                    if not (self.phone.form and self.phone.form.code_row(opt_index)):  # A digit is typed, not chosen.
+                        self.phone.choose()
                     return self._phone_clicked()
             return False
         if button == 1:
-            if self._hud_profile_btn is not None and self._hud_profile_btn.collidepoint(pos):
-                self.open_profile()
+            if self._hud_card_clicked(pos):
                 return True
             if self._hud_phone_btn is not None and self._hud_phone_btn.collidepoint(pos):
                 self.phone.opened = True
@@ -740,9 +790,16 @@ class HUD(HUDMessaging):
         if self.dialog:
             if key == pygame.K_ESCAPE:
                 self.dismiss()
-            elif self.dialog.kind != "speech" and key in (pygame.K_w, pygame.K_UP, pygame.K_s, pygame.K_DOWN):
-                delta = -1 if key in (pygame.K_w, pygame.K_UP) else 1
-                self.dialog.index = (self.dialog.index+delta) % len(self.dialog.choices)
+            elif key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                self.activate()
+            elif self.dialog.kind == "speech":
+                pass
+            elif key in (pygame.K_w, pygame.K_UP) or (key == pygame.K_TAB and mod & pygame.KMOD_SHIFT):
+                self.dialog.move(-1)
+            elif key in (pygame.K_s, pygame.K_DOWN, pygame.K_TAB):
+                self.dialog.move(1)
+            elif self.dialog.focus is not None:
+                self.dialog.fields[self.dialog.focus].handle_key(key)
             return True
         if self.profile_open:
             if key in (pygame.K_ESCAPE, pygame.K_p):
@@ -761,6 +818,9 @@ class HUD(HUDMessaging):
             return True
         if key == pygame.K_h:
             self.open_guide()
+            return True
+        if key == pygame.K_n:
+            self.toggle_navigation()
             return True
         if key == pygame.K_o and not self.phone.opened and not self.bag_open:
             self.open_settings()
@@ -795,6 +855,11 @@ class HUD(HUDMessaging):
             elif self.phone.page == "home" and key in HOME_DIRECTIONS:
                 self.phone.move_home(*HOME_DIRECTIONS[key])
                 self.changed = True
+            elif key in HOME_DIRECTIONS and self.phone.form and self.phone.form.rows:
+                self.phone.move_form(*HOME_DIRECTIONS[key])
+                self.changed = True
+            elif self.phone.type_code(key):
+                self.changed = True
             elif key == pygame.K_HOME and len(self.phone.path) > 1:
                 self.modern_phone.blur_chat_input()
                 self.phone.go_home()
@@ -821,8 +886,9 @@ class HUD(HUDMessaging):
         return False
 
     def focus_lost(self):
-        # Preserve app pages/selection, but do not complete an interrupted purchase.
-        if self.dialog and len(self.dialog.choices) > 1:
+        # Preserve app pages/selection and typed numbers, but do not complete
+        # an interrupted purchase.
+        if self.dialog and len(self.dialog.choices) > 1 and not self.dialog.fields:
             self.dismiss()
         self.changed = True
 
@@ -872,6 +938,7 @@ class HUD(HUDMessaging):
         self._hud_phone_btn = None
         self._hud_bag_btn = None
         self._hud_profile_btn = None
+        self._hud_navigation_btn = None
         self._profile_close_btn = None
         self._profile_ok_btn = None
         self.profile_open = False
@@ -897,6 +964,7 @@ class HUD(HUDMessaging):
         self._phone_body_cue_rect = None
         self._phone_list_scrollbar = None
         self._dialog_option_hitboxes = []
+        self._dialog_field_hitboxes = []
         self._speech_box_rect = None
         self._speech_cancel_rect = None
         self.guide_open = False
@@ -931,7 +999,7 @@ class HUD(HUDMessaging):
             name = self.oloo.navigation_target[2]
             action = tr('hud.action_01') if self.oloo.parked else tr('hud.action_02')
             task = TaskView("oloo", name, Status.ACTIVE, action)
-            hint = tr('hud.hint_01')
+            hint = tr('hud.hint_01') if p.navigation_on else tr('hud.hint_06')
         elif p.ending_available:
             task = TaskView("ending", tr('hud.task_01'), Status.ACTIVE, tr('hud.task_02'))
         elif p.ready_to_return_home:
@@ -954,9 +1022,11 @@ class HUD(HUDMessaging):
         tracker = pygame.Rect(18, 18, tracker_w, (tracker_body_y + 2) + objective_h + len(hint_lines) * hint_line_h)
         speech_active = self.dialog is not None and self.dialog.kind == "speech"
         self._hud_profile_btn = None
+        self._hud_navigation_btn = None
         if not speech_active:
             self._panel(screen, tracker)
             t.draw(screen, tr('hud.draw_ui_01'), (36, 30), 13, MUTED)
+            self._hud_navigation_btn = self._draw_navigation_switch(screen, tracker)
             status = task.status.value
             status_color = GOLD if task.status != Status.COMPLETE else "#9ce1ad"
             status_image = t.image(status, 16, status_color)
@@ -1094,6 +1164,18 @@ class HUD(HUDMessaging):
             else:
                 self.draw_dialog(screen)
 
+    def _draw_navigation_switch(self, screen, card):
+        """The N key's switch in the corner of the task card: gold while guidance shows."""
+        on = self.guiding
+        text = self.type.image(tr('hud.navigation_on') if on else tr('hud.navigation_off'), 11, INK if on else MUTED)
+        rect = pygame.Rect(0, card.y + 9, text.get_width() + 14, text.get_height() + 6)
+        rect.right = card.right - 14
+        hover = self._is_hovered(rect)
+        fill = ("#f8db92" if hover else GOLD) if on else ("#2d5347" if hover else PANEL)
+        self._panel(screen, rect, fill, None if on else "#789d86", 5)
+        screen.blit(text, text.get_rect(center=rect.center))
+        return rect
+
     def _shade(self, screen, rgba):
         """Full-screen translucent veil, reused while the window size is unchanged."""
         key = (screen.get_size(), rgba)
@@ -1109,7 +1191,8 @@ class HUD(HUDMessaging):
         t = self.type
         width, height = screen.get_size()
         self._shade(screen, (9, 24, 19, 175))
-        rect = pygame.Rect(0, 0, min(690, max(360, width - 48)), min(520, max(340, height - 48)))
+        # Tall enough for two lines under every heading at the usual text size.
+        rect = pygame.Rect(0, 0, min(690, max(360, width - 48)), min(560, max(340, height - 48)))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 18)
         title, subtitle, rows = GUIDE_PAGES[self.guide_page]
@@ -1233,18 +1316,19 @@ class HUD(HUDMessaging):
         fields = (
             (tr('hud.fields_01'), tr('hud.format_02', name=(PROTAGONIST.name), gender=(PROTAGONIST.gender))),
             ("學號", PROTAGONIST.student_id),
+            (tr('hud.fields_05'), tr('hud.fields_06', id_code=(PROTAGONIST.id_code), birthday=(PROTAGONIST.birthday))),
             (tr('hud.fields_02'), tr('hud.fields_03', department_grade=(PROTAGONIST.department_grade), english_cert=(PROTAGONIST.english_cert))),
             (tr('hud.fields_04'), PROTAGONIST.email),
         )
         row_h = max(30, min(35, (p_size + 32) // len(fields)))
+        lbl_w = max(t.font(13).size(display_name(label))[0] for label, _ in fields) + 12
         for idx, (label, val) in enumerate(fields):
             ry = body_y + idx * (row_h + 4)
             row_rect = pygame.Rect(info_x, ry, info_w, row_h)
             self._panel(screen, row_rect, "#e7ebdd", "#cfd9c9", 8)
-            lbl_w = 78
             t.draw(screen, label, (row_rect.x + 10, row_rect.y + (row_h - 17) // 2), 13, "#526e5f")
-            t.draw(screen, t.fit(val, max(60, row_rect.w - lbl_w - 14), 15),
-                   (row_rect.x + lbl_w + 6, row_rect.y + (row_h - 20) // 2), 15, INK)
+            t.draw(screen, t.fit(val, max(60, row_rect.w - lbl_w - 20), 15),
+                   (row_rect.x + lbl_w + 10, row_rect.y + (row_h - 20) // 2), 15, INK)
 
         # Full-width address card below
         addr_y = max(role_pill.bottom, body_y + len(fields) * (row_h + 4)) + 12
@@ -1528,6 +1612,9 @@ class HUD(HUDMessaging):
             screen, inner, t, view.title, view.subtitle, self._is_hovered,
             symbol=phone_art.PAGE_ICONS.get(app), height=66)
         content = pygame.Rect(inner.x + 14, top + 10, inner.w - 28, max(120, inner.h - 140))
+        if view.form is not None:
+            self._draw_phone_form(screen, inner, content, view)
+            return
         options = view.options
 
         opt_line_h = t.scaled_size(16) + 5
@@ -1660,6 +1747,22 @@ class HUD(HUDMessaging):
             hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)),
         )
 
+    def _draw_phone_form(self, screen, inner, content, view):
+        """A page of questions, with the mouse areas of its answers."""
+        phone, t = self.phone, self.phone_controls
+        draw_count(screen, pygame.Rect(inner.x, inner.y + 30, inner.w, 66), t, view.form)
+        self._phone_option_hitboxes, _ = draw_form(
+            screen, content, t, view, phone.index, self._is_hovered, self._pulse_time)
+        self._phone_options_rect = content
+        row = view.form.row_at(phone.index) if view.form.rows else None
+        footer = (tr('hud.footer_05') if row is None else
+                  tr('hud.footer_code') if row.question is not None and row.question.code else
+                  tr('hud.footer_form'))
+        t.draw(screen, t.fit(footer, inner.w - 32, 12), (inner.x + 16, inner.bottom - 30), 12, phone_art.MUTED)
+        self._phone_home_bar = phone_art.draw_home_indicator(
+            screen, inner, clickable=True,
+            hovered=self._is_hovered(pygame.Rect(inner.centerx - 58, inner.bottom - 18, 116, 18)))
+
     def _draw_achievements(self, screen, content):
         """Badge wall: grey with just a name until unlocked, then colour with how it was earned.
 
@@ -1787,28 +1890,57 @@ class HUD(HUDMessaging):
         dlg_line_h = t.scaled_size(19) + max(5, round(7 * t.text_scale))
         opt_h = max(40, t.scaled_size(18) + 18)
         opt_step = opt_h + 9
-        rect = pygame.Rect(0, 0, dialog_w, 138 + len(lines) * dlg_line_h + len(dialog.choices) * opt_step)
+        rows_h = (len(dialog.fields) + len(dialog.choices)) * opt_step
+        # A page with numbers keeps room for the error, so it does not jump.
+        error_lines = t.wrap(dialog.error, dialog_w - 60, 16) if dialog.error else []
+        error_h = max(len(error_lines), bool(dialog.fields)) * (t.line_height(16) + 4)
+        rect = pygame.Rect(0, 0, dialog_w, 138 + len(lines) * dlg_line_h + error_h + rows_h)
         rect.h = min(rect.h, max(220, height - 48))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 16)
         t.draw(screen, t.fit(dialog.title, rect.w - 56, 23), (rect.x + 28, rect.y + 23), 23, INK)
         body_top = max(74, 23 + t.scaled_size(23) + 18)
-        body_h = max(dlg_line_h, rect.h - (body_top + 55) - len(dialog.choices) * opt_step)
+        body_h = max(dlg_line_h, rect.h - (body_top + 55) - error_h - rows_h)
         body = pygame.Rect(rect.x + 28, rect.y + body_top, rect.w - 56, body_h)
         t.paragraph(screen, dialog.body, body, 19, INK)
         top = rect.bottom - 49 - len(dialog.choices) * opt_step
+        self._draw_dialog_fields(screen, pygame.Rect(body.x, rect.bottom - 49 - rows_h - error_h, body.w, opt_h), opt_step)
+        for index, line in enumerate(error_lines):
+            t.draw(screen, line, (body.x, top - error_h + index * (t.line_height(16) + 4)), 16, "#a4382c")
         self._dialog_option_hitboxes = []
         for index, (label, _) in enumerate(dialog.choices):
             option = pygame.Rect(rect.x + 28, top + index * opt_step, rect.w - 56, opt_h)
             self._dialog_option_hitboxes.append((option, index))
-            selected = index == dialog.index
+            selected = dialog.focus is None and index == dialog.index
             hovered = self._is_hovered(option)
             bg = "#cddfc6" if selected else ("#dce7d6" if hovered else "#e4e8da")
             border = "#91ad97" if (selected or hovered) else None
             self._panel(screen, option, bg, border, 6)
             lbl_img = t.image(t.fit(label, option.w - 28, 18), 18, INK)
             screen.blit(lbl_img, lbl_img.get_rect(midleft=(option.x + 14, option.centery)))
-        t.draw(screen, t.fit(tr('hud.draw_dialog_01'), rect.w - 56, 13), (rect.x + 28, rect.bottom - 29), 13, "#657c69")
+        keys = tr('hud.draw_dialog_02') if dialog.fields else tr('hud.draw_dialog_01')
+        t.draw(screen, t.fit(keys, rect.w - 56, 13), (rect.x + 28, rect.bottom - 29), 13, "#657c69")
+
+    def _draw_dialog_fields(self, screen, row, step):
+        """Labelled boxes for typed numbers, stacked down from the first row."""
+        dialog, t = self.dialog, self.type
+        self._dialog_field_hitboxes = []
+        labels = [t.image(item.label, 16, INK) for item in dialog.fields]
+        label_w = max((label.get_width() for label in labels), default=0) + 14
+        for index, (item, label) in enumerate(zip(dialog.fields, labels)):
+            self._dialog_field_hitboxes.append((row.copy(), index))
+            active = index == dialog.focus
+            screen.blit(label, label.get_rect(midleft=row.midleft))
+            box = pygame.Rect(row.x + label_w, row.y, row.w - label_w, row.h)
+            self._panel(screen, box, "#ffffff", "#2d6a4f" if active else "#c2d0bc", 6)
+            text = t.image(item.text, 20, INK)
+            where = text.get_rect(midleft=(box.x + 14, box.centery))
+            screen.blit(text, where)
+            count = t.image(tr('hud.format_01', value=len(item.text), total=item.length), 13, "#657c69")
+            screen.blit(count, count.get_rect(midright=(box.right - 12, box.centery)))
+            if active and int(self._pulse_time * 2) % 2 == 0:
+                pygame.draw.rect(screen, INK, (where.right + 2, box.centery - text.get_height() // 2, 2, text.get_height()))
+            row = row.move(0, step)
 
     def draw_floor_menu(self, screen, scenes):
         layer = self._begin_ui_layer(screen)

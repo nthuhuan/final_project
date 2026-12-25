@@ -10,6 +10,7 @@ import pygame
 from .map_manager import BRIDGE_PATH
 from .oloo_art import FACINGS, facing_axis
 from .player import Player
+from .road_assist import RoadAssist, turn
 from .settings import DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS, OlooMotion
 
 
@@ -49,11 +50,14 @@ class RidingMap:
     def __init__(self, campus):
         self.campus = campus
         self.ground = pygame.Mask(campus.size)
+        self.asphalt = pygame.Mask(campus.size)
         stairs = pygame.Mask(campus.size)
         self.fengyun_landing = None
         for shape in campus.render_shapes:
             if shape.kind in ("road", "小徑") and shape.id != BRIDGE_PATH:
                 self.ground.draw(shape.mask, shape.bounds.topleft)
+                if shape.kind == "road":
+                    self.asphalt.draw(shape.mask, shape.bounds.topleft)
             elif shape.kind == "階梯":
                 stairs.draw(shape.mask, shape.bounds.topleft)
                 if shape.id == "path227" and shape.lines:
@@ -70,6 +74,8 @@ class RidingMap:
         self.collision.walkable.erase(stairs, (0, 0))
         self.collision.bridge_entry_support = campus.bridge_entry_support.copy()
         self.collision.bridge_entry_support.erase(stairs, (0, 0))
+        self.network = campus.road_network.without("階梯")
+        self.assist = RoadAssist(self.network)
 
     def crossing_fengyun_landing(self, player, movement):
         """Keep cross traffic on the diagonal road; allow deliberate descent."""
@@ -86,9 +92,13 @@ class RidingMap:
         self.collision.elevation = self.campus.elevation
         return self.collision.can_stand(position, radius)
 
-    def move(self, player, movement, dt, wind, progress, speed_scale=1.0, drift=None):
+    def can_move(self, start, end, radius):
         self.collision.elevation = self.campus.elevation
-        wind.apply(player, self.collision, progress, dt, movement, speed_scale=speed_scale, drift=drift)
+        return self.collision.can_move(start, end, radius)
+
+    def move(self, player, movement, dt, wind, progress, speed_scale=1.0, drift=None, *, sprint=False):
+        self.collision.elevation = self.campus.elevation
+        wind.apply(player, self.collision, progress, dt, movement, sprint=sprint, speed_scale=speed_scale, drift=drift)
         self.campus.elevation = self.collision.elevation
 
     def on_route(self, position):
@@ -98,6 +108,28 @@ class RidingMap:
         if self.campus.elevation == "bridge" and self.campus.bridge_coordinate(position) > 0:
             return bool(self.campus.bridge_walkable.get_at((x, y)))
         return bool(self.ground.get_at((x, y)))
+
+    def on_asphalt(self, position):
+        """On a road surface in the open, not on the bridge or in its shade."""
+        x, y = map(round, position)
+        return (self.campus.elevation == "ground" and 0 <= x < self.campus.size[0] and 0 <= y < self.campus.size[1]
+                and bool(self.asphalt.get_at((x, y))) and not self.campus.bridge_walkable.get_at((x, y)))
+
+    def steer(self, player, heading, speed, strength):
+        """Bend the pressed heading towards the road ahead, while on that road."""
+        if not strength or not self.on_route(player.position):
+            return heading
+        # Look further ahead when faster, so the way into a bend stays smooth.
+        lookahead = 10 + speed * player.speed * .16
+
+        def clear(start, end):
+            # Road all the way, and nothing solid within the next few steps.
+            steps = max(1, math.ceil(start.distance_to(end) / 2))
+            return (all(self.on_route(start.lerp(end, i / steps)) for i in range(1, steps + 1))
+                    and self.can_move(start, start.move_towards(end, 6), player.radius))
+
+        ahead = self.assist.steer(player.position, heading, lookahead, self.campus.elevation, clear)
+        return heading.rotate(turn(heading, ahead) * strength)
 
     def can_mount(self, position, radius):
         return self.on_route(position) and self.can_stand(position, radius)
@@ -120,6 +152,10 @@ class Oloo:
     TIP_COSINE = math.cos(math.radians(45)) - 1e-6
     # Toppling shows 30 and 60 degree frames before the scooter lies flat.
     TOPPLE_FRAME_SECONDS = .06
+    # Degrees per second the roll swings towards the pressed heading. Going
+    # back the way it came brakes first instead of swinging round.
+    TURN_RATE = 540
+    REVERSE_ANGLE = 150
 
     def __init__(self, campus, *, motion=OlooMotion(), off_road_decel_seconds=DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS,
                  rng=None):
@@ -130,6 +166,8 @@ class Oloo:
         self.accel_rate = (3 / .75) * motion.acceleration_strength
         self.coast_rate = (3 / .55) * motion.coast_strength
         self.brake_rate = (3 / .18) * motion.brake_strength
+        self.turn_rate = self.TURN_RATE * motion.turn_strength
+        self.road_assist = motion.road_assist
         self.off_road_decel_rate = (self.top_speed - 1) / off_road_decel_seconds
         self.stations = [Station.from_line(*line) for line in getattr(campus, "oloo_lines", ())]
         self.roads = RidingMap(campus) if self.stations else None
@@ -159,7 +197,9 @@ class Oloo:
 
     def face_movement(self, movement):
         x, y = movement
-        if x or y:
+        # Following a road that runs between two of the eight views would
+        # otherwise flicker between them.
+        if (x or y) and abs(turn(facing_axis(self.facing), pygame.Vector2(x, y))) > 30:
             self.facing = FACINGS[round(math.atan2(y, x) * 4 / math.pi) % 8]
 
     @property
@@ -197,6 +237,25 @@ class Oloo:
 
     def park(self, player):
         self._park_at(player, player.position, self.campus.elevation)
+
+    def park_beside(self, player, doors):
+        """Leave the scooter a few steps from the doors, so Space can take it along again.
+
+        Inside the reach of a door Space always goes in, and the player comes
+        back out exactly there."""
+        near = [door for door in doors if door.bounds.inflate(80, 80).collidepoint(player.position)]
+        spots = []
+        for distance in range(8, 31):
+            for angle in range(0, 360, 15):
+                spot = player.position + pygame.Vector2(distance, 0).rotate(angle)
+                if (not any(door.touches(spot, player.radius + 2) for door in near)
+                        and self.roads.can_stand(spot, player.radius)
+                        and self.campus.can_move(player.position, spot, player.radius)):
+                    # A spot below the door is not hidden by the building or the player.
+                    spots.append((distance - (spot.y - player.position.y) * .4, tuple(spot)))
+            if spots and distance >= spots[0][0] + 6:
+                break
+        self._park_at(player, min(spots)[1] if spots else player.position, self.campus.elevation)
 
     def _park_at(self, player, position, level):
         self.mode = "parked"
@@ -244,7 +303,7 @@ class Oloo:
         area = 1.0 if self.riding else self.EMPTY_AREA_RATIO
         target = pygame.Vector2()
         if wind.active and not self.fallen:
-            target = wind.direction * (wind.STRENGTH * area * self.RIDER_KG / mass)
+            target = wind.direction * (wind.strength * area * self.RIDER_KG / mass)
             if not self.riding:
                 # A standing scooter's wheels let it roll only along the deck.
                 axis = facing_axis(self.facing)
@@ -334,6 +393,10 @@ class Oloo:
         if falls:
             self._topple_side = self.rng.choice((-1, 1))
 
+    def throw_rider(self, player):
+        """The scooter rolls on without its rider, then falls over."""
+        self._dismount(player, True)
+
     def toggle_ride(self, player):
         if self.riding:
             # A scooter that would fall over is not accepted by the row.
@@ -347,7 +410,13 @@ class Oloo:
         if not self.pushing and not self.beside_vehicle(player):
             return False
         if not self.roads.can_mount(player.position, player.radius):
-            return False
+            # Off the roads F still takes the scooter along, also at a door where Space goes in.
+            if self.pushing or not self.roads.can_stand(player.position, player.radius):
+                return False
+            self.mode = "pushing"
+            self.navigation_target = None
+            self._collect()
+            return True
         self.mode = "riding"
         self.navigation_target = None
         self._collect()
@@ -385,7 +454,7 @@ class Oloo:
             return True
         return self.mode == "free" and not moving and self.station_at(player.position, player.radius) is not None
 
-    def prompt(self, player, world_prompt, moving=False):
+    def prompt(self, player, world_prompt, moving=False, at_door=False):
         station = self.station_at(player.position, player.radius)
         if (station or self.beside_vehicle(player)) and not self.roads.can_stand(player.position, player.radius):
             return world_prompt or tr('oloo.prompt_01')
@@ -403,13 +472,15 @@ class Oloo:
             if station:
                 return tr('oloo.prompt_07') + (tr('oloo.prompt_08') if self.roads.can_mount(player.position, player.radius) else "")
             if world_prompt:
-                return world_prompt + tr('oloo.prompt_09')
+                return world_prompt + (tr('oloo.prompt_09') if at_door else "")
             mount = tr('oloo.mount_01') if self.roads.can_mount(player.position, player.radius) else tr('oloo.mount_02')
             return tr('oloo.prompt_10', mount=(mount))
         if self.beside_vehicle(player):
             # Collecting a fallen scooter stands it up first, in the same press.
             fallen = bool(self.fallen)
             if world_prompt:
+                if self.roads.can_mount(player.position, player.radius):
+                    return world_prompt + (tr('oloo.prompt_20') if fallen else tr('oloo.prompt_13'))
                 return world_prompt + (tr('oloo.prompt_17') if fallen else tr('oloo.prompt_11'))
             if station and self.station_at(self.parked, player.radius) is station:
                 return tr('oloo.prompt_18') if fallen else tr('oloo.prompt_07')
@@ -432,15 +503,24 @@ class Oloo:
         # Sample speed zones at most one map pixel apart, even while coasting.
         if braking:
             self.wind_velocity.update(0, 0)
-        max_speed = self.top_speed + max(self.wind_velocity.length(), wind.STRENGTH if wind.active else 0)
+        max_speed = self.top_speed + max(self.wind_velocity.length(), wind.strength if wind.active else 0)
         steps = max(1, math.ceil(max_speed * player.speed * dt))
         step_dt = dt / steps
         for _ in range(steps):
             if braking and not self.velocity:
                 break
             on_road = self.roads.on_route(player.position)
-            target = direction * (self.top_speed if on_road else 1)
-            if braking:
+            previous = self.velocity.copy()
+            heading, reversing = direction, False
+            if direction:
+                heading = self.roads.steer(player, direction, previous.length(), self.road_assist)
+                angle = turn(previous, heading) if previous else 0
+                reversing = abs(angle) > self.REVERSE_ANGLE
+                if not reversing:
+                    limit = self.turn_rate * step_dt
+                    self.velocity.rotate_ip(max(-limit, min(limit, angle)))
+            target = heading * (self.top_speed if on_road else 1)
+            if braking or reversing:
                 rate = self.brake_rate
             elif not direction:
                 rate = self.coast_rate
@@ -448,7 +528,6 @@ class Oloo:
                 rate = self.off_road_decel_rate
             else:
                 rate = self.accel_rate
-            previous = self.velocity.copy()
             self.velocity.move_towards_ip(target, rate * step_dt)
             average = (previous + self.velocity) * .5
             drift = pygame.Vector2() if braking else self._wind_drift(wind, step_dt) * player.speed

@@ -4,6 +4,7 @@ Only authored anchors join roads. A crossing between two segment interiors
 never creates a junction, which also preserves the Fengyun overpass.
 """
 from collections import OrderedDict, defaultdict
+from copy import copy
 from dataclasses import dataclass, field
 import heapq
 import math
@@ -17,6 +18,7 @@ BRIDGE_PATH = "path149"
 BRIDGE_RAILS = frozenset({"path150", "path151"})
 JOIN_DISTANCE = 0.5
 SAMPLE_SPACING = 0.5
+CELL = 32  # Side of the squares that index centre lines by position.
 
 
 def _integral(function, left, right, tolerance=1e-6):
@@ -74,6 +76,11 @@ class CurveEdge:
         while len(points) > 1:
             points = tuple(a.lerp(b, t) for a, b in zip(points, points[1:]))
         return points[0].length()
+
+    def heading(self, t):
+        """Unit direction from start to end, also where a control point meets its anchor."""
+        chord = self.point(min(1.0, t+.02))-self.point(max(0.0, t-.02))
+        return chord.normalize() if chord.length_squared() else pygame.Vector2(1, 0)
 
     def arc_length(self, first, last):
         if len(self.controls) == 2:
@@ -168,6 +175,7 @@ class RoadNetwork:
         self.nodes = []
         self.adjacency = defaultdict(list)
         self._trees = OrderedDict()
+        self._cells = None
         self.filtered_edges = []
         self.path_ids = frozenset(edge.path_id for edge in self.edges)
         self._join_anchors()
@@ -234,6 +242,29 @@ class RoadNetwork:
         network = cls(edges)
         network.filtered_edges = rejected
         return network
+
+    def without(self, kind):
+        """The same centre lines minus one kind, joined into a network of their own."""
+        return RoadNetwork(copy(edge) for edge in self.edges if edge.kind != kind)
+
+    def near(self, position, reach):
+        """Yield (edge id, t, point, distance) for every centre line within reach."""
+        spacing = 16  # Samples between index entries, eight units apart at most.
+        if self._cells is None:
+            self._cells = defaultdict(set)
+            for index, edge in enumerate(self.edges):
+                for point in (*edge.points[::spacing], edge.points[-1]):
+                    self._cells[int(point.x)//CELL, int(point.y)//CELL].add(index)
+        margin = reach+spacing*SAMPLE_SPACING
+        found = set()
+        for y in range(int(position[1]-margin)//CELL, int(position[1]+margin)//CELL+1):
+            for x in range(int(position[0]-margin)//CELL, int(position[0]+margin)//CELL+1):
+                found |= self._cells.get((x, y), set())
+        for index in sorted(found):
+            t, point = self.edges[index].project(position)
+            distance = point.distance_to(position)
+            if distance <= reach:
+                yield index, t, point, distance
 
     def _join_anchors(self):
         anchors = [point for edge in self.edges for point in (edge.controls[0], edge.controls[-1])]
@@ -326,13 +357,6 @@ class RoadNetwork:
                     choices.append((source_cost+distances[destination]+destination_cost,
                                     (source, source_t), (destination, destination_t), previous))
         return choices
-
-    def route_length(self, start, end):
-        """Length of `shortest_route` without building its geometry."""
-        if start is None or end is None:
-            return None
-        choices = self._route_choices(start, end)
-        return min(choice[0] for choice in choices) if choices else None
 
     def shortest_route(self, start, end):
         if start is None or end is None:

@@ -14,7 +14,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.materials_art import (
+from nthu_quest.buildings.materials_art import (
     ANNEX_H,
     DUCT_LIGHT,
     FRONT_H,

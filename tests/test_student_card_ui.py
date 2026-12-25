@@ -21,6 +21,7 @@ from nthu_quest.map_assets import indoor_map_path
 from nthu_quest.interior import InteriorMap
 from nthu_quest.scenes import SceneManager, LIBRARY_POINTS, GENERAL_2_POINTS
 from nthu_quest.interactions import WorldActions
+from nthu_quest.profile import PROTAGONIST
 from shared_maps import campus_map, interior_map
 
 
@@ -92,12 +93,18 @@ class CardWorldTests(unittest.TestCase):
         self.s.release_space(); self.s.begin_frame()
         self.assertTrue(self.s.press_space(item_action=self.ui.activate))
 
+    def type(self, text):
+        for character in text:
+            self.ui.key(getattr(pygame, f'K_{character}'))
+
     def verified_kiosk(self, name='繳費機1'):
         self.place('administration-1f-main', name)
         self.w.interact()
-        for label in ('學位生', '填入主角正確的證號末 6 碼', '填入主角正確的民國生日', '確定驗證',
-                      '學生證遺失補發 · 200 元 · 1 個工作天', '1 份'):
-            self.click(label)
+        self.click('學位生')
+        for digits in (PROTAGONIST.id_code, PROTAGONIST.birthday_code):
+            self.type(digits)
+            self.ui.key(pygame.K_RETURN)
+        self.click('學生證遺失補發 · 200 元 · 1 個工作天')
 
     def test_four_admin_entrances_and_two_kiosks_have_safe_contacts(self):
         self.assertEqual(sum(scene == 'administration-1f-main' for scene, _ in self.s.portal_spawns), 4)
@@ -109,10 +116,12 @@ class CardWorldTests(unittest.TestCase):
 
     @patch("nthu_quest.interactions.play_sfx")
     def test_kiosk_confirmation_cancel_insufficient_cash_and_single_payment(self, play):
-        self.report(); self.verified_kiosk()
-        self.assertFalse(self.p.card.paid)
-        self.assertEqual(self.p.cash, 0)
-        self.click('確認以現金支付 200 元')
+        self.report()
+        # Too little cash is said at once, before any typing.
+        self.place('administration-1f-main', '繳費機1'); self.w.interact()
+        self.assertIn('現金不足', self.ui.dialog.body)
+        self.assertFalse(self.ui.dialog.fields)
+        self.assertIn('atm', self.p.started)
         self.assertFalse(self.p.card.paid)
         self.p.withdraw(); self.ui.dismiss()
         self.verified_kiosk('繳費機2')
@@ -126,16 +135,46 @@ class CardWorldTests(unittest.TestCase):
         self.assertEqual(self.p.cash, 300)
         play.assert_called_once_with("payment")
 
-    def test_bad_identity_quantity_and_remote_confirmation_never_charge(self):
+    def test_wrong_answers_stay_on_their_page_and_never_charge(self):
         self.report(); self.p.withdraw()
         self.place('administration-1f-main', '繳費機1'); self.w.interact()
-        self.click('學位生'); self.click('確定驗證')
+        dialog = lambda: self.ui.dialog
+        self.assertEqual(dialog().error, '')
+        self.click('其他身分')
+        self.assertIn('學位生', dialog().error)
+        self.click('學位生')
+        # The page shows what to type, and offers no made-up answers.
+        self.assertIn(PROTAGONIST.id_code, dialog().body)
+        self.assertIn('民國 97 年 4 月 29 日', dialog().body)
+        self.assertEqual([label for label, _ in dialog().choices], ['確定驗證', '取消'])
+        self.type('123456'); self.ui.key(pygame.K_RETURN)
+        self.assertEqual(dialog().focus, 1)
+        self.type(PROTAGONIST.birthday_code); self.ui.key(pygame.K_RETURN)
+        self.assertEqual((dialog().focus, [item.text for item in dialog().fields]),
+                         (0, ['123456', PROTAGONIST.birthday_code]))
+        self.assertIn('證號不符', dialog().error)
+        # Only the wrong number has to be typed again.
+        self.type(PROTAGONIST.id_code); self.ui.key(pygame.K_RETURN)  # Takes the place of the rejected number.
+        self.assertFalse(dialog().fields)
+        self.click('其他證明文件')
+        self.assertIn('學生證遺失補發', dialog().error)
+        self.click('學生證遺失補發 · 200 元 · 1 個工作天')
+        self.assertIn('份數：1', dialog().body)
         self.assertEqual(self.p.cash, 500)
-        self.place('administration-1f-main', '繳費機1'); self.w.interact()
-        for label in ('學位生', '填入主角正確的證號末 6 碼', '填入主角正確的民國生日', '確定驗證',
-                      '學生證遺失補發 · 200 元 · 1 個工作天', '2 份'):
-            self.click(label)
         self.assertFalse(self.p.card.paid)
+        self.ui.dismiss()
+
+    def test_an_unfinished_birthday_says_what_is_missing(self):
+        self.report(); self.p.withdraw()
+        self.place('administration-1f-main', '繳費機1'); self.w.interact()
+        self.click('學位生')
+        self.type(PROTAGONIST.id_code); self.ui.key(pygame.K_TAB)
+        self.type('970429'); self.ui.key(pygame.K_RETURN)
+        self.assertEqual(self.ui.dialog.focus, 1)
+        self.assertIn('前面補 0', self.ui.dialog.error)
+
+    def test_leaving_the_kiosk_before_confirming_never_charges(self):
+        self.report(); self.p.withdraw()
         self.verified_kiosk()
         self.s.enter_scene('campus')
         self.click('確認以現金支付 200 元')

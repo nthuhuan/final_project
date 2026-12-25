@@ -150,11 +150,27 @@ def translate_validation_cases(cases, dx, dy, new_width, new_height):
     return data
 
 
-def _lerp_color(start_hex, end_hex, t):
+def lerp_color(start_hex, end_hex, t):
     t = max(0.0, min(1.0, t))
     s = tuple(int(start_hex[i:i+2], 16) for i in (1, 3, 5))
     e = tuple(int(end_hex[i:i+2], 16) for i in (1, 3, 5))
     return '#' + ''.join(f'{round(a + (b - a) * t):02x}' for a, b in zip(s, e))
+
+
+def add_stair_trigger(art, key, role, points, flight_length, entry_depth):
+    """The walk-on area in 互動點 whose middle seam switches floors."""
+    slug = getattr(art, 'slug', f'f{getattr(art, "number", 0)}')
+    trigger = art.add(
+        '互動點', 'polygon',
+        identifier=f'{slug}-stair-trigger-{key}',
+        name=f'樓梯換層：{key}',
+        points=' '.join(f'{px:g},{py:g}' for px, py in points),
+        fill='#73cbb2', fill_opacity='0.2', stroke='none',
+        data_trigger='stair', data_stair_id=key, data_stair_role=role,
+    )
+    trigger.set('data-flight-length', f'{flight_length:g}')
+    trigger.set('data-entry-depth', f'{entry_depth:g}')
+    return trigger
 
 
 def draw_switchback_stairs(
@@ -177,7 +193,6 @@ def draw_switchback_stairs(
     entry_depth=None,
     turn_depth=None,
     draw_floor=True,
-    draw_divider=True,
     floor_color='#e2e5dc',
     up_label='上',
     down_label='下',
@@ -321,7 +336,7 @@ def draw_switchback_stairs(
             d0 = flight_start + i * step_len
             d1 = d0 + step_len
             t = (i + 0.5) / n_steps
-            fill = _lerp_color('#dce1d5', '#f3f1e7', t) if through else '#d4d9cd'
+            fill = lerp_color('#dce1d5', '#f3f1e7', t) if through else '#d4d9cd'
             art.polygon('裝飾', box(-u_outer, d0, -div_half, d1), fill,
                         ident + f'-up-{i}' if i == 0 else None,
                         '上樓踏階' if i == 0 else None)
@@ -352,7 +367,7 @@ def draw_switchback_stairs(
             d0 = flight_start + i * step_len
             d1 = d0 + step_len
             t = (i + 0.5) / n_steps
-            fill = _lerp_color('#d7ddd1', '#b4bfb0', t) if through else '#cfd5c8'
+            fill = lerp_color('#d7ddd1', '#b4bfb0', t) if through else '#cfd5c8'
             art.polygon('裝飾', box(div_half, d0, u_outer, d1), fill,
                         ident + f'-down-{i}' if i == 0 else None,
                         '下樓踏階' if i == 0 else None)
@@ -377,16 +392,15 @@ def draw_switchback_stairs(
         blocked(ident + '封閉下樓側', *pt(u_dn_mid, (flight_start + flight_end) / 2))
 
     # 4. Center divider / handrail wall.
-    if draw_divider:
-        art.polygon('牆面', box(-div_half, flight_start, div_half, flight_end),
-                    EDGE, ident + '-divider', '樓梯中隔扶手')
-        art.line('裝飾', *pt(0.0, flight_start + 1.0), *pt(0.0, flight_end - 1.0),
-                 '#909d93', 0.7)
-        art.polygon('裝飾', box(-div_half - 0.3, flight_start - 0.6, div_half + 0.3, flight_start + 1.4),
-                    '#6f7d74', name='扶手端柱起點')
-        art.polygon('裝飾', box(-div_half - 0.3, flight_end - 1.4, div_half + 0.3, flight_end + 0.6),
-                    '#6f7d74', name='扶手端柱轉折')
-        blocked(ident + '中隔', *pt(0.0, (flight_start + flight_end) / 2))
+    art.polygon('牆面', box(-div_half, flight_start, div_half, flight_end),
+                EDGE, ident + '-divider', '樓梯中隔扶手')
+    art.line('裝飾', *pt(0.0, flight_start + 1.0), *pt(0.0, flight_end - 1.0),
+             '#909d93', 0.7)
+    art.polygon('裝飾', box(-div_half - 0.3, flight_start - 0.6, div_half + 0.3, flight_start + 1.4),
+                '#6f7d74', name='扶手端柱起點')
+    art.polygon('裝飾', box(-div_half - 0.3, flight_end - 1.4, div_half + 0.3, flight_end + 0.6),
+                '#6f7d74', name='扶手端柱轉折')
+    blocked(ident + '中隔', *pt(0.0, (flight_start + flight_end) / 2))
 
     # 5. Walkable validation points.
     walk(ident + '入口平台', *pt(0.0, entry_depth * 0.5))
@@ -400,18 +414,8 @@ def draw_switchback_stairs(
     # 6. Seamless floor-switch trigger polygon in 互動點.
     trigger = None
     if through:
-        trigger_pts = box(-u_outer, flight_end, u_outer, far_edge)
-        slug = getattr(art, 'slug', f'f{getattr(art, "number", 0)}')
-        trigger = art.add(
-            '互動點', 'polygon',
-            identifier=f'{slug}-stair-trigger-{key}',
-            name=f'樓梯換層：{key}',
-            points=' '.join(f'{px:g},{py:g}' for px, py in trigger_pts),
-            fill='#73cbb2', fill_opacity='0.2', stroke='none',
-            data_trigger='stair', data_stair_id=key, data_stair_role=role,
-        )
-        trigger.set('data-flight-length', f'{flight_len:g}')
-        trigger.set('data-entry-depth', f'{entry_depth:g}')
+        trigger = add_stair_trigger(art, key, role, box(-u_outer, flight_end, u_outer, far_edge),
+                                    flight_len, entry_depth)
 
     return {
         'entry_depth': entry_depth,

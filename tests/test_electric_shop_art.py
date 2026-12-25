@@ -14,7 +14,7 @@ from shared_maps import campus_map
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
-from nthu_quest.electric_shop_art import (
+from nthu_quest.buildings.electric_shop_art import (
     COPING,
     CURB,
     HEIGHT,

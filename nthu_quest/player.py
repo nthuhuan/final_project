@@ -1,6 +1,8 @@
 import math
 import pygame
 
+from .settings import DEFAULT_SPRINT_MULTIPLIER
+
 
 class Player:
     SPEED = 135 * 0.65
@@ -9,10 +11,11 @@ class Player:
     SIDESTEP_DURATION = 0.24
     SIDESTEP_DISTANCE_SECONDS = 0.34
 
-    def __init__(self, position, radius=RADIUS, speed=SPEED):
+    def __init__(self, position, radius=RADIUS, speed=SPEED, sprint_multiplier=DEFAULT_SPRINT_MULTIPLIER):
         self.position = pygame.Vector2(position)
         self.radius = radius
         self.speed = float(speed)
+        self.sprint_multiplier = float(sprint_multiplier)
         if not math.isfinite(self.speed) or self.speed <= 0:
             raise ValueError("移動速度必須是大於 0 的有限數字。")
         self._contact_normal = None
@@ -27,12 +30,6 @@ class Player:
     @property
     def sidestepping(self):
         return self._sidestep_duration > 0.0 and self._sidestep_elapsed < self._sidestep_duration
-
-    @property
-    def sidestep_progress(self):
-        if not self.sidestepping:
-            return 0.0
-        return min(1.0, self._sidestep_elapsed / self._sidestep_duration)
 
     def start_sidestep(self, direction=(0, 0)):
         """Start or immediately re-trigger a sidestep (moving dir, or alternating left/right)."""
@@ -55,7 +52,7 @@ class Player:
         self._sidestep_duration = 0.0
         self._sidestep_stationary = False
 
-    def update_sidestep(self, dt, campus, *, speed_scale=1.0, drift=(0, 0)):
+    def update_sidestep(self, dt, campus, sprint=False, *, speed_scale=1.0, drift=(0, 0)):
         """Advance an active sidestep with ease-out speed through the collision solver."""
         if not self.sidestepping:
             return False
@@ -66,7 +63,9 @@ class Player:
         u1 = min(1.0, self._sidestep_elapsed / self._sidestep_duration)
         ease0 = 1.0 - (1.0 - u0) ** 3
         ease1 = 1.0 - (1.0 - u1) ** 3
-        distance = self.speed * max(0.05, float(speed_scale)) * self.SIDESTEP_DISTANCE_SECONDS * (ease1 - ease0)
+        # Scaled like running, or a dash would be slower than the run it interrupts.
+        distance = (self.speed * max(0.05, float(speed_scale)) * (self.sprint_multiplier if sprint else 1)
+                    * self.SIDESTEP_DISTANCE_SECONDS * (ease1 - ease0))
         self._move_delta(self._sidestep_dir * distance + pygame.Vector2(drift) * step_dt, campus)
         if self._sidestep_elapsed >= self._sidestep_duration:
             self._sidestep_elapsed = 0.0
@@ -126,7 +125,7 @@ class Player:
         velocity = pygame.Vector2(drift)
         if direction.length_squared():
             velocity += (direction.normalize() * self.speed * max(0.05, float(speed_scale))
-                         * (1.65 if sprint else 1))
+                         * (self.sprint_multiplier if sprint else 1))
         # Resolve input and external forces together, so opposite forces cannot
         # pull the character away from a wall after the input has hit it.
         self._move_delta(velocity * min(max(dt, 0), 0.1), campus)

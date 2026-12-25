@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.ren_dorm_art import BRICK, HEIGHT
+from nthu_quest.buildings.ren_dorm_art import BRICK, HEIGHT
 
 
 class RenDormArtTests(unittest.TestCase):

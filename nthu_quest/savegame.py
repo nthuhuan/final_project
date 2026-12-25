@@ -12,6 +12,7 @@ import pygame
 from .achievements import ACHIEVEMENT_IDS, OLOO_SCOOTER
 from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
+from .phone import EXAMS
 from .places import PLACES
 from .progress import ITEMS, TASK_IDS, Notification
 
@@ -92,6 +93,7 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
             "transit": int(progress.transit),
             "started": sorted(progress.started),
             "tracked": progress.tracked,
+            "navigation_on": bool(progress.navigation_on),
             "resume_after_atm": progress.resume_after_atm,
             "resume_after_card": progress.resume_after_card,
             "ending_available": bool(progress.ending_available),
@@ -202,6 +204,8 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
         },
         "phone": {
             "exam": phone.exam,
+            "exam_score": phone.exam_score,
+            "exam_confirmed": bool(phone.exam_confirmed),
             "mail_draft": asdict(phone.mail_draft),
             "application_course": phone.application_course,
             "application_reason": phone.application_reason,
@@ -238,6 +242,7 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
     progress.started = set(started) or {"campus", "english"}
     tracked = pdata.get("tracked", "campus")
     progress.tracked = tracked if tracked in progress.started else next(iter(progress.started))
+    progress.navigation_on = bool(pdata.get("navigation_on", True))
     resume_atm = pdata.get("resume_after_atm")
     progress.resume_after_atm = resume_atm if resume_atm in VALID_TASKS else None
     resume_card = pdata.get("resume_after_card")
@@ -392,7 +397,10 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
 
     ph = data.get("phone") or {}
     exam = ph.get("exam")
-    phone.exam = exam if exam in (None, "ielts", "toeic") else None
+    phone.exam = exam if exam in EXAMS else None
+    score = ph.get("exam_score")
+    phone.exam_score = score if phone.exam and score in EXAMS[phone.exam][1] else None
+    phone.exam_confirmed = True if ph.get("exam_confirmed") else None
     phone.mail_draft = _mail_draft_from_dict(ph.get("mail_draft"))
     phone.application_course = str(ph.get("application_course", ""))
     phone.application_reason = str(ph.get("application_reason", ""))

@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, building_props
-from nthu_quest.shi_dorm_art import BRICK, FAN, GOLD, HEIGHT, LOUNGE_HEIGHT
+from nthu_quest.buildings.shi_dorm_art import BRICK, FAN, GOLD, HEIGHT, LOUNGE_HEIGHT
 
 
 class ShiDormArtTests(unittest.TestCase):

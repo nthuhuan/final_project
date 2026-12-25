@@ -76,7 +76,6 @@ EE_FLOORS = tuple(f"ee-{number}f" for number in range(1, 9))
 STAIR_GROUPS = {"劉炯朗館": EE_FLOORS, "圖書館": LIBRARY_FLOORS,
                 "風雲樓": FENGYUN_FLOORS, "第二綜合大樓": tuple(GENERAL_2_POINTS)}
 STAIR_HYSTERESIS = 2.0
-STAIR_LANDING_OFFSET = 3.5
 EE_POINTS = {
     "ee-1f": {"劉炯朗館1", "劉炯朗館2", "劉炯朗館3", "劉炯朗館125"},
     **{f"ee-{number}f": set() for number in range(2, 9)},

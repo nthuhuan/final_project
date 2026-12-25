@@ -7,8 +7,8 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.mong_art import (BAY, GOLD, GRID_TOP, HEIGHT, LETTER, MOUTH, ORANGE, PANEL, PORCH,
-                                 _GLYPHS, _canonical, _split, _steel)
+from nthu_quest.buildings.mong_art import (BAY, GOLD, GRID_TOP, HEIGHT, LETTER, MOUTH, ORANGE, PANEL, PORCH,
+                                           _GLYPHS, _canonical, _split, _steel)
 
 MARGIN = 24
 TOP = HEIGHT+MARGIN

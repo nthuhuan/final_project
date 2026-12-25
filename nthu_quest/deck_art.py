@@ -4,6 +4,19 @@ import math
 import pygame
 
 from .art_types import ART_SCALE as S, seed_for
+from .ground_art import ground_tile
+
+
+LAKE_WALK = "成功湖環湖步道"
+LAKE_STAGE = "成功湖水上平台"
+SEAMLESS = "沿用鋪面的步道"    # Keeps the paving that a 特別渲染 shape has laid below it.
+BOARDS = ("#a97f6c", "#a37865", "#b18874", "#ab8270", "#9d7362")
+
+
+def is_deck(shape):
+    """Walkways with a surface of their own instead of the asphalt of 小徑."""
+    return shape.kind == "小徑" and (shape.name in (LAKE_WALK, LAKE_STAGE, SEAMLESS)
+                                    or any(word in shape.name for word in ("棧", "橋")))
 
 
 def _segments(shape):
@@ -37,8 +50,14 @@ def deck_image(shape):
     each plank. Because this is evaluated in world coordinates, bends rotate
     the boards and cached map chunks never reset their texture phase.
     """
+    if shape.name == LAKE_WALK:
+        return _lake_walk(shape)
+    if shape.name == LAKE_STAGE:
+        return _lake_stage(shape)
     size = shape.bounds.w*S, shape.bounds.h*S
     image = pygame.Surface(size, pygame.SRCALPHA)
+    if shape.name == SEAMLESS:
+        return image
     mask = shape.mask.scale(size)
     segments = _segments(shape)
     salt = seed_for((shape.id, "directional-deck"))
@@ -74,3 +93,88 @@ def deck_image(shape):
                 color = tuple(c+shade for c in base)
             image.set_at((x, y), color)
     return image
+
+
+def _lay(image, tile, origin):
+    w, h = tile.get_size()
+    for y in range(-origin[1] % h-h, image.get_height(), h):
+        for x in range(-origin[0] % w-w, image.get_width(), w):
+            image.blit(tile, (x, y))
+
+
+def _crop(image, mask):
+    image.blit(mask.to_surface(setcolor="white", unsetcolor=(0, 0, 0, 0)), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+    return image
+
+
+def _surface_at(x, y, share):
+    """What the walk round the lake is made of, after photo spheres of April 2023."""
+    if x < 1762 and y < 2812:
+        return "concrete"                            # The white arc at the head of the lake.
+    if share > .5 or x > 1862 and 2925 < y < 3112:
+        return "boards"                              # Over the shallows and along the square.
+    return "slabs"
+
+
+def _lake_walk(shape):
+    """Red-brown boards, white concrete and stone slabs along one authored line."""
+    size = shape.bounds.w*S, shape.bounds.h*S
+    origin = shape.bounds.x*S, shape.bounds.y*S
+    image = pygame.Surface(size, pygame.SRCALPHA)
+    _lay(image, ground_tile("slate"), origin)
+    points = [pygame.Vector2(p)*S-origin for p in shape.lines[0][0]]
+    # One sample per art pixel; crosswise strokes then turn with every bend.
+    samples = []
+    for a, b in zip(points, points[1:]):
+        steps = max(1, round(a.distance_to(b)))
+        samples.extend(a.lerp(b, k/steps) for k in range(steps))
+    last, reach = len(samples)-1, 24*S//2
+    strokes = []
+    for k, p in enumerate(samples):
+        along = samples[min(last, k+6)]-samples[max(0, k-6)]
+        side = along.normalize().rotate(90)*reach if along.length_squared() else pygame.Vector2(reach, 0)
+        x, y = (p+origin)/S
+        strokes.append((p-side, p+side, _surface_at(x, y, k/last)))
+    salt = seed_for((shape.id, "boards"))
+    for k, (a, b, surface) in enumerate(strokes):
+        if surface == "boards":
+            board = (salt+k//5*2654435761) & 0xffffffff
+            pygame.draw.line(image, BOARDS[board % len(BOARDS)], a, b, 3)
+        elif surface == "concrete":
+            pygame.draw.line(image, "#d2cec3", a, b, 3)
+    for k, (a, b, surface) in enumerate(strokes):
+        if surface == "boards" and k % 5 == 0:
+            pygame.draw.line(image, "#7a5447", a, b)
+        elif surface == "boards" and k % 5 == 1:
+            pygame.draw.line(image, "#c39c87", a, b)
+        elif surface == "concrete" and k % 34 == 0:
+            pygame.draw.line(image, "#aaa69a", a, b)
+        elif surface == "concrete" and k % 7 == 3:
+            spot = a.lerp(b, (k*37 % 100)/100)
+            image.fill("#c5c1b5" if k % 2 else "#dedad0", (round(spot.x), round(spot.y), 3, 1))
+    mask = shape.mask.scale(size)
+    rim = mask.copy()
+    for offset in ((2, 0), (-2, 0), (0, 2), (0, -2)):
+        rim = rim.overlap_mask(mask, offset)
+    edge = mask.copy()
+    edge.erase(rim, (0, 0))
+    edge.to_surface(image, setcolor="#8a7568", unsetcolor=None)
+    return _crop(image, mask)
+
+
+def _lake_stage(shape):
+    """The brick platform on the water, bordered with white stone."""
+    size = shape.bounds.w*S, shape.bounds.h*S
+    image = pygame.Surface(size, pygame.SRCALPHA)
+    _lay(image, ground_tile("brick"), (shape.bounds.x*S, shape.bounds.y*S))
+    mask = shape.mask.scale(size)
+    inner = mask.copy()
+    for offset in ((5, 0), (-5, 0), (0, 5), (0, -5)):
+        inner = inner.overlap_mask(mask, offset)
+    border = mask.copy()
+    border.erase(inner, (0, 0))
+    border.to_surface(image, setcolor="#dcd8cd", unsetcolor=None)
+    lip = mask.copy()
+    lip.erase(mask, (0, -2))                         # The side that faces the viewer.
+    lip.to_surface(image, setcolor="#97938a", unsetcolor=None)
+    return _crop(image, mask)

@@ -296,6 +296,35 @@ def fallen_sprite(facing, side, lean=90):
     return image.subsurface(bounds).copy(), anchor
 
 
+_HOLE_INKS = {"r": "#8d909e", "s": "#4a4d60", "k": "#1c1d2a", "d": "#2d2f3f", "g": "#747788", "c": "#41445a"}
+
+
+@lru_cache(maxsize=1)
+def pothole_sprite():
+    """A broken patch of asphalt, seen as flat as the road it is in."""
+    rows = (
+        "        c",
+        "         crrrrr",
+        "      rrrsssssrrr   c",
+        "    rrsskkkkkkssrrrc",
+        "   rsskkkkkkkkkkkssr",
+        "  rskkkkkkkkkkkkkkksr",
+        "c rskkkkkkkddddkkkksr",
+        " crsskkkkddddgddkkksr",
+        "   rsskddddgddddddssr c",
+        "    rgssddddddddssgrrc",
+        "      rggsssssssggr",
+        "         rrgrrrr  g",
+        "    g       c",
+    )
+    image = pygame.Surface((max(map(len, rows)), len(rows)), pygame.SRCALPHA)
+    for y, row in enumerate(rows):
+        for x, ink in enumerate(row):
+            if ink != " ":
+                image.set_at((x, y), _HOLE_INKS[ink])
+    return image
+
+
 # Wheel contact and arm joints relative to the walker's feet. Screen Y grows
 # downwards, so facing east puts the right hand in front of the body.
 PUSH_FOOT_Y = 26

@@ -293,8 +293,9 @@ class General2PortalTests(unittest.TestCase):
         self.assertIn("ielts_original", p.inventory)
         ui.dismiss()
         ui.phone.go("form")
-        phone_choose("選擇 IELTS 6.5")
-        phone_choose("確認送出申請表"); ui.phone.back()
+        for answer in ("IELTS", "6.5", "內容和成績單正本相符", "送出申請表"):
+            phone_choose(answer)
+        ui.phone.back()
         read("printing")
         place_action("library-1f", "影印機")
         hand("ielts_original"); ui.dismiss()
@@ -447,11 +448,52 @@ class General2PortalTests(unittest.TestCase):
                 self.assertFalse(f2.can_stand(
                     z2.world_point(-z2.half_width * u_frac, -z2.half_depth - 20.0), 0))
 
-        # Standing at central elevator on entry landing does not dim; inside stairwell does dim.
+        # Standing in front of the central elevator does not dim; inside stairwell does dim.
         elev = self.point("general-2-1f", "選擇樓層1").center
         self.assertEqual(f1.stair_transitions["central-stairs"].dim_factor(elev), 0.0)
         renderer = IndoorRenderer(f1)
         self.assertIsNotNone(renderer.stair_dim_state(f1.stair_transitions["central-stairs"].origin, Camera()))
+
+    def test_the_central_lift_opens_onto_the_corridor_between_the_doors_of_the_stairs(self):
+        left, middle, right = 1811.4, 1852.35, 1893.3
+        for scene, open_door, shut_door in (("general-2-1f", left, right), ("general-2-2f", right, left)):
+            floor = self.interiors[scene]
+            lift = self.point(scene, "選擇樓層1")
+            for x in (left, middle, right):  # One recess of the corridor, without a wall in front.
+                self.assertTrue(floor.can_move((x, 315), (x, 345), self.radius), (scene, x))
+                self.assertTrue(floor.can_move((x, 345), (middle, 345), self.radius), (scene, x))
+            self.assertTrue(lift.touches((middle, 345), self.radius))
+            self.assertFalse(floor.can_stand((middle, 375), 0))
+            self.assertTrue(floor.can_move((open_door, 345), (open_door, 400), self.radius), scene)
+            self.assertFalse(floor.can_move((shut_door, 345), (shut_door, 358), self.radius), scene)
+            self.assertFalse(floor.can_stand((shut_door, 385), 0), scene)
+
+    def test_the_central_stairs_run_round_the_lift_from_corridor_to_corridor(self):
+        left, right, back = 1811.4, 1893.3, 421
+        climb = [(left, 340), (left, 380), (left, back), (right, back), (right, 380), (right, 340), (right, 315)]
+        descent = [(right, 340), (right, 380), (right, back), (left, back), (left, 380), (left, 340), (left, 315)]
+        for start, route in (("general-2-1f", climb), ("general-2-2f", descent)):
+            with self.subTest(start=start):
+                manager = self.manager()
+                manager.enter_scene(start)
+                player = manager.player
+                player.position.update(route[0][0], 315)
+                manager._stair_approach = None
+                switched_at = []
+                for target in map(pygame.Vector2, route):
+                    for _ in range(400):
+                        if player.position.distance_to(target) < 2:
+                            break
+                        manager.begin_frame()
+                        before, scene = player.position.copy(), manager.scene
+                        player.move((target - player.position).normalize(), 1 / 60, manager.active_map)
+                        if manager.check_stair_transition(before):
+                            switched_at.append((scene, manager.scene, player.position.x))
+                    self.assertLess(player.position.distance_to(target), 2, (manager.scene, tuple(target)))
+                (source, target, x), = switched_at
+                self.assertEqual({source, target}, set(FLOORS))
+                self.assertEqual(source, start)
+                self.assertAlmostEqual(x, 1852.35, delta=8)  # Halfway along the flight behind the lift.
 
 
 if __name__ == "__main__":

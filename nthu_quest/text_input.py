@@ -1,8 +1,12 @@
-"""Rich single/multi-line text editor widget with cursor, selection, clipboard, and IME support."""
+"""Rich single/multi-line text editor widget with cursor, selection, clipboard, and IME support,
+and a plain field for typed numbers."""
 from dataclasses import dataclass
 import sys
 
 import pygame
+
+DIGIT_KEYS = {getattr(pygame, f"{prefix}{digit}"): str(digit) for prefix in ("K_", "K_KP") for digit in range(10)}
+
 
 _last_ime_rect = None
 _ime_scale = 1.0
@@ -203,6 +207,33 @@ class VisualLine:
     ends_with_newline: bool = False
 
 
+@dataclass
+class DigitField:
+    """A number of fixed length, read from the keys themselves: an input method
+    in Chinese mode would turn the digit row into phonetic symbols."""
+    label: str
+    length: int
+    text: str = ""
+    rejected: bool = False  # The next digit replaces a number that turned out to be wrong.
+
+    @property
+    def complete(self):
+        return len(self.text) == self.length
+
+    def handle_key(self, key):
+        if key == pygame.K_BACKSPACE:
+            self.text = self.text[:-1]
+        elif key == pygame.K_DELETE:
+            self.text = ""
+        elif key in DIGIT_KEYS and self.rejected:
+            self.text = DIGIT_KEYS[key]
+        elif key in DIGIT_KEYS and not self.complete:
+            self.text += DIGIT_KEYS[key]
+        else:
+            return
+        self.rejected = False
+
+
 class TextField:
     """Single- or multi-line text buffer supporting cursor, selection, clipboard, mouse, and IME."""
 
@@ -238,16 +269,6 @@ class TextField:
 
     def _clamp(self, pos):
         return max(0, min(len(self.text), int(pos)))
-
-    def set_text(self, value):
-        self.text = str(value or "")[:self.max_length]
-        self.cursor = len(self.text)
-        self.anchor = self.cursor
-        self.composition = ""
-        self.composition_start = 0
-        self.composition_length = 0
-        self.scroll_y = 0
-        self.scroll_x = 0
 
     def select_all(self):
         self.anchor = 0
@@ -451,17 +472,6 @@ class TextField:
             return display, c_start, c_end, caret_idx
         return self.text, c_start, c_start, c_start
 
-    def _map_display_to_text_idx(self, disp_idx):
-        if not self.composition:
-            return self._clamp(disp_idx)
-        c_start = self.cursor
-        c_len = len(self.composition)
-        if disp_idx <= c_start:
-            return disp_idx
-        if disp_idx <= c_start + c_len:
-            return c_start
-        return self._clamp(disp_idx - c_len)
-
     def _map_text_to_display_idx(self, text_idx):
         if not self.composition:
             return text_idx
@@ -573,13 +583,6 @@ class TextField:
         if not self.multiline:
             return
         self.scroll_y = max(0, self.scroll_y - int(delta_y))
-
-    def display_text(self, show_cursor=True):
-        """Plain string representation for simple single-line displays."""
-        display, _, _, caret_idx = self._composed_string_and_bounds()
-        if not show_cursor:
-            return display
-        return display[:caret_idx] + "|" + display[caret_idx:]
 
     def render(
         self,

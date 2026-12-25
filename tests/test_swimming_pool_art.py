@@ -7,7 +7,7 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import building_props
-from nthu_quest.swimming_pool_art import HALL, WING
+from nthu_quest.buildings.swimming_pool_art import HALL, WING
 
 
 class SwimmingPoolArtTests(unittest.TestCase):

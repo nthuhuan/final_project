@@ -10,10 +10,14 @@ DEFAULT_INDOOR_SCALE = 2.5
 MIN_INDOOR_SCALE = 0.5
 MAX_INDOOR_SCALE = 6.0
 DEFAULT_MOVE_SPEED = 87.75
+DEFAULT_SPRINT_MULTIPLIER = 1.5
 DEFAULT_REAL_SECONDS_PER_GAME_MINUTE = 8.0
 DEFAULT_DIALOGUE_CHARS_PER_SECOND = 20.0
 DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS = 0.7
 DEFAULT_SIDESTEP_START_MS = 100
+DEFAULT_WIND_STRENGTH = 0.40
+DEFAULT_RED_LIGHT_SECONDS = 75.0
+MAX_RED_LIGHT_SECONDS = 99  # The walkers' sign has two digits.
 DEFAULT_PLANE_SPEED = 120.0
 DEFAULT_PLANE_SCALE = 1.0
 DEFAULT_PLANE_START = (1.0, 0.80)
@@ -79,6 +83,13 @@ def _load_positive_number(key, default, filename):
     return float(value)
 
 
+def _load_fraction(key, default, filename):
+    value = _load_value(key, default, filename)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 1:
+        raise ValueError(f"地圖設定 {filename} 的 {key} 必須是 0 到 1 之間的數字。")
+    return float(value)
+
+
 def load_follow_zoom(filename=SETTINGS_PATH):
     return _load_positive_number("follow_zoom", DEFAULT_FOLLOW_ZOOM, filename)
 
@@ -99,6 +110,14 @@ def load_move_speed(filename=SETTINGS_PATH):
     return _load_positive_number("move_speed", DEFAULT_MOVE_SPEED, filename)
 
 
+def load_sprint_multiplier(filename=SETTINGS_PATH):
+    """How many times walking speed the player runs while Shift is held."""
+    value = _load_positive_number("sprint_multiplier", DEFAULT_SPRINT_MULTIPLIER, filename)
+    if value < 1:
+        raise ValueError(f"地圖設定 {filename} 的 sprint_multiplier 不可低於步行速度 1 倍。")
+    return value
+
+
 def load_real_seconds_per_game_minute(filename=SETTINGS_PATH):
     return _load_positive_number("real_seconds_per_game_minute", DEFAULT_REAL_SECONDS_PER_GAME_MINUTE, filename)
 
@@ -112,7 +131,9 @@ class OlooMotion:
     acceleration_strength: float = 1.0
     coast_strength: float = 1.0
     brake_strength: float = 1.0
-    top_speed_multiplier: float = 3.0
+    top_speed_multiplier: float = 2.0
+    turn_strength: float = 1.0
+    road_assist: float = 1.0  # 0 rides exactly where the keys point.
 
 
 def load_oloo_motion(filename=SETTINGS_PATH):
@@ -125,12 +146,27 @@ def load_oloo_motion(filename=SETTINGS_PATH):
         coast_strength=_load_positive_number("oloo_coast_strength", defaults.coast_strength, filename),
         brake_strength=_load_positive_number("oloo_brake_strength", defaults.brake_strength, filename),
         top_speed_multiplier=top,
+        turn_strength=_load_positive_number("oloo_turn_strength", defaults.turn_strength, filename),
+        road_assist=_load_fraction("oloo_road_assist", defaults.road_assist, filename),
     )
 
 
 def load_oloo_off_road_decel_seconds(filename=SETTINGS_PATH):
     """Time to slow from top speed to walking speed while riding off road."""
     return _load_positive_number("oloo_off_road_decel_seconds", DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS, filename)
+
+
+def load_wind_strength(filename=SETTINGS_PATH):
+    """How fast a gust pushes someone on foot, as a share of walking speed."""
+    return _load_fraction("wind_strength", DEFAULT_WIND_STRENGTH, filename)
+
+
+def load_red_light_seconds(filename=SETTINGS_PATH):
+    """How long walkers wait at the traffic lights in front of 小吃部."""
+    value = _load_positive_number("red_light_seconds", DEFAULT_RED_LIGHT_SECONDS, filename)
+    if value > MAX_RED_LIGHT_SECONDS:
+        raise ValueError(f"地圖設定 {filename} 的 red_light_seconds 不可超過 {MAX_RED_LIGHT_SECONDS} 秒。")
+    return value
 
 
 def load_plane_speed(filename=SETTINGS_PATH):
@@ -148,7 +184,7 @@ def load_plane_scale(filename=SETTINGS_PATH):
 
 
 def load_plane_route(filename=SETTINGS_PATH):
-    """Outbound endpoints in viewport fractions, measured from the top left."""
+    """Where the flight starts and ends, in viewport fractions from the top left."""
     def point(key, default):
         value = _load_value(key, default, filename)
         if (not isinstance(value, (list, tuple)) or len(value) != 2

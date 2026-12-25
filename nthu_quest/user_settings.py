@@ -1,4 +1,4 @@
-"""Persistent local user settings (BGM volume and optional OpenAI API config)."""
+"""Persistent local user settings (volume, sidestep sound and optional OpenAI API config)."""
 from .strings import tr
 from dataclasses import dataclass
 import json
@@ -31,11 +31,13 @@ def bgm_percent_to_gain(percent):
 @dataclass
 class UserSettings:
     bgm_volume_percent: int = DEFAULT_BGM_VOLUME_PERCENT
+    sidestep_sound: bool = True
     openai_api_key: str = ""
     openai_model: str = DEFAULT_OPENAI_MODEL
 
     def __post_init__(self):
         self.bgm_volume_percent = clamp_volume_percent(self.bgm_volume_percent)
+        self.sidestep_sound = self.sidestep_sound is not False  # Only an explicit false silences it.
         self.openai_api_key = str(self.openai_api_key or "").strip()
         model = str(self.openai_model or "").strip()
         self.openai_model = model or DEFAULT_OPENAI_MODEL
@@ -88,6 +90,7 @@ class UserSettings:
     def to_dict(self):
         return {
             "bgm_volume_percent": int(self.bgm_volume_percent),
+            "sidestep_sound": self.sidestep_sound,
             "openai_api_key": self.openai_api_key,
             "openai_model": self.openai_model,
         }
@@ -105,6 +108,7 @@ def load_user_settings(path=USER_SETTINGS_PATH):
         return UserSettings()
     return UserSettings(
         bgm_volume_percent=raw.get("bgm_volume_percent", DEFAULT_BGM_VOLUME_PERCENT),
+        sidestep_sound=raw.get("sidestep_sound", True),
         openai_api_key=raw.get("openai_api_key", ""),
         openai_model=raw.get("openai_model", DEFAULT_OPENAI_MODEL),
     )

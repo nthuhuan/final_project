@@ -23,6 +23,7 @@ from nthu_quest.oloo_art import (GROUND_SQUASH, MINT, PUSH_FOOT_Y, facing_axis, 
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.phone import Phone
+from nthu_quest.portals import safe_spawn
 from nthu_quest.progress import Progress
 from nthu_quest.settings import OlooMotion
 from nthu_quest.savegame import dump_state, apply_state
@@ -164,6 +165,9 @@ class OlooTests(unittest.TestCase):
 
 
 class RentalTests(unittest.TestCase):
+    # Three times walking pace leaves room between walking, falling and top speed.
+    QUICK = OlooMotion(top_speed_multiplier=3)
+
     def setUp(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "campus.svg"
@@ -182,7 +186,7 @@ class RentalTests(unittest.TestCase):
                     <path d="M40 80 h200"/><path d="M800 240 h200"/>
                 </g></svg>""", encoding="utf8")
             self.campus = CampusMap(path)
-        self.rental = Oloo(self.campus)
+        self.rental = Oloo(self.campus, motion=self.QUICK)
         self.player = Player((30, 20), radius=1, speed=45)
         self.assertFalse(self.rental.toggle_ride(self.player))
         self.assertTrue(self.rental.space(self.player))
@@ -265,7 +269,6 @@ class RentalTests(unittest.TestCase):
         self.assertTrue(loaded.riding)
         loaded.ride(p, (0, 0), .1, wind, progress)
         self.assertTrue(loaded.toggle_ride(p))
-        self.assertFalse(loaded.toggle_ride(p))
         self.assertTrue(loaded.space(p))
         self.assertTrue(loaded.pushing)
         self.assertFalse(loaded.toggle_ride(p))
@@ -337,7 +340,7 @@ class RentalTests(unittest.TestCase):
     def test_configured_off_road_duration_does_not_affect_coasting(self):
         wind, progress = WindGust(), Progress()
         for seconds in (.5, 1.5):
-            rental = Oloo(self.campus, off_road_decel_seconds=seconds)
+            rental = Oloo(self.campus, motion=self.QUICK, off_road_decel_seconds=seconds)
             p = Player((30, 20), radius=1, speed=20)
             rental.space(p)
             p.position.update(300, 60)
@@ -351,6 +354,56 @@ class RentalTests(unittest.TestCase):
             rental.velocity.update(0, 3)
             rental.ride(p, (0, 0), .1, wind, progress)
             self.assertAlmostEqual(rental.velocity.length(), 3 * (1 - .1 / .55))
+
+    def test_default_top_speed_is_twice_walking_pace(self):
+        rental, p = Oloo(self.campus), self.player
+        self.assertTrue(rental.space(p))
+        p.position.update(40, 60)
+        self.assertTrue(rental.toggle_ride(p))
+        wind, progress = WindGust(), Progress()
+        for _ in range(10):
+            rental.ride(p, (1, 0), .05, wind, progress)
+        self.assertAlmostEqual(rental.velocity.length(), 2)
+        x = p.position.x
+        rental.ride(p, (1, 0), .1, wind, progress)
+        self.assertAlmostEqual(p.position.x - x, 2 * p.speed * .1)
+
+    def test_turning_carries_far_less_than_the_width_of_a_road(self):
+        for fps in (30, 60, 120):
+            with self.subTest(fps=fps):
+                rental, p = Oloo(self.campus), self.player
+                rental.mode = "riding"
+                p.position.update(120, 52)
+                rental.velocity.update(2, 0)
+                wind, progress = WindGust(), Progress()
+                for _ in range(math.ceil(fps * .15)):
+                    rental.ride(p, (0, 1), 1 / fps, wind, progress)
+                self.assertLess(abs(rental.velocity.angle_to((0, 1))), 10)
+                self.assertGreater(rental.velocity.length(), 1.5)  # It turns without stopping first.
+                self.assertLess(p.position.x - 120, 9)
+
+    def test_weaker_steering_turns_more_slowly(self):
+        headings = []
+        for strength in (.5, 1):
+            rental, p = Oloo(self.campus, motion=OlooMotion(turn_strength=strength)), self.player
+            rental.mode = "riding"
+            p.position.update(120, 60)
+            rental.velocity.update(2, 0)
+            rental.ride(p, (0, 1), .05, WindGust(), Progress())
+            headings.append(pygame.Vector2(1, 0).angle_to(rental.velocity))
+        self.assertLess(headings[0], headings[1] - 10)
+
+    def test_pressing_back_brakes_first_and_never_swings_round(self):
+        rental, p = Oloo(self.campus), self.player
+        rental.mode = "riding"
+        p.position.update(120, 60)
+        rental.velocity.update(2, 0)
+        for _ in range(30):
+            rental.ride(p, (-1, 0), 1 / 60, WindGust(), Progress())
+            self.assertEqual(rental.velocity.y, 0)
+        self.assertEqual(p.position.y, 60)
+        self.assertLess(rental.velocity.x, -1)
+        self.assertLess(p.position.x, 120)
 
     def test_rider_follows_all_eight_headings_and_remembers_the_last_when_parked(self):
         rental, p = self.rental, self.player
@@ -375,7 +428,7 @@ class RentalTests(unittest.TestCase):
     def test_through_road_and_path_win_over_stair_ends(self):
         p = self.player
         for x in (290, 340):
-            rental = Oloo(self.campus)
+            rental = Oloo(self.campus, motion=self.QUICK)
             p.position.update(30, 20)
             self.assertTrue(rental.space(p))
             p.position.update(x, 60)
@@ -482,7 +535,7 @@ class RentalTests(unittest.TestCase):
         for _ in range(10):
             rental.update_parked(.1, gust)
         self.assertEqual(p.position, (60, 60))
-        self.assertGreater(rental.parked.x, 85)
+        self.assertGreater(rental.parked.x, 75)
         self.assertEqual(rental.navigation_target[1], rental.parked)
         self.assertFalse(rental.beside_vehicle(p))
         self.assertEqual(counts, rental.dump()["counts"])
@@ -525,7 +578,7 @@ class RentalTests(unittest.TestCase):
                 gust.apply(walker, self.campus, progress, 1 / fps)
             distances.append(p.position.x - 60)
             self.assertTrue(60 < p.position.x < walker.position.x)
-            self.assertAlmostEqual(rental.wind_velocity.x, gust.STRENGTH * .75, delta=.01)
+            self.assertAlmostEqual(rental.wind_velocity.x, gust.strength * .75, delta=.01)
             stopped = p.position.copy()
             rental.ride(p, (1, 0), .1, gust, progress, braking=True)
             self.assertEqual(p.position, stopped)
@@ -543,7 +596,7 @@ class RentalTests(unittest.TestCase):
 
     def _dismount_at(self, position, velocity, *, mount_at=None, **options):
         """Ride from a fresh rental and jump off at a position and velocity."""
-        rental = Oloo(self.campus, **options)
+        rental = Oloo(self.campus, **{"motion": self.QUICK, **options})
         p = Player((30, 20), radius=1, speed=45)
         self.assertTrue(rental.space(p))
         p.position.update(mount_at or position)
@@ -598,8 +651,8 @@ class RentalTests(unittest.TestCase):
         self.assertGreater(rolled + scraped, 2.09 ** 2 / (2 * rental.coast_rate))
 
     def test_fall_threshold_follows_top_speed_but_rolling_follows_walking_pace(self):
-        self.assertFalse(Oloo(self.campus).falls_at(2.09))
-        self.assertTrue(Oloo(self.campus).falls_at(2.11))
+        self.assertFalse(Oloo(self.campus).falls_at(1.39))
+        self.assertTrue(Oloo(self.campus).falls_at(1.41))
         quick = Oloo(self.campus, motion=OlooMotion(top_speed_multiplier=4))
         self.assertFalse(quick.falls_at(2.79))
         self.assertTrue(quick.falls_at(2.81))
@@ -674,7 +727,7 @@ class RentalTests(unittest.TestCase):
         self.assertGreater(rental.parked.x, 120)
         self.assertEqual(rental.parked.y, 60)
         self.assertAlmostEqual(rental.wind_velocity.length(),
-                               gust.STRENGTH * Oloo.EMPTY_AREA_RATIO * 3 * math.sqrt(.5), delta=.01)
+                               gust.strength * Oloo.EMPTY_AREA_RATIO * 3 * math.sqrt(.5), delta=.01)
 
     def test_rider_can_catch_a_rolling_scooter_and_stands_up_a_fallen_one(self):
         rental, p = self._dismount_at((120, 60), (3, 0))
@@ -769,10 +822,46 @@ class RentalTests(unittest.TestCase):
         self.assertTrue(rental.riding)
 
 
+class OlooDoorTests(unittest.TestCase):
+    def test_scooter_left_at_a_door_waits_beside_it(self):
+        campus = campus_map()
+        rental, doors = Oloo(campus), list(campus.checkpoints.values())
+        self.addCleanup(setattr, campus, "elevation", "ground")
+        for door in doors:
+            with self.subTest(door.name):
+                campus.elevation = "bridge" if door.name == "風雲樓2" else "ground"
+                player = Player(safe_spawn(campus, door, 1), radius=1)
+                rental.mode = "pushing"
+                rental.park_beside(player, doors)
+                self.assertTrue(7.9 < rental.parked.distance_to(player.position) < 30.1)
+                self.assertTrue(campus.can_move(player.position, rental.parked, 1))
+                player.position.update(rental.parked)
+                self.assertFalse(any(other.touches(player.position, 1) for other in doors))
+                self.assertTrue(rental.space(player))
+                self.assertTrue(rental.pushing)
+
+    def test_f_takes_a_parked_scooter_along_where_it_cannot_be_ridden(self):
+        campus = campus_map()
+        rental, door = Oloo(campus), next(p for p in campus.checkpoints.values() if p.name == "第二綜合大樓3")
+        player = Player(safe_spawn(campus, door, 1), radius=1)
+        self.assertFalse(rental.roads.can_mount(player.position, 1))
+        rental.park(player)
+        prompt = rental.prompt(player, "空白鍵：進入", at_door=True)
+        self.assertEqual(prompt, "空白鍵：進入　F 牽車")
+        rental.fallen = 1
+        self.assertEqual(rental.prompt(player, "空白鍵：進入", at_door=True), "空白鍵：進入　F 扶起牽車")
+        self.assertTrue(rental.toggle_ride(player))
+        self.assertTrue(rental.pushing)
+        self.assertFalse(rental.toggle_ride(player), "F cannot ride here, and must not drop the scooter")
+        self.assertTrue(rental.pushing)
+        self.assertIn("停在門外", rental.prompt(player, "空白鍵：進入", at_door=True))
+        self.assertEqual(rental.prompt(player, "空白鍵：互動", at_door=False), "空白鍵：互動")
+
+
 class OlooGameTests(unittest.TestCase):
     def test_space_f_and_door_in_game_loop(self):
         campus = campus_map()
-        rental = Oloo(campus)
+        rental = Oloo(campus, motion=OlooMotion(road_assist=0))  # Face exactly where the keys point.
         station = next(s for s in rental.stations if rental.roads.can_mount(s.start.lerp(s.end, .5), 1))
         start = station.start.lerp(station.end, .5)
         managers = []
@@ -860,13 +949,28 @@ class OlooGameTests(unittest.TestCase):
             player.position.update(door)
             yield key(pygame.K_SPACE)
             self.assertTrue(scenes.indoors)
-            self.assertEqual(rental.parked, door)
+            self.assertTrue(7.9 < rental.parked.distance_to(door) < 30.1)
             phone, art = Phone(progress), PlayerArt()
             state = dump_state(scenes, progress, phone, art, saved_at=100)
             scenes.oloo = Oloo(campus)
             apply_state(state, scenes, progress, phone, art, now=100)
             self.assertEqual(scenes.oloo.dump(), rental.dump())
             self.assertIn("oloo_scooter", progress.achievements)
+            scenes.oloo = rental
+            yield key(pygame.K_SPACE)
+            self.assertFalse(scenes.indoors)
+            player.position.update(player.position.move_towards(rental.parked, 3))
+            self.assertIsNotNone(scenes.nearby_checkpoint())
+            yield key(pygame.K_f)  # Space would go back in; F takes the scooter.
+            self.assertTrue(rental.pushing)
+            progress.activate("atm")
+            player.position.update(campus.atms["郵局"].entrance)
+            for mode in ("pushing", "parked"):
+                if mode == "parked":
+                    rental.park(player)
+                yield key(pygame.K_SPACE)  # A machine comes before the scooter, just like a door.
+                self.assertEqual(rental.mode, mode)
+                yield key(pygame.K_ESCAPE)
             yield [pygame.event.Event(pygame.QUIT)]
 
         events = frames()

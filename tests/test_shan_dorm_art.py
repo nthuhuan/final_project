@@ -7,9 +7,9 @@ import pygame
 
 from nthu_quest.art_types import ART_SCALE
 from nthu_quest.building_art import _native_mask, _rings, building_props
-from nthu_quest.shan_dorm_art import (AC, DOOR, FENCE_OUT, GLYPH_AT, GROUT, HEIGHT, IRON, LETTER,
-                                      MAROON, PLAQUE, SHED, SLAT_GAP, STEEL, TILE, TILE_LIGHT,
-                                      _GLYPHS, _axes, _canonical, _face_tone, _split, _tone)
+from nthu_quest.buildings.shan_dorm_art import (AC, DOOR, FENCE_OUT, GLYPH_AT, GROUT, HEIGHT, IRON, LETTER,
+                                                MAROON, PLAQUE, SHED, SLAT_GAP, STEEL, TILE, TILE_LIGHT,
+                                                _GLYPHS, _axes, _canonical, _face_tone, _split, _tone)
 
 MARGIN = 24
 TOP = HEIGHT+PLAQUE+MARGIN

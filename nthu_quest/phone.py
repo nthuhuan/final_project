@@ -4,6 +4,7 @@ from dataclasses import dataclass, field, replace
 from .course import COURSE_ID, COURSE_NAME, TEACHER, MAIL_FIELDS, MailDraft
 from .achievements import ACHIEVEMENTS
 from .card_phone import card_page
+from .phone_form import Form, FormFocus, Question, form_view
 from .repair_phone import repair_page
 from .dorm import RepairDraft
 from .profile import PROTAGONIST
@@ -12,6 +13,9 @@ from .profile import PROTAGONIST
 # Indices into the home options, shared by keyboard navigation and hitboxes.
 HOME_ROWS = ((0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10))
 MAIL_TEMPLATE_PAGES = ("compose", "mail_field", "mail_preview")
+# The English form offers the scores each test can give.
+EXAMS = {"ielts": ("IELTS", ("5.5", "6.0", "6.5", "7.0")), "toeic": ("TOEIC", ("650", "750", "800", "900")),
+         "toefl": ("TOEFL", ("72", "85", "95", "105"))}
 
 
 ARTICLES = {
@@ -53,6 +57,7 @@ class PhoneView:
     body: str = ""
     options: list = field(default_factory=list)
     latest: bool = False
+    form: Form | None = None
 
     def __post_init__(self):
         self.title = display_name(self.title)
@@ -60,7 +65,7 @@ class PhoneView:
         self.body = display_name(self.body)
 
 
-class Phone:
+class Phone(FormFocus):
     def __init__(self, progress, *, user_settings=None, on_open_settings=None,
                  on_open_chat_input=None, on_open_free_email=None, is_room_busy=None):
         self.progress = progress
@@ -75,7 +80,8 @@ class Phone:
         self._dock_center_column = 1
         self.list_offsets = {}
         self.scroll = 0
-        self.exam = None
+        self.exam = self.exam_score = self.exam_confirmed = None
+        self.form_problems = {}
         self.result = ("", "")
         self.result_help = None
         self.wait_feedback = ""
@@ -221,6 +227,9 @@ class Phone:
             self.list_offsets[(page, key)] = 0
         self.path.append((page, key))
         self.scroll = 100000 if page == "chat_room" else 0
+        if self.form and self.form.rows:
+            self.form_problems = {}
+            self.next_question()
         if page == "chat_room" and self.llm_enabled:
             opts = self.view().options
             if opts and opts[-1].icon in ("聊", "…"):
@@ -239,7 +248,9 @@ class Phone:
 
     @property
     def left_goes_back(self):
-        return self.page != "home" or self.index in (row[0] for row in HOME_ROWS)
+        if self.page == "home":
+            return self.index in (row[0] for row in HOME_ROWS)
+        return not self.form or self.form_left_goes_back
 
     def move_home(self, dx, dy):
         index = self.index
@@ -279,6 +290,10 @@ class Phone:
     def _track(self, task):
         self.progress.track(task)
         self.show_result(tr('phone.track_01'), tr('phone.track_02'))
+
+    def _stop_guiding(self):
+        self.progress.navigation_on = False
+        self.show_result(tr('phone.stop_guiding_01'), tr('phone.stop_guiding_02'))
 
     def _mark_read(self, topic):
         if topic == "repair":
@@ -337,8 +352,30 @@ class Phone:
         self.indices[("notifications", None)] = 0
         self.list_offsets[("notifications", None)] = 0
 
-    def _exam(self, value):
-        self.exam = value
+    def _exam_form(self):
+        """The online half of the English waiver, on one page."""
+        e = self.progress.english
+        if e.form_filed:
+            return PhoneView(tr('phone.view_123'), tr('phone.view_124'),
+                             form=Form(banner=(tr('phone.exam_filed'), tr('phone.view_125')), steps=e.steps()))
+
+        def choose(exam):
+            if exam != self.exam:
+                self.exam, self.exam_score = exam, None
+
+        return form_view(
+            self, tr('phone.view_123'), tr('phone.view_126'),
+            (tr('phone.exam_card_01', name=PROTAGONIST.name, department_grade=PROTAGONIST.department_grade),
+             tr('phone.exam_card_02', student_id=PROTAGONIST.student_id)),
+            [Question("exam", tr('phone.exam_question'), tuple((name, key) for key, (name, _) in EXAMS.items()),
+                      self.exam, choose),
+             Question("score", tr('phone.score_question'),
+                      tuple((score, score) for score in EXAMS[self.exam][1]) if self.exam else (),
+                      self.exam_score, lambda score: setattr(self, "exam_score", score)),
+             Question("same", "", ((tr('phone.exam_confirm'), True),), self.exam_confirmed,
+                      lambda value: setattr(self, "exam_confirmed", value))],
+            tr('phone.view_131'), lambda: e.problems(self.exam, self.exam_score, self.exam_confirmed),
+            e.file_form, steps=e.steps())
 
     def _chat_quick_reply(self, fn):
         fn()
@@ -391,11 +428,13 @@ class Phone:
                 summary += tr('phone.view_28')
             return PhoneView(tr('phone.view_03'), tr('phone.view_29'), summary, [
                 Option(t.title, lambda task=t.id: self.go("task", task),
-                       display_name(t.status.value)+(tr('phone.view_30') if p.tracked == t.id else ""), "完" if t.status.value == "已完成" else "任")
+                       display_name(t.status.value)+(tr('phone.view_30') if p.navigation_on and p.tracked == t.id else ""), "完" if t.status.value == "已完成" else "任")
                 for t in tasks])
         if page == "task":
             task = p.task(key)
             options = ([] if task.status.value == "已完成" else
+                       [Option(tr('phone.options_05'), self._stop_guiding, tr('phone.options_06'))]
+                       if p.navigation_on and p.tracked == key else
                        [Option(tr('phone.options_01'), lambda: self._track(key), tr('phone.options_02'))])
             if key == "card" and not p.card.completed:
                 options.append(Option(tr('phone.view_31'), lambda: self.go("card_system"), tr('phone.view_32')))
@@ -404,7 +443,7 @@ class Phone:
                 if p.repair.completed:
                     options.append(Option(tr('phone.view_35'), lambda: self.go("repair_record")))
                 else:
-                    options.append(Option(tr('phone.view_36'), lambda: self.go("repair_home"), tr('phone.view_37')))
+                    options.append(Option(tr('phone.view_36'), lambda: self.go("repair_form"), tr('phone.view_37')))
                     options.append(Option(tr('phone.view_38'), lambda: self.go("article", "repair"), tr('phone.view_34')))
             return PhoneView(task.title, task.status.value, task.objective+"\n\n"+task.detail, options)
         if page == "email":
@@ -585,21 +624,7 @@ class Phone:
                 options.append(Option(tr('phone.view_36'), lambda: self.go("repair_home")))
             return PhoneView(title, subtitle, body, options)
         if page == "form":
-            if e.form_filed:
-                return PhoneView(tr('phone.view_123'), tr('phone.view_124'), tr('phone.view_125'))
-            def submit_form():
-                msg = e.file_form(correct=self.exam == "ielts")
-                self.show_result(tr('phone.submit_form_01'), msg, help_topic=None if e.form_filed else "english")
-            return PhoneView(tr('phone.view_123'), tr('phone.view_126'),
-                             tr('phone.view_127', name=(PROTAGONIST.name), gender=(PROTAGONIST.gender), department_grade=(PROTAGONIST.department_grade), student_id=(PROTAGONIST.student_id))+
-                             {None: tr('phone.view_87'), "ielts": tr('phone.ielts_score'), "toeic": tr('phone.toeic_score')}[self.exam] +
-                             tr('phone.view_128'), [
-                *p.arrange("exam", [
-                    Option(tr('phone.view_129'), lambda: self._exam("ielts")),
-                    Option(tr('phone.view_130'), lambda: self._exam("toeic")),
-                ]),
-                Option(tr('phone.view_131'), submit_form),
-            ])
+            return self._exam_form()
         if page == "notifications":
             unread = sum(not n.read for n in p.notifications)
             opts = []

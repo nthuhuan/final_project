@@ -5,7 +5,7 @@ from enum import Enum
 
 from .quest import FirstQuest, ATMQuest, NotebookQuest
 from .english import EnglishMission
-from .course import EnrollmentMission, LECTURE, AFTER_CLASS_STORY
+from .course import EnrollmentMission, AFTER_CLASS_STORY
 from .student_card import StudentCardMission
 from .dorm import DormRepairMission
 from .profile import PROTAGONIST
@@ -256,6 +256,7 @@ class Progress:
         self.minutes = 9*60
         self.started = {"campus", "english"}
         self.tracked = "campus"
+        self.navigation_on = True  # Hiding the guidance keeps the tracked task.
         self.resume_after_atm = None
         self.resume_after_card = None
         self.notifications = []
@@ -381,6 +382,7 @@ class Progress:
         if task not in self.started:
             return False
         self.tracked = task
+        self.navigation_on = True
         self.resume_after_atm = None
         self.resume_after_card = None
         return True
@@ -545,7 +547,8 @@ class Progress:
             minute = self.completed_at.get(task)
             return "" if minute is None else tr('progress.format_01', value=(self.clock_label(minute)))
         spent = STARTING_MONEY - (self.cash + self.bank + self.transit)
-        return (tr('progress.life_record_01', summary_line=(PROTAGONIST.summary_line), shipping_address=(PROTAGONIST.shipping_address), dorm_bed=(PROTAGONIST.dorm_bed), value=(done('campus')), value_2=(done('english')), value_3=(done('card')), value_4=(done('atm')), value_5=(done('notebook')), value_6=(done('enrollment')), value_7=(done('repair')), time_label=(self.time_label), value_8=(max(0, spent)), cash=(self.cash), bank=(self.bank), transit=(self.transit)))
+        lamp = tr('progress.lamp_fixed') if self.finished else tr('progress.lamp_waiting')
+        return (tr('progress.life_record_01', lamp=lamp, summary_line=(PROTAGONIST.summary_line), shipping_address=(PROTAGONIST.shipping_address), dorm_bed=(PROTAGONIST.dorm_bed), value=(done('campus')), value_2=(done('english')), value_3=(done('card')), value_4=(done('atm')), value_5=(done('notebook')), value_6=(done('enrollment')), value_7=(done('repair')), time_label=(self.time_label), value_8=(max(0, spent)), cash=(self.cash), bank=(self.bank), transit=(self.transit)))
 
     def acknowledge_class(self, scene, expected_segment):
         if not self.first.acknowledge(scene, expected_segment):

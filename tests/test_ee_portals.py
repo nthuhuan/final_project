@@ -362,8 +362,9 @@ class EEPortalTests(unittest.TestCase):
         self.assertTrue(self.point("ee-125","劉炯朗館125").touches(result[1],self.radius))
         self.place(manager,"ee-1f","劉炯朗館125")
         result = nav.toward("campus",destination,"郵局 ATM")
-        names = {self.point("ee-1f",f"劉炯朗館{n}").name for n in (1,2,3)}
-        self.assertIn(result[2].split(" → ")[0],names)
+        exits = [self.point("ee-1f",f"劉炯朗館{n}") for n in (1,2,3)]
+        self.assertTrue(any(point.touches(result[1],self.radius) for point in exits))
+        self.assertEqual(result[2],"離開劉炯朗館 → 郵局 ATM")
         progress = Progress()
         world = WorldActions(manager,progress,Mock())
         before = (progress.cash,progress.bank,progress.transit,progress.inventory.items[:])
@@ -512,7 +513,7 @@ class EEPortalTests(unittest.TestCase):
         target = world.navigation()
         self.assertIsNotNone(target)
         self.assertEqual(target[0], "campus")
-        self.assertIn(target[2].split(" → ")[0], {f"劉炯朗館{n}" for n in (1, 2, 3)})
+        self.assertEqual(target[2].split(" → ")[0], "進入劉炯朗館")
         self.assertIn("125", target[2])
         manager.enter_scene(CLASS_SCENE)
         seat_target = world.navigation()

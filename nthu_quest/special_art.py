@@ -1,8 +1,11 @@
 """Original pixel treatments for the seven named campus landmark areas.
 
 Reference photographs: NTHU Physical Education Office facility galleries and
-the College of Engineering's 2010 Chengkung Lake gallery (the outdoor roller
-rink has a cyan hard surface). President Mei's tomb lives in mei_tomb_art.
+a visitor's photo sphere of March 2022 (the roller rink is pale washed stone
+inlaid with grey curves) and one of October 2020 (the basketball courts: green
+inside brick-red margins, lilac keys, grey centre circles). President Mei's tomb lives in mei_tomb_art and
+the brick platform between 工程一館 and 科儀中心 in platform_art. The track, the
+baseball field and the volleyball and tennis courts are in sports_art.
 """
 import math
 from random import Random
@@ -11,6 +14,10 @@ import pygame
 
 from .art_types import ART_SCALE, Prop, seed_for
 from .mei_tomb_art import mei_ground, mei_props
+from .platform_art import GROUNDS as PLATFORM_GROUNDS, platform_ground
+from .ground_art import GROUNDS as NAMED_GROUNDS, named_ground
+from .sports_art import FIELDS, field_ground, field_props
+from .vegetation_art import make_texture
 
 
 def _frame(shape):
@@ -83,34 +90,65 @@ def _capsule(image, p, color, inset_u, inset_v, width=0):
     pygame.draw.polygon(image, color, points, width)
 
 
-def _court(image, p, box, kind):
-    u0, v0, u1, v1 = box
-    q = lambda u, v: p(u0+(u1-u0)*u, v0+(v1-v0)*v)
+COURT_GREEN = "#73a07c"
+COURT_RED = "#a9625d"
+COURT_LILAC = "#b7a3bd"
+COURT_CREST = "#aba9b2"
+POST_PAD = "#2f57a4"
+
+
+def _basketball_lines(image, q):
     white = "#e1e4cb"
     _box(image, q, white, .035, .05, .965, .95, 1)
+    for low in (.035, .78):
+        _box(image, q, COURT_LILAC, low, .32, low+.185, .68)
+    _oval(image, q, COURT_CREST, .43, .36, .57, .64, 0)
+    for u, v in ((.47, .44), (.49, .56), (.52, .46), (.54, .55)):   # The university's crest.
+        _line(image, q, "#e6e5e2", ((u-.012, v), (u+.012, v+.03)))
     _line(image, q, white, ((.5, .05), (.5, .95)))
-    if kind == "basketball":
-        for sign in (1, -1):
-            x = .035 if sign == 1 else .965
-            end = .22 if sign == 1 else .78
-            _box(image, q, white, min(x, end), .32, max(x, end), .68, 1)
-            center = .22 if sign == 1 else .78
-            _oval(image, q, white, center-.07, .32, center+.07, .68,
-                  start=-math.pi/2 if sign == 1 else math.pi/2,
-                  stop=math.pi/2 if sign == 1 else math.pi*1.5)
-            _oval(image, q, white, x-.28, .10, x+.28, .90,
-                  start=-math.pi/2 if sign == 1 else math.pi/2,
-                  stop=math.pi/2 if sign == 1 else math.pi*1.5)
-        _oval(image, q, white, .43, .36, .57, .64)
-    elif kind == "tennis":
-        for v in (.20, .80):
-            _line(image, q, white, ((.035, v), (.965, v)))
-        for u in (.26, .74):
-            _line(image, q, white, ((u, .20), (u, .80)))
-        _line(image, q, white, ((.26, .5), (.74, .5)))
-    elif kind == "volleyball":
-        for u in (.34, .66):
-            _line(image, q, white, ((u, .05), (u, .95)))
+    for sign in (1, -1):
+        x = .035 if sign == 1 else .965
+        end = .22 if sign == 1 else .78
+        _box(image, q, white, min(x, end), .32, max(x, end), .68, 1)
+        center = .22 if sign == 1 else .78
+        _oval(image, q, white, center-.07, .32, center+.07, .68,
+              start=-math.pi/2 if sign == 1 else math.pi/2,
+              stop=math.pi/2 if sign == 1 else math.pi*1.5)
+        _oval(image, q, white, x-.28, .10, x+.28, .90,
+              start=-math.pi/2 if sign == 1 else math.pi/2,
+              stop=math.pi/2 if sign == 1 else math.pi*1.5)
+    _oval(image, q, white, .43, .36, .57, .64)
+
+
+def _wear(image, q, rng):
+    """Faded and scuffed patches in the painted green."""
+    for _ in range(260):
+        u, v = rng.uniform(.05, .94), rng.uniform(.07, .92)
+        _line(image, q, rng.choice(("#6a9673", "#7da987", "#82a888")), ((u, v), (u+rng.uniform(.004, .014), v)))
+
+
+def _rink(image, p, rng):
+    """Washed stone: darker panels, then thin grey lines and wide circles."""
+    for quad in (((.36, .62), (.60, .44), (.66, .97), (.42, .97)),
+                 ((.05, .34), (.17, .10), (.27, .30), (.13, .62)),
+                 ((.70, .06), (.84, .06), (.80, .30), (.68, .34))):
+        points = [p(u, v) for u, v in quad]
+        pygame.draw.polygon(image, "#aeb0ad", points)
+        xs, ys = [q.x for q in points], [q.y for q in points]
+        for _ in range(round((max(xs)-min(xs))*(max(ys)-min(ys))/16)):
+            u, v = rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys))
+            if image.get_rect().collidepoint(u, v) and image.get_at((int(u), int(v)))[:3] == (174, 176, 173):
+                image.fill(rng.choice(("#c4c5c0", "#989c9b")), (int(u), int(v), 1, 1))
+    grey = "#8f9190"
+    for u in (.25, .50, .75):
+        _line(image, p, "#b2afa6", ((u, 0), (u, 1)))
+    _line(image, p, "#b2afa6", ((0, .5), (1, .5)))
+    for u, v, r, s in ((.30, .46, .17, .30), (.38, .40, .07, .15), (.70, .56, .19, .36), (.62, .30, .06, .13)):
+        _oval(image, p, grey, u-r, v-s, u+r, v+s)
+    _oval(image, p, grey, -.10, .55, .62, 1.7, start=math.pi, stop=math.tau)
+    _oval(image, p, grey, .44, -.6, 1.12, .42, start=0, stop=math.pi)
+    _capsule(image, p, "#8a8880", .006, .015, 3)       # The low kerb below the railing.
+    _capsule(image, p, "#dad7cc", .012, .035, 1)
 
 
 def _basketball_courts(p):
@@ -142,58 +180,27 @@ def special_ground(shape):
     name = shape.name
     if name == "梅貽琦校長墓園":
         return _clip(mei_ground(shape, p), shape)
-    base = ("#6e9262" if name in ("操場", "田徑場", "網球場") else
-            "#b5b4a2" if name in ("籃球場", "排球場") else
-            "#ae785d" if name == "棒球場" else
-            "#65b6bb" if name == "溜冰場" else "#b5b4a6")
+    if name in PLATFORM_GROUNDS:
+        return _clip(platform_ground(shape), shape)
+    if name in NAMED_GROUNDS:
+        return _clip(named_ground(shape, make_texture), shape)
+    if name in FIELDS:
+        return _clip(field_ground(shape, p), shape)
+    base = COURT_RED if name == "籃球場" else "#c6c3b9" if name == "溜冰場" else "#b5b4a6"
     image.fill(base)
     rng = Random(seed_for(shape.id))
     for _ in range(image.get_width()*image.get_height()//24):
         x, y = rng.randrange(image.get_width()), rng.randrange(image.get_height())
-        color = rng.choice(("#838e77", "#c2c1ad")) if name in ("籃球場", "排球場") else (
-            "#669c9e" if name == "溜冰場" else
-            "#8a624e" if name == "棒球場" else "#789b67")
+        color = (rng.choice(("#9d5753", "#b4706a")) if name == "籃球場" else
+                 rng.choice(("#dedbd2", "#aeaca5", "#b9b1a4", "#d3cfc4")) if name == "溜冰場" else "#789b67")
         pygame.draw.rect(image, color, (x, y, rng.choice((1, 1, 2)), 1))
-    if name in ("操場", "田徑場"):
-        _capsule(image, p, "#9d5549", .015, .025)
-        _capsule(image, p, "#ad6552", .035, .075)
-        for i in range(6):
-            _capsule(image, p, "#dfc6aa", .017+i*.014, .03+i*.039, 1)
-        _capsule(image, p, "#6f955d", .11, .285)
-        for v in (.38, .50, .62):
-            _line(image, p, "#82a166", ((.30, v), (.70, v)), 2)
-        _box(image, p, "#d4d5b6", .29, .32, .71, .68, 1)
-        _line(image, p, "#d4d5b6", ((.5, .32), (.5, .68)))
-        _oval(image, p, "#d4d5b6", .455, .43, .545, .57)
-        _box(image, p, "#d4d5b6", .29, .40, .35, .60, 1)
-        _box(image, p, "#d4d5b6", .65, .40, .71, .60, 1)
-        _line(image, p, "#f1ddbc", ((.66, .04), (.66, .25)), 2)
-    elif name == "籃球場":
+    if name == "籃球場":
         for court in _basketball_courts(p):
-            _box(image, court, "#a4aa9a", 0, 0, 1, 1)
-            _court(image, court, (0, 0, 1, 1), "basketball")
-    elif name == "排球場":
-        for box in ((.03, .025, .97, .455), (.03, .545, .97, .975)):
-            _box(image, p, "#c3c3ae", *box)
-            _court(image, p, box, "volleyball")
-        _box(image, p, "#789262", .01, .47, .99, .53)
-    elif name == "網球場":
-        for box in ((.035, .035, .965, .475), (.035, .525, .965, .965)):
-            _box(image, p, "#4e8567", *box)
-            _court(image, p, box, "tennis")
-        _box(image, p, "#365a4e", .008, .008, .992, .992, 2)
-    elif name == "棒球場":
-        _box(image, p, "#6f8d59", 0, 0, 1, 1, 5)
-        _line(image, p, "#d9c3a2", ((.91, .06), (.14, .5), (.91, .94)), 1)
-        diamond = ((.16, .5), (.37, .29), (.58, .5), (.37, .71), (.16, .5))
-        _line(image, p, "#e1cab0", diamond)
-        _oval(image, p, "#c29572", .32, .43, .43, .57, 0)
-        for u, v in diamond[:-1]:
-            _box(image, p, "#e9e1bc", u-.012, v-.016, u+.012, v+.016)
+            _box(image, court, COURT_GREEN, .035, .05, .965, .95)
+            _wear(image, court, rng)
+            _basketball_lines(image, court)
     elif name == "溜冰場":
-        _capsule(image, p, "#337f8c", .012, .035, 2)
-        _capsule(image, p, "#a3d5c8", .045, .13, 1)
-        _line(image, p, "#7ec4c3", ((.20, .55), (.80, .55)))
+        _rink(image, p, rng)
     return _clip(image, shape)
 
 
@@ -256,7 +263,9 @@ def special_props(shape):
                 def draw(image, local, root=root, a=a, b=b, board=board, ring=ring):
                     r, aa, bb, center, rim = map(local, (root, a, b, board, ring))
                     pygame.draw.line(image, "#5a6b64", r+pygame.Vector2(2, 1), r+up+pygame.Vector2(2, 0), 3)
-                    pygame.draw.line(image, "#e2e3ce", r, r+up, 2)
+                    pygame.draw.line(image, "#c9ccc8", r, r+up, 2)
+                    pygame.draw.line(image, "#233f78", r+(2, 1), r+up*.5+(2, 0), 2)
+                    pygame.draw.line(image, POST_PAD, r, r+up*.5, 3)
                     pygame.draw.line(image, "#e2e3ce", r+up, center, 2)
                     pygame.draw.line(image, "#485f60", aa+pygame.Vector2(0, -6), bb+pygame.Vector2(0, -6), 3)
                     pygame.draw.polygon(image, "#e3e5cf", [aa, bb, bb+pygame.Vector2(0, -6), aa+pygame.Vector2(0, -6)])
@@ -270,13 +279,6 @@ def special_props(shape):
                           b+pygame.Vector2(0, -7), ring+pygame.Vector2(-4, -2),
                           ring+pygame.Vector2(4, 6)]
                 props.append(_object(shape, points, draw, root.y, "basketball-hoop"))
-    elif shape.name in ("網球場", "排球場"):
-        for low, high in ((.055, .45), (.55, .945)):
-            props.extend(_net(shape, p(.5, low), p(.5, high),
-                              8 if shape.name == "網球場" else 15))
-    elif shape.name == "棒球場":
-        props.extend(_net(shape, p(.055, .31), p(.055, .69), 17, "baseball-backstop"))
-    elif shape.name in ("操場", "田徑場"):
-        for u in (.285, .715):
-            props.extend(_net(shape, p(u, .45), p(u, .55), 8, "football-goal"))
+    elif shape.name in FIELDS:
+        props.extend(field_props(shape, p, _net))
     return props

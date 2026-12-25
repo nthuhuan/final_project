@@ -2,14 +2,19 @@
   "follow_zoom": 6.0,
   "indoor_scale": 5,
   "move_speed": 45.0,
+  "sprint_multiplier": 1.5,
   "real_seconds_per_game_minute": 8.0,
   "dialogue_chars_per_second": 20.0,
   "oloo_acceleration_strength": 1.0,
   "oloo_coast_strength": 1.0,
   "oloo_brake_strength": 1.0,
-  "oloo_top_speed_multiplier": 3.0,
+  "oloo_top_speed_multiplier": 2.0,
+  "oloo_turn_strength": 1.0,
+  "oloo_road_assist": 1.0,
   "oloo_off_road_decel_seconds": 0.7,
   "sidestep_start_ms": 85,
+  "wind_strength": 0.4,
+  "red_light_seconds": 75.0,
   "plane_speed": 120.0,
   "plane_scale": 1.0,
   "plane_start": [1.0, 0.80],
@@ -21,7 +26,7 @@
   "occluder_opacity": 0.35,
   "audio_volumes": {
     "bgm": 0.20,
-    "sidestep": 0.75,
+    "sidestep": 0.3,
     "alarm": 0.30,
     "action": 0.24,
     "voice_0": 0.14,
@@ -32,7 +37,7 @@
     "message": 0.25,
     "payment": 0.37,
     "door": 0.53,
-    "wind": 0.27,
+    "wind": 0.2,
     "plane": 0.32
   }
 }

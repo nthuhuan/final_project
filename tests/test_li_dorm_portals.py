@@ -234,7 +234,7 @@ class LiDormPortalTests(unittest.TestCase):
         result=nav.toward('campus',target,'郵局 ATM')
         self.assertIsNotNone(result)
         self.assertEqual(result[0],SCENE)
-        self.assertIn(result[2].split(' → ')[0],{'禮齋1','禮齋2'})
+        self.assertEqual(result[2].split(' → ')[0],'離開禮齋')
         self.assertEqual((progress.cash,progress.bank,progress.transit,progress.inventory.items[:],
                           progress.first.completed,progress.has_student_card,vars(progress.card)),before)
         present.assert_not_called()

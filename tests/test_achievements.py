@@ -241,7 +241,7 @@ class PhonePageTests(unittest.TestCase):
         ui.key(pygame.K_w)
         draw(ui, (640, 420))
         self.assertEqual(ui.phone.scroll, 0)
-        for _ in range(10):
+        for _ in ACHIEVEMENTS:
             ui.phone_wheel(-1)
         draw(ui, (640, 420))
         self.assertEqual(ui.phone.scroll, ui._phone_body_max)

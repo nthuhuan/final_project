@@ -16,9 +16,9 @@ from nthu_quest.building_art import _native_mask, _rings, building_props
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.player import Player
 from nthu_quest.player_art import PlayerArt
-from nthu_quest.wen_dorm_art import (BAY, BED, BIN, FENCE, FRONT, GAS, HEIGHT, LAP, NORTH_BAYS, OUTLINE,
-                                     PARAPET, PORCH, PORCH_TOP, SIGN, SOLAR, SOUTH_BAYS, STOREY,
-                                     TOWER, UPPER, _front, wen_dorm_props)
+from nthu_quest.buildings.wen_dorm_art import (BAY, BED, BIN, FENCE, FRONT, GAS, HEIGHT, LAP, NORTH_BAYS, OUTLINE,
+                                               PARAPET, PORCH, PORCH_TOP, SIGN, SOLAR, SOUTH_BAYS, STOREY,
+                                               TOWER, UPPER, _front, wen_dorm_props)
 
 MARGIN = 40
 TOP = HEIGHT+TOWER+MARGIN

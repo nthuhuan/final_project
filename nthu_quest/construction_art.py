@@ -88,7 +88,7 @@ def veil_building_prop(prop):
     finally:
         del src_px
         del out_px
-    return Prop(out, prop.rect.copy(), prop.depth, prop.kind, occluder_id=prop.occluder_id)
+    return Prop(out, prop.rect.copy(), prop.depth, prop.kind, occluder_id=prop.occluder_id, overhang=prop.overhang)
 
 
 def _fence_panel(a, b, seed):

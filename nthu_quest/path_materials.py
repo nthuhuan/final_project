@@ -10,6 +10,7 @@ import random
 import pygame
 
 from .art_types import ART_SCALE, seed_for
+from .deck_art import is_deck
 from .vegetation_art import make_texture
 
 
@@ -54,8 +55,7 @@ class PathMaterials:
             if shape.kind == "road":
                 self.road_mask.draw(shape.mask, shape.bounds.topleft)
             elif shape.kind == "小徑":
-                target = (self.protected_mask if any(word in shape.name for word in ("棧", "橋"))
-                          else self.path_mask)
+                target = self.protected_mask if is_deck(shape) else self.path_mask
                 target.draw(shape.mask, shape.bounds.topleft)
             elif shape.kind in {"階梯", "特別渲染", "停車位"}:
                 self.protected_mask.draw(shape.mask, shape.bounds.topleft)
@@ -161,7 +161,7 @@ class GroundMaterials:
         protected = pygame.Mask(campus.size)
         for shape in campus.render_shapes:
             if (shape.kind in {"特別渲染", "停車位", "打造未來的清華"} or
-                shape.kind == "小徑" and any(word in shape.name for word in ("棧", "橋"))):
+                is_deck(shape)):
                 protected.draw(shape.mask, shape.bounds.topleft)
             if shape.kind not in self.masks:
                 continue

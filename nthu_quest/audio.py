@@ -25,12 +25,15 @@ _EFFECTS = {
     "door": (7, AUDIO_DIR / "door_open.ogg", 0.53),
     "wind": (8, AUDIO_DIR / "campus_wind.wav", 0.27),
     "plane": (9, AUDIO_DIR / "campus_jet.wav", 0.32),
+    "buzz": (5, AUDIO_DIR / "phone_buzz.wav", 0.3),
+    "switch": (2, AUDIO_DIR / "light_switch.wav", 0.22),
 }
 
 DEFAULT_AUDIO_VOLUMES = {"bgm": BGM_VOLUME, **{name: gain for name, (_, _, gain) in _EFFECTS.items()}}
 _volumes = DEFAULT_AUDIO_VOLUMES
 _volume_percent = DEFAULT_BGM_VOLUME_PERCENT
 _muted = False
+_music_share = 1.0  # A quiet scene plays the music at a part of its volume.
 _sounds = {}
 _loop_levels = {}
 
@@ -47,6 +50,19 @@ def _gain(name):
     if is_music_muted():
         return 0.0
     return min(1.0, (_volume_percent / DEFAULT_BGM_VOLUME_PERCENT) * _volumes[name])
+
+
+def _sync_music_volume():
+    if pygame.mixer.get_init() is not None:
+        pygame.mixer.music.set_volume(_gain("bgm") * _music_share)
+
+
+def duck_music(share):
+    """Lower the music for a quiet scene. 1 brings the usual volume back."""
+    global _music_share
+    if share != _music_share:
+        _music_share = share
+        _sync_music_volume()
 
 
 def _sync_effect_volumes():
@@ -74,8 +90,7 @@ def set_music_volume_percent(percent):
     global _volume_percent, _muted
     _volume_percent = clamp_volume_percent(percent)
     _muted = _volume_percent == 0
-    if pygame.mixer.get_init() is not None:
-        pygame.mixer.music.set_volume(_gain("bgm"))
+    _sync_music_volume()
     _sync_effect_volumes()
 
 
@@ -100,8 +115,9 @@ def _sidestep_from(sound, start_ms):
 
 def start_background_music(volume_percent=None, *, volumes=None, sidestep_start_ms=DEFAULT_SIDESTEP_START_MS):
     """Start one continuous loop; audio failures must not prevent playing."""
-    global _volume_percent, _muted, _volumes
+    global _volume_percent, _muted, _volumes, _music_share
     _volumes = DEFAULT_AUDIO_VOLUMES if volumes is None else volumes
+    _music_share = 1.0
     _sounds.clear()  # A new game reinitializes the mixer.
     _loop_levels.clear()
     if volume_percent is not None:
@@ -207,7 +223,7 @@ def toggle_music_mute():
             _muted = False
             if _volume_percent == 0:
                 _volume_percent = DEFAULT_BGM_VOLUME_PERCENT
-            pygame.mixer.music.set_volume(_gain("bgm"))
+            _sync_music_volume()
         else:
             _muted = True
             pygame.mixer.music.set_volume(0.0)

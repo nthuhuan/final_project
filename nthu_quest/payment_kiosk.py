@@ -1,6 +1,7 @@
 """Contact-qualified degree-student payment screens, based on the supplied video."""
 from .strings import tr
 from .profile import PROTAGONIST
+from .text_input import DigitField
 
 
 class PaymentKiosk:
@@ -8,47 +9,46 @@ class PaymentKiosk:
         self.world = world
 
     def open(self, source):
-        p = self.world.progress
+        w, p = self.world, self.world.progress
         if not p.card.lost:
-            self.world.present(tr('payment_kiosk.open_01'), tr('payment_kiosk.open_02'))
+            w.present(tr('payment_kiosk.open_01'), tr('payment_kiosk.open_02'))
         elif p.card.paid:
-            self.world.present(tr('payment_kiosk.open_03'), tr('payment_kiosk.open_04', summary_line=(PROTAGONIST.summary_line)))
+            w.present(tr('payment_kiosk.open_03'), tr('payment_kiosk.open_04', summary_line=(PROTAGONIST.summary_line)))
         elif not p.card.reported:
-            self.world.present(tr('payment_kiosk.open_05'), tr('payment_kiosk.open_06'))
+            w.present(tr('payment_kiosk.open_05'), tr('payment_kiosk.open_06'))
+        elif p.cash < 200:
+            # Send the player to the ATM before any typing, not after it.
+            w.present(tr('payment_kiosk.show_01'), p.card.pay(p))
         else:
             self.show("category", source)
 
-    def show(self, step, source, code=False, birthday=False):
+    def show(self, step, source, *, error="", fields=(), focus=0):
+        """Present one page. A wrong answer comes back to the same page with its reason."""
         w, p = self.world, self.world.progress
         nearby = w.nearby()
         if nearby is None or nearby.id != source:
             w.present(tr('payment_kiosk.show_01'), tr('payment_kiosk.show_02'))
             return
-        def go(next_step, c=code, b=birthday):
-            self.show(next_step, source, c, b)
+
+        def go(page, **state):
+            self.show(page, source, **state)
+
         if step == "category":
             w.present(tr('payment_kiosk.show_03'), tr('payment_kiosk.show_04', summary_line=(PROTAGONIST.summary_line)), p.arrange("kiosk:category", [
                 (tr('payment_kiosk.show_05'), lambda: go("identity")),
-                (tr('payment_kiosk.show_06'), lambda: w.present(tr('payment_kiosk.show_07'), tr('payment_kiosk.show_08', name=(PROTAGONIST.name))))]))
+                (tr('payment_kiosk.show_06'), lambda: go("category", error=tr('payment_kiosk.show_08', name=(PROTAGONIST.name))))]), error=error)
         elif step == "identity":
+            fields = fields or self._identity_fields()
             w.present(
                 tr('payment_kiosk.show_09'),
-                tr('payment_kiosk.show_10', summary_line=(PROTAGONIST.summary_line), name=(PROTAGONIST.name)) + (tr('payment_kiosk.show_11') if code else tr('payment_kiosk.show_12')) + tr('payment_kiosk.show_13') + (tr('payment_kiosk.show_11') if birthday else tr('payment_kiosk.show_12')),
-                [
-                    (tr('payment_kiosk.show_14'), lambda: go("identity", True, birthday)),
-                    (tr('payment_kiosk.show_15'), lambda: go("identity", code, True)),
-                    (tr('payment_kiosk.show_16'), lambda: go("identity", False, False)),
-                    (tr('payment_kiosk.show_17'), lambda: go("service") if code and birthday else w.present(tr('payment_kiosk.show_18'), tr('payment_kiosk.show_19'))),
-                ],
+                tr('payment_kiosk.show_10', name=(PROTAGONIST.name), id_code=(PROTAGONIST.id_code), birthday=(PROTAGONIST.birthday)),
+                [(tr('payment_kiosk.show_17'), lambda: self._verify(fields, go))],
+                fields=fields, focus=focus, error=error,
             )
         elif step == "service":
             w.present(tr('payment_kiosk.show_20'), tr('payment_kiosk.show_21', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id)), p.arrange("kiosk:service", [
-                (tr('payment_kiosk.show_22'), lambda: go("quantity")),
-                (tr('payment_kiosk.show_23'), lambda: w.present(tr('payment_kiosk.show_24'), tr('payment_kiosk.show_25')))]))
-        elif step == "quantity":
-            w.present(tr('payment_kiosk.show_26'), tr('payment_kiosk.show_27'), p.arrange("kiosk:quantity", [
-                (tr('payment_kiosk.show_28'), lambda: go("confirm")),
-                (tr('payment_kiosk.show_29'), lambda: w.present(tr('payment_kiosk.show_30'), tr('payment_kiosk.show_31')))]))
+                (tr('payment_kiosk.show_22'), lambda: go("confirm")),
+                (tr('payment_kiosk.show_23'), lambda: go("service", error=tr('payment_kiosk.show_25')))]), error=error)
         elif step == "confirm":
             w.present(
                 tr('payment_kiosk.show_32'),
@@ -59,3 +59,18 @@ class PaymentKiosk:
             w.present(tr('payment_kiosk.show_35'), w.transact(lambda: p.card.pay(p)))
         else:
             raise ValueError(tr('payment_kiosk.show_36', step=(step)))
+
+    @staticmethod
+    def _identity_fields():
+        return [DigitField(tr('payment_kiosk.fields_01'), len(PROTAGONIST.id_code)),
+                DigitField(tr('payment_kiosk.fields_02'), len(PROTAGONIST.birthday_code))]
+
+    @staticmethod
+    def _verify(fields, go):
+        errors = (tr('payment_kiosk.verify_01'), tr('payment_kiosk.verify_02'))
+        for index, answer in enumerate((PROTAGONIST.id_code, PROTAGONIST.birthday_code)):
+            if fields[index].text != answer:
+                fields[index].rejected = True
+                go("identity", fields=fields, focus=index, error=errors[index])
+                return
+        go("service")
