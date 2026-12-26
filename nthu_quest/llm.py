@@ -1,5 +1,5 @@
 """Non-blocking OpenAI API client and campus-aware prompt builders."""
-from .strings import tr
+from .strings import language, tr, listed
 import json
 import queue
 import re
@@ -166,6 +166,45 @@ def _extract_json(text):
     raise ValueError(tr('llm.extract_json_02'))
 
 
+# Emoji, which the game's font has no glyphs for, and the marks that combine with them.
+_PICTURES = "[\u200d\u20e3\u2300-\u23ff\u2600-\u27bf\u2b00-\u2bff\ufe00-\ufe0f\U0001f000-\U0001ffff]+"
+# A Chinese font draws curly quotes as wide as a character, which tears "you’ve" apart.
+_NARROW = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2011": "-", "\u00a0": " ", "\u2009": " ", "\u202f": " "})
+
+
+_HAN = re.compile("[\u3400-\u9fff]")
+# "Best regards," without a name after it.
+_OPEN_SIGN_OFF = re.compile(r"\n+[ \t]*(?:(?:best|kind|warm) (?:regards|wishes)|regards|best|(?:yours )?sincerely)[,.]?\s*$", re.IGNORECASE)
+
+
+def _drawable(text):
+    """An AI's words in characters that the game can show."""
+    text = str(text or "")
+    # An emoji often stands where the full stop would be.
+    text = re.sub(rf"(?<=[A-Za-z0-9])[ \t]*{_PICTURES}(?=\s*(?:[A-Z]|$))", ".", text)
+    text = re.sub(rf"(?<=[\u3400-\u9fff])[ \t]*{_PICTURES}[ \t]*(?=[\u3400-\u9fff]|\s*$)", "\u3002", text)
+    text = re.sub(rf"[ \t]*{_PICTURES}", "", text)
+    if _HAN.search(text):
+        text = re.sub(r"(?<=[A-Za-z])\u2019(?=[A-Za-z])", "'", text)
+    else:
+        text = _OPEN_SIGN_OFF.sub("", text.translate(_NARROW))
+    return text.strip()
+
+
+def _ask(caller, api_key, model, messages, parse):
+    """One parsed answer. The instructions are Chinese, and now and then a phrase of them slips into an
+    English reply; asking once more is enough to get a clean one."""
+    result = parse(caller(api_key, model, messages, json_mode=True))
+    if language() != "zh" and _HAN.search(result["reply"]):
+        try:
+            again = parse(caller(api_key, model, messages, json_mode=True))
+        except Exception:
+            return result  # The first answer is still a good one.
+        if not _HAN.search(again["reply"]):
+            return again
+    return result
+
+
 def call_openai_chat(api_key, model, messages, *, json_mode=True, timeout=DEFAULT_TIMEOUT, url=OPENAI_CHAT_URL):
     """Blocking HTTPS call to OpenAI Chat Completions API using stdlib urllib."""
     key = str(api_key or "").strip()
@@ -223,7 +262,8 @@ def call_openai_chat(api_key, model, messages, *, json_mode=True, timeout=DEFAUL
 def build_chat_messages(room, history, user_text, context_summary):
     persona = ROOM_PERSONAS[room]
     messages = [
-        {"role": "system", "content": f"{persona['prompt']}\n\n【目前校園狀態】\n{context_summary}"},
+        {"role": "system", "content": f"{persona['prompt']}\n\n【目前校園狀態】\n{context_summary}{tr('llm.chat_language')}"
+                                      f"{tr('llm.family_language') if room == 'family' else ''}"},
     ]
     for speaker, text in history[-12:]:
         role = "user" if speaker == "我" else "assistant"
@@ -242,7 +282,7 @@ def parse_chat_response(room, raw_text):
     speaker = str(data.get("speaker", "")).strip()
     if speaker not in valid_speakers:
         speaker = valid_speakers[0]
-    reply = str(data.get("reply", "")).strip()
+    reply = _drawable(data.get("reply", ""))
     if not reply:
         raise ValueError(tr('llm.parse_chat_response_02'))
     action = str(data.get("action", "none")).strip() if room == "family" else "none"
@@ -270,12 +310,17 @@ def build_email_review_messages(subject, body, context_summary, *, already_provi
         f"{body.strip()}"
     )
     return [
-        {"role": "system", "content": EMAIL_REVIEW_SYSTEM_PROMPT},
+        {"role": "system", "content": EMAIL_REVIEW_SYSTEM_PROMPT+tr('llm.email_language')},
         {"role": "user", "content": user_content},
     ]
 
 
-def parse_email_review_response(raw_text, *, already_provided=()):
+def _words(text):
+    """Words, numbers and single Chinese characters, to compare a quote with the text it comes from."""
+    return set(re.findall(r"[a-z0-9]{2,}|[\u3400-\u9fff]", str(text or "").casefold()))
+
+
+def parse_email_review_response(raw_text, *, already_provided=(), email=""):
     data = _extract_json(raw_text)
     if not isinstance(data, dict):
         raise ValueError(tr('llm.parse_email_review_response_01'))
@@ -287,12 +332,18 @@ def parse_email_review_response(raw_text, *, already_provided=()):
     already = {f for f in already_provided if f in ENROLLMENT_INFO_FIELDS}
     newly_raw = data.get("newly_provided")
     has_explicit_newly = isinstance(newly_raw, list)
+    quotes = data.get("quotes")
+    if has_explicit_newly and isinstance(quotes, dict):
+        # The English instructions ask for the student's own words first. The AI also knows the student record,
+        # so it may count an item that it found no words for or that it copied from there.
+        written = _words(email)
+        newly_raw = [item for item in map(str.strip, map(str, newly_raw)) if item not in quotes or _words(quotes[item]) & written]
     newly_provided = tuple(
         dict.fromkeys(str(item).strip() for item in (newly_raw or ()) if str(item).strip() in ENROLLMENT_INFO_FIELDS)
     )
     missing_raw = data.get("missing", [])
     raw_missing = tuple(str(item).strip() for item in missing_raw if str(item).strip()) if isinstance(missing_raw, list) else ()
-    reply = str(data.get("reply", "")).strip()
+    reply = _drawable(data.get("reply", ""))
 
     if raw_verdict == "impolite":
         remaining = tuple(f for f in ENROLLMENT_INFO_FIELDS if f not in already)
@@ -321,7 +372,7 @@ def parse_email_review_response(raw_text, *, already_provided=()):
             missing = remaining
             if not reply or raw_verdict == "approved":
                 reply = (
-                    tr('llm.reply_02', value=('、'.join(remaining)))
+                    tr('llm.reply_02', value=(listed(remaining)))
                 )
     else:
         approved = (raw_verdict == "approved")
@@ -336,7 +387,7 @@ def parse_email_review_response(raw_text, *, already_provided=()):
             if approved:
                 reply = tr('llm.reply_03')
             else:
-                reply = tr('llm.reply_04', value=('、'.join(missing)))
+                reply = tr('llm.reply_04', value=(listed(missing)))
 
     return {
         "verdict": verdict,
@@ -416,8 +467,7 @@ class LLMManager:
         messages = build_chat_messages(room, history, user_text, context_summary)
 
         def worker():
-            raw = self._caller(api_key, model, messages, json_mode=True)
-            return parse_chat_response(room, raw)
+            return _ask(self._caller, api_key, model, messages, lambda raw: parse_chat_response(room, raw))
 
         def finish(value, error):
             self.busy_rooms.discard(room)
@@ -436,8 +486,8 @@ class LLMManager:
         )
 
         def worker():
-            raw = self._caller(api_key, model, messages, json_mode=True)
-            return parse_email_review_response(raw, already_provided=provided_snapshot)
+            return _ask(self._caller, api_key, model, messages,
+                        lambda raw: parse_email_review_response(raw, already_provided=provided_snapshot, email=f"{subject}\n{body}"))
 
         def finish(value, error):
             self.pending_email_reviews.discard(mail_index)

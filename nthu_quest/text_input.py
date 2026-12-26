@@ -480,7 +480,13 @@ class TextField:
         return text_idx + len(self.composition)
 
     def wrap_visual_lines(self, font, max_width, text=None):
-        """Wrap text into VisualLine records preserving exact indices."""
+        """Wrap text into VisualLine records preserving exact indices.
+
+        Chinese breaks between any two characters. A Latin word or a number stays in one piece
+        unless it fills a line of its own, and a space at the end of a line may stick out."""
+        def in_word(char):
+            return char.isascii() and not char.isspace()
+
         source = self.text if text is None else text
         width = max(24, int(max_width))
         lines = []
@@ -499,10 +505,15 @@ class TextField:
                 cur = ""
                 for pos in range(idx, para_end):
                     ch = source[pos]
-                    if cur and font.size(cur + ch)[0] > width:
-                        lines.append(VisualLine(line_start, pos, cur, False))
-                        line_start = pos
-                        cur = ch
+                    if cur and ch != " " and font.size(cur + ch)[0] > width:
+                        cut = pos
+                        while in_word(ch) and cut > line_start and in_word(source[cut - 1]):
+                            cut -= 1
+                        if cut == line_start or font.size(source[cut:pos + 1])[0] > width:
+                            cut = pos
+                        lines.append(VisualLine(line_start, cut, source[line_start:cut], False))
+                        line_start = cut
+                        cur = source[cut:pos + 1]
                     else:
                         cur += ch
                 lines.append(VisualLine(line_start, para_end, cur, has_nl))
@@ -670,7 +681,7 @@ class TextField:
                             pygame.draw.line(screen, "#0f4c3a", (cx0, ul_y), (cx1, ul_y), 3)
 
             caret_y = rect.y + (caret_row - self.scroll_y) * line_h
-            caret_rect = pygame.Rect(rect.x + caret_x, caret_y, 2, max(16, font.get_height()))
+            caret_rect = pygame.Rect(rect.x + min(caret_x, rect.w - 2), caret_y, 2, max(16, font.get_height()))
             if active and cursor_visible and rect.y <= caret_y < rect.bottom:
                 pygame.draw.rect(screen, cursor_color, caret_rect)
         else:

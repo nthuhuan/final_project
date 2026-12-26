@@ -1,6 +1,11 @@
 """English exemption: explicit queries, shipping, printing and document review."""
-from .strings import tr
+from .strings import tr, listed
+import re
+
 from .profile import PROTAGONIST
+
+# What a player may call the certificate that is still at home.
+CERTIFICATE = re.compile(r"成績|英檢|雅思|證書|ielts|certificate|score|transcript", re.IGNORECASE)
 
 
 class EnglishMission:
@@ -28,6 +33,12 @@ class EnglishMission:
         if action == "greet":
             self.greeted = True
             return None
+        # The AI has just told the player that the certificate is on its way, but now and then it names the
+        # action for the other stage. That must not leave the player waiting for a parcel nobody sends.
+        if action == "request_original_and_address" and self.family == "address":
+            action = "send_address"
+        elif action == "send_address" and self.family == "new" and self._asked_for_certificate():
+            action = "request_original_and_address"
         if action == "request_original" and self.family == "new":
             self.family = "address"
             return tr('english.apply_llm_action_01')
@@ -40,6 +51,9 @@ class EnglishMission:
             progress.notify(tr('english.apply_llm_action_02'), tr('english.apply_llm_action_05'))
             return tr('english.apply_llm_action_04')
         return None
+
+    def _asked_for_certificate(self):
+        return any(speaker == "我" and CERTIFICATE.search(text) for speaker, text in self.messages)
 
     def greet_family(self):
         if self.greeted:
@@ -155,7 +169,7 @@ class EnglishMission:
         required = ("student_card", "ielts_original", "ielts_copy", "english_form")
         missing = [progress.item_label(name) for name in required if name not in progress.inventory]
         if missing:
-            return (tr('english.submit_04')+"、".join(missing)+
+            return (tr('english.submit_04')+listed(missing)+
                     tr('english.submit_05'))
         if item not in required:
             return tr('english.submit_06')

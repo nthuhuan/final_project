@@ -263,7 +263,8 @@ def _student_card(screen, rect, t, progress):
     name = tr('phone_art.format_01', name=(PROTAGONIST.name), department_grade=(PROTAGONIST.department_grade))
     if t.font(15).size(name + "  " + PROTAGONIST.student_id)[0] <= width:
         name += "  " + PROTAGONIST.student_id
-    title = t.image(t.fit(name, width, 15), 15, "white")
+    size = t.shrink(name, width, 15, 12)
+    title = t.image(t.fit(name, width, size), size, "white")
     screen.blit(title, title.get_rect(midleft=(x, rect.centery - 12)))
     cash = tr('phone_art.cash_01', cash=(progress.cash), transit=(progress.transit))
     amount = t.image(t.fit(cash, width, 13), 13, GOLD)

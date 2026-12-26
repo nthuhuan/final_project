@@ -1,6 +1,7 @@
 """Chinese-class story and the separate Email / formal enrollment workflow."""
-from .strings import tr, label as display_name
+from .strings import tr, listed
 from dataclasses import dataclass, replace
+import re
 
 import pygame
 
@@ -208,6 +209,12 @@ class TeacherReply:
     verdict: str = ""
 
 
+def _asks_to_add(text):
+    """Whether an email names the course and the wish to get in, for when no AI can judge it."""
+    words = text.casefold()
+    return "中文" in text and "加簽" in text or "chinese" in words and bool(re.search(r"\b(add|enrol|join|take)", words))
+
+
 class EnrollmentMission:
     def __init__(self):
         self.course_known = False
@@ -297,7 +304,7 @@ class EnrollmentMission:
                     clean_missing = remaining
                     if not clean_reply:
                         clean_reply = (
-                            tr('course.clean_reply_02', value=('、'.join(map(display_name, remaining))))
+                            tr('course.clean_reply_02', value=(listed(remaining)))
                         )
             elif clean_verdict == "approved":
                 approved = True
@@ -342,11 +349,11 @@ class EnrollmentMission:
                     body = mail.llm_reply or (
                         tr('course.body_01')
                         if approved else
-                        tr('course.body_02', value=('、'.join(map(display_name, self.missing_info()))))
+                        tr('course.body_02', value=(listed(self.missing_info())))
                     )
             elif mail.draft.is_freeform:
                 text = f"{mail.draft.free_subject}\n{mail.draft.free_body}"
-                approved = ("中文" in text) and ("加簽" in text) and (len(mail.draft.free_body.strip()) >= 20)
+                approved = _asks_to_add(text) and (len(mail.draft.free_body.strip()) >= 20)
                 verdict = "approved" if approved else "incomplete"
                 if approved:
                     self.provided_info.update(ENROLLMENT_INFO_FIELDS)
@@ -359,7 +366,7 @@ class EnrollmentMission:
                 if approved:
                     body = (tr('course.body_03'))
                 else:
-                    body = tr('course.body_05')+"、".join(map(display_name, mail.missing))+tr('course.body_06')
+                    body = tr('course.body_05')+listed(mail.missing)+tr('course.body_06')
             if approved:
                 self.consent = True
             self.replies.append(TeacherReply(progress.minutes, index, approved, body, verdict=verdict))

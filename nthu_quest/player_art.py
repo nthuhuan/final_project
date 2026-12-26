@@ -1,5 +1,6 @@
 """Native pixel sprites with the feet anchored at the movement point."""
 from functools import lru_cache
+import math
 from pathlib import Path
 
 import pygame
@@ -16,7 +17,26 @@ _FRAME_SIZE = {
     "dog": (21, 14),
     "dog_spotted": (21, 14),
 }
-_DIRECTION_ROW = {"down": 0, "right": 1, "left": 1, "up": 2}
+# Clockwise from east in 45 degree steps, matching screen Y growing downwards.
+FACINGS = ("right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right")
+# The sheets are drawn facing right; the left views mirror them.
+_DIRECTION_ROW = {"down": 0, "right": 1, "left": 1, "up": 2,
+                  "down_right": 3, "down_left": 3, "up_right": 4, "up_left": 4}
+
+
+def facing_axis(facing):
+    return pygame.Vector2(1, 0).rotate(45 * FACINGS.index(facing))
+
+
+def turned_facing(facing, movement):
+    """The nearest of the eight views, keeping the current one at rest.
+
+    Following a road that runs between two views would otherwise flicker
+    between them."""
+    movement = pygame.Vector2(movement)
+    if not movement or abs((facing_axis(facing).angle_to(movement) + 180) % 360 - 180) <= 30:
+        return facing
+    return FACINGS[round(math.atan2(movement.y, movement.x) * 4 / math.pi) % 8]
 
 
 @lru_cache(maxsize=None)
@@ -28,7 +48,7 @@ def _sheet(name):
     return sheet
 
 
-@lru_cache(maxsize=96)
+@lru_cache(maxsize=160)
 def character_frame(name, column=0, row=0, *, flip=False):
     """Shared, read-only frames. Copy before drawing effects onto one."""
     w, h = _FRAME_SIZE[name]
@@ -72,20 +92,13 @@ class PlayerArt:
         if len(self.afterimages) > self.MAX_AFTERIMAGES:
             self.afterimages = self.afterimages[-self.MAX_AFTERIMAGES:]
 
-    def _face_movement(self, direction):
-        """Prefer a side view on diagonals and keep the last facing at rest."""
-        if direction.x:
-            self.facing = "right" if direction.x > 0 else "left"
-        elif direction.y:
-            self.facing = "down" if direction.y > 0 else "up"
-
     def trigger_sidestep(self, direction, *, stationary=False, position=None, duration=0.24):
         """Start or immediately restart the sidestep animation and spawn a trail ghost."""
         vec = pygame.Vector2(direction)
         if stationary:
             self.facing = "down"
         else:
-            self._face_movement(vec)
+            self.facing = turned_facing(self.facing, vec)
         if abs(vec.x) > 1e-6:
             self._sidestep_step_x = 1 if vec.x > 0 else -1
         else:
@@ -129,7 +142,7 @@ class PlayerArt:
                 self.frame = 0
             return
         direction = pygame.Vector2(direction)
-        self._face_movement(direction)
+        self.facing = turned_facing(self.facing, direction)
         if moving and direction.length_squared():
             self.elapsed += step_dt * (DEFAULT_SPRINT_MULTIPLIER if sprint else 1)
             self.frame = int(self.elapsed * 8) % 4
@@ -157,7 +170,7 @@ class PlayerArt:
             progress = self.sidestep_elapsed / self.sidestep_duration
             phase = 0 if progress < 0.28 else (1 if progress < 0.72 else 2)
             return character_frame("sidestep", phase, _DIRECTION_ROW[self.facing], flip=self._sidestep_step_x < 0)
-        return character_frame("player", self.frame, _DIRECTION_ROW[self.facing], flip=self.facing == "left")
+        return character_frame("player", self.frame, _DIRECTION_ROW[self.facing], flip=self.facing.endswith("left"))
 
     @property
     def image(self):

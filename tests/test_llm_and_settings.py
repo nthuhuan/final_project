@@ -27,6 +27,7 @@ from nthu_quest.llm import (
 )
 from nthu_quest.progress import Progress
 from nthu_quest.text_input import TextField
+from nthu_quest.ui_common import cjk_font_path
 from nthu_quest.user_settings import (
     DEFAULT_BGM_VOLUME_PERCENT,
     DEFAULT_OPENAI_MODEL,
@@ -171,6 +172,21 @@ class SettingsAndLLMTests(unittest.TestCase):
         key_field = TextField("", multiline=False, allow_whitespace=False)
         key_field.insert("sk-proj-abc 123\n456")
         self.assertEqual(key_field.text, "sk-proj-abc123456")
+
+    def test_typed_words_move_to_the_next_line_in_one_piece(self):
+        font = pygame.font.Font(cjk_font_path(), 19)
+        letter = ("Dear Professor, I hope to add your class because I enjoyed the first lecture. "
+                  "我是資工系一年級的學生，學號191104029，謝謝老師！")
+        for width in (150, 260, 540):
+            lines = TextField(letter, multiline=True).wrap_visual_lines(font, width)
+            self.assertEqual("".join(line.text for line in lines), letter)
+            self.assertEqual([line.start for line in lines[1:]], [line.end for line in lines[:-1]])
+            for line in lines[:-1]:
+                with self.subTest(width=width, line=line.text):
+                    self.assertFalse(all(char.isascii() and char.isalnum() for char in letter[line.end-1:line.end+1]))
+                    self.assertLessEqual(font.size(line.text.rstrip())[0], width)
+        # A word longer than a line still has to break.
+        self.assertGreater(len(TextField("a"*80, multiline=True).wrap_visual_lines(font, 150)), 1)
 
     def test_settings_modal_shortcuts_volume_and_key_editing(self):
         p = Progress()
@@ -546,6 +562,54 @@ class SettingsAndLLMTests(unittest.TestCase):
         ui.open_email_composer()
         ui.handle_text_input("測試中文選字輸入")
         ui.draw(screen, "清華大學校園", None, pygame.Vector2(0, 0), None)
+
+    def test_ai_replies_keep_to_characters_the_game_can_draw(self):
+        for reply, shown in (
+            ("Glad you\u2019ve settled in \U0001f60a Take your time.", "Glad you've settled in. Take your time."),
+            ("We kept the \u201coriginal\u201d for you \u2764\ufe0f", 'We kept the "original" for you.'),
+            ("Nice to meet you! \U0001f44b I'm Han", "Nice to meet you! I'm Han"),
+            ("Hello,\n\nI approve.\n\nBest regards,\n", "Hello,\n\nI approve."),
+            ("Hello,\n\nI approve.\n\nBest regards.", "Hello,\n\nI approve."),
+            ("Hello,\n\nI approve.\n\nBest regards,\nProfessor", "Hello,\n\nI approve.\n\nBest regards,\nProfessor"),
+            ("安頓好了就好\U0001f60a有事再跟我們說", "安頓好了就好。有事再跟我們說"),
+            ("他說\u201c好\u201d，走吧！\U0001f389", "他說\u201c好\u201d，走吧！"),
+        ):
+            with self.subTest(reply=reply):
+                raw = json.dumps({"speaker": "家人", "reply": reply, "verdict": "approved"})
+                self.assertEqual(parse_chat_response("family", raw)["reply"], shown)
+                self.assertEqual(parse_email_review_response(raw)["reply"], shown)
+
+    def test_the_teacher_counts_only_what_the_student_wrote(self):
+        letter = "I am Lin Cheng-Huan, a CS freshman, 191104029. I want to write better."
+        quotes = {"年級": "freshman", "科系": "CS", "學號": "191104029", "姓名": "Lin Cheng-Huan", "理由": "to write better"}
+
+        def review(quotes, email):
+            return parse_email_review_response(json.dumps({
+                "quotes": quotes, "verdict": "approved", "newly_provided": list(ENROLLMENT_INFO_FIELDS), "missing": [], "reply": "Hello, approved.",
+            }), email=email)
+
+        self.assertTrue(review(quotes, letter)["approved"])
+        # The AI found no words for an item, or it took the number from the student record.
+        for name, found, email in (("科系", {**quotes, "科系": None}, letter), ("學號", quotes, letter.replace(", 191104029", ""))):
+            with self.subTest(missing=name):
+                result = review(found, email)
+                self.assertEqual((result["verdict"], result["missing"]), ("incomplete", (name,)))
+                self.assertNotIn("approved", result["reply"])
+
+    def test_the_family_sends_the_parcel_it_has_promised(self):
+        for stage, said, action, after in (
+            ("new", "mom send my ielts to li 103", "send_address", "packing"),
+            ("new", "幫我把英檢成績單寄到禮齋 103 室", "send_address", "packing"),
+            ("new", "Can you mail me some snacks to Li 103?", "send_address", "new"),
+            ("address", "Please mail it to Li 103", "request_original_and_address", "packing"),
+            ("shipped", "Send my IELTS certificate to Li 103", "request_original_and_address", "shipped"),
+        ):
+            with self.subTest(stage=stage, said=said):
+                p = Progress()
+                p.english.family = stage
+                p.english.messages.append(("我", said))
+                p.english.apply_llm_action(p, action)
+                self.assertEqual(p.english.family, after)
 
     def test_family_and_chat_contexts_do_not_leak_quest_spoilers(self):
         p = Progress()

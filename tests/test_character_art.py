@@ -9,7 +9,8 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame
 
-from nthu_quest.player_art import PlayerArt, character_frame, npc_sprite
+from nthu_quest.player_art import (FACINGS, PlayerArt, character_frame, facing_axis, npc_sprite,
+                                   turned_facing)
 from nthu_quest.portraits import ROLES, portrait_image
 
 
@@ -18,26 +19,37 @@ def pixels(surface):
 
 
 class CharacterArtTests(unittest.TestCase):
-    def test_diagonal_walking_and_sidesteps_face_the_horizontal_input(self):
-        for x, side in ((-1, "left"), (1, "right")):
-            for y, vertical in ((-1, "up"), (1, "down")):
-                with self.subTest(x=x, y=y):
+    def test_walking_and_sidesteps_face_all_eight_inputs(self):
+        # The rows of both sheets, drawn facing right.
+        rows = {"down": 0, "right": 1, "up": 2, "down_right": 3, "up_right": 4}
+        for i, facing in enumerate(FACINGS):
+            x, y = map(round, facing_axis(facing) * 1.2)
+            row, left = rows[facing.replace("left", "right")], x < 0
+            # Arriving from any other view, also the opposite one.
+            for start in FACINGS:
+                with self.subTest(facing=facing, start=start):
                     player = PlayerArt()
-                    player.update((0, y), .01)
-                    self.assertEqual(player.facing, vertical)
+                    player.facing = start
                     player.update((x, y), .01)
-                    self.assertEqual(player.facing, side)
+                    self.assertEqual(player.facing, facing)
+                    self.assertEqual(pixels(player.render()), pixels(character_frame("player", 0, row, flip=left)))
                     player.update((0, 0), .01, moving=False)
-                    self.assertEqual(player.facing, side)
-                    player.update((0, y), .01)
-                    self.assertEqual(player.facing, vertical)
+                    self.assertEqual(player.facing, facing)
+                    player.facing = start
                     player.trigger_sidestep(pygame.Vector2(x, y).normalize())
-                    self.assertEqual(player.facing, side)
-                    self.assertEqual(pixels(player.render()), pixels(character_frame("sidestep", 0, 1, flip=x < 0)))
+                    self.assertEqual(player.facing, facing)
+                    if x:
+                        self.assertEqual(pixels(player.render()), pixels(character_frame("sidestep", 0, row, flip=left)))
+            # A road between two views keeps the current one instead of flickering.
+            for turn in (-25, 25):
+                self.assertEqual(turned_facing(facing, facing_axis(facing).rotate(turn)), facing)
+                self.assertEqual(turned_facing(facing, facing_axis(facing).rotate(turn * 2)),
+                                 FACINGS[(i + (1 if turn > 0 else -1)) % 8])
 
     def test_walking_cycles_and_special_poses_have_transparent_margins(self):
         player = PlayerArt()
-        for facing in ("down", "right", "up", "left"):
+        views = set()
+        for facing in FACINGS:
             player.facing = facing
             frames = []
             for i in range(4):
@@ -48,11 +60,13 @@ class CharacterArtTests(unittest.TestCase):
                 self.assertEqual(sprite.get_bounding_rect().bottom, 24)
                 frames.append(pixels(sprite))
             self.assertEqual(len(set(frames)), 3)
+            views.update(frames)
+        self.assertEqual(len(views), 3 * len(FACINGS))
         self.assertEqual(player.render(seated=True).get_size(), (16, 24))
         self.assertEqual(player.render(sliding=True).get_size(), (24, 24))
 
     def test_ghost_tint_leaves_all_three_sidestep_poses_intact(self):
-        for direction in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        for direction in map(facing_axis, FACINGS):
             player = PlayerArt()
             player.trigger_sidestep(direction, position=(1, 1))
             poses = []

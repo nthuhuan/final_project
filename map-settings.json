@@ -14,7 +14,7 @@
   "oloo_off_road_decel_seconds": 0.7,
   "sidestep_start_ms": 85,
   "wind_strength": 0.4,
-  "red_light_seconds": 75.0,
+  "red_light_seconds": 15.0,
   "plane_speed": 120.0,
   "plane_scale": 1.0,
   "plane_start": [1.0, 0.80],

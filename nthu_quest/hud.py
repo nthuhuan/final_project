@@ -1,5 +1,5 @@
 """Compact campus HUD, lower-right phone and a horizontal item tray."""
-from .strings import tr, label as display_name
+from .strings import pace, tr, label as display_name
 from dataclasses import dataclass, field
 import math
 
@@ -98,18 +98,19 @@ class Dialog:
         if not self.typing:
             return
         self.delay -= dt * chars_per_second
-        voice = None
+        voice, letters = None, pace()
         while self.typing and self.delay <= 1e-9:
             char = self.body[self.revealed]
             self.revealed += 1
-            if char.isalnum():
+            # Letters fly by faster than Chinese characters, so not each of them gets a note.
+            if char.isalnum() and not self.revealed % round(letters):
                 # Neighbouring pitches give each speaker a consistent register.
                 base = {"teacher": 0, "protagonist": 2}.get(self.portrait, 1)
                 voice = f"voice_{base + ord(char) % 2}"
-            if char in "。！？!?…":
-                self.delay += 4.0
+            if char in "。！？!?…" or char == "." and not self.body[self.revealed:self.revealed+1].strip():
+                self.delay += 4.0 * letters
             elif char in "，、；：,\n":
-                self.delay += 2.4
+                self.delay += 2.4 * letters
             elif not char.isspace():
                 self.delay += 1.0
         # After a slow frame catch the text up without playing a burst of notes.
@@ -154,6 +155,7 @@ class HUD(HUDMessaging):
         self._toast_queue = []
         self._toast_time = 0
         self._toast_shown = False
+        self._toast_hold = 0
         self._badge_sound_pending = False
         self._alarm_time = 0.0
         self._pulse_time = 0.0
@@ -416,6 +418,9 @@ class HUD(HUDMessaging):
         self._toast_shown = False
         self._alarm_time = max(0.0, self._alarm_time-dt)
         self._pulse_time += max(0.0, float(dt))
+        self._toast_hold = max(0, self._toast_hold-dt)
+        if self._toast_hold:
+            return
         notes = self.progress.notifications
         if len(notes) != self._notification_count:
             # A shorter list means the game was reset; show only its newest note.
@@ -426,6 +431,10 @@ class HUD(HUDMessaging):
             self._toast = self._toast_queue.pop(0)
             self._toast_time = 6
             self._badge_sound_pending = bool(self._toast.badge)
+
+    def hold_toasts(self, seconds):
+        """Keep new notices, and their chimes, from talking over a loud moment."""
+        self._toast_hold = seconds
 
     def _queue_toasts(self, fresh):
         """Achievements each get their turn; of the ordinary notes only the newest is worth showing."""
@@ -934,6 +943,7 @@ class HUD(HUDMessaging):
         self._dragging_scroll = None
         self._toast_queue = []
         self._toast_time = 0
+        self._toast_hold = 0
         self._badge_sound_pending = False
         self._hud_phone_btn = None
         self._hud_bag_btn = None
@@ -1038,7 +1048,8 @@ class HUD(HUDMessaging):
                 t.draw(screen, line, (36, tracker_body_y + objective_h + index * hint_line_h), 15, GOLD)
 
             self._panel(screen, location)
-            t.draw(screen, t.fit(scene_title, location.w - 32, 18), (location.x + 16, location.y + 10))
+            title_size = t.shrink(scene_title, location.w - 32, 18, 14)
+            t.draw(screen, t.fit(scene_title, location.w - 32, title_size), (location.x + 16, location.y + 10), title_size)
             t.draw(screen, t.fit(p.time_label, location.w - 32, 15), (location.x + 16, location.y + 10 + loc_line_gap), 15, MUTED)
 
             prof_line2_y = max(32, 8 + t.scaled_size(14) + 10)
@@ -1090,7 +1101,8 @@ class HUD(HUDMessaging):
                     screen.blit(badge_image(note.badge, True, badge_size), (rect.x + 10, rect.centery - badge_size // 2))
                     text_x = rect.x + 10 + badge_size + 12
                 text_w = rect.right - 15 - text_x
-                t.draw(screen, t.fit(note.title, text_w, 17), (text_x, rect.y + 10), 17, INK)
+                title_size = t.shrink(note.title, text_w, 17, 13)
+                t.draw(screen, t.fit(note.title, text_w, title_size), (text_x, rect.y + 10), title_size, INK)
                 t.paragraph(screen, note.body, pygame.Rect(text_x, rect.y + toast_body_y, text_w, rect.h - toast_body_y - 10), 14, INK)
 
         if prompt and not self.modal and not floor_menu:
@@ -1374,7 +1386,8 @@ class HUD(HUDMessaging):
         label = self.progress.item_label(item)
         if t.font(14).size(label)[0] > slot.w - 10:
             label = inventory_art.SHORT_LABELS.get(item, ITEMS[item][0])
-        name = t.image(t.fit(label, slot.w - 10, 14), 14, phone_art.GOLD if selected else "white")
+        name_size = t.shrink(label, slot.w - 10, 14, 11)
+        name = t.image(t.fit(label, slot.w - 10, name_size), name_size, phone_art.GOLD if selected else "white")
         screen.blit(name, name.get_rect(center=(slot.centerx, slot.bottom - 15)))
         if selected:
             x, y = slot.x + 13, slot.y + 13
@@ -1492,7 +1505,8 @@ class HUD(HUDMessaging):
             label += tr('hud.format_03', name=(PROTAGONIST.name), student_id=(PROTAGONIST.student_id))
             description = tr('hud.description_02')
         detail_width = use.x - left - 12
-        name = t.image(t.fit(label, detail_width, 16), 16, phone_art.GOLD)
+        name_size = t.shrink(label, detail_width, 16, 13)
+        name = t.image(t.fit(label, detail_width, name_size), name_size, phone_art.GOLD)
         screen.blit(name, name.get_rect(midleft=(left, detail.centery - 12)))
         size = 14 if t.font(14).size(description)[0] <= detail_width else 13
         text = t.image(t.fit(description, detail_width, size), size, "#d4eade")
@@ -1502,12 +1516,17 @@ class HUD(HUDMessaging):
         p, t = self.progress, self.type
         width, height = screen.get_size()
         self._shade(screen, (9, 24, 19, 210))
-        rect = pygame.Rect(0, 0, min(760, max(360, width-40)), min(660, max(320, height-48)))
+        record, tallest = p.life_record(), max(320, height-48)
+        rect = pygame.Rect(0, 0, min(760, max(360, width-40)), min(660, tallest))
+        # A long record makes the page taller. In a low window its letters get smaller instead.
+        needed = len(t.wrap(record, rect.w-76, 18))*t.line_height(18)
+        rect.h = min(tallest, max(rect.h, 245+needed))
         rect.center = screen.get_rect().center
         self._panel(screen, rect, PAPER, "#91ad97", 20)
         t.draw(screen, t.fit(tr('hud.draw_ending_01'), rect.w - 76, 30), (rect.x + 38, rect.y + 30), 30, INK)
         t.draw(screen, t.fit(tr('hud.format_04', summary_line=(PROTAGONIST.summary_line), dorm_full=(PROTAGONIST.dorm_full)), rect.w - 76, 17), (rect.x + 38, rect.y + 79), 17, "#657c69")
-        t.paragraph(screen, p.life_record(), pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245)), 18, INK)
+        body = pygame.Rect(rect.x+38, rect.y+130, rect.w-76, max(60, rect.h-245))
+        t.paragraph(screen, record, body, t.shrink_lines(record, body.w, body.h, 18, 11), INK)
         t.draw(screen, t.fit(tr('hud.draw_ending_02'), rect.w-76, 20), (rect.x+38, rect.bottom-95), 20, INK)
         t.draw(screen, t.fit(tr('hud.draw_ending_03'), rect.w-76, 18), (rect.x+38, rect.bottom-49), 18, "#657c69")
 
@@ -1774,10 +1793,14 @@ class HUD(HUDMessaging):
         text_w = cell_w - 4
         name_size = next((size for size in (15, 14, 13, 12)
                           if all(t.font(size).size(display_name(a.name))[0] <= text_w for a in ACHIEVEMENTS)), 11)
+        # A name that would run into its neighbours takes a second line.
+        names = [t.wrap(a.name, text_w, name_size)[:2] if t.font(name_size).size(display_name(a.name))[0] > cell_w
+                 else [a.name] for a in ACHIEVEMENTS]
         details = [t.wrap(a.condition if a.id in unlocked else tr('hud.details_01'), text_w, 11)[:2] for a in ACHIEVEMENTS]
         name_h = t.scaled_size(name_size) + 6
         detail_h = t.scaled_size(11) + 4
-        text_heights = [pad * 2 + 4 + name_h + detail_h * max(map(len, details[start:start + columns]))
+        name_heights = [name_h * max(map(len, names[start:start + columns])) for start in range(0, len(names), columns)]
+        text_heights = [pad * 2 + 4 + name_heights[start // columns] + detail_h * max(map(len, details[start:start + columns]))
                         for start in range(0, len(details), columns)]
         rows = len(text_heights)
         # Fit every row on screen when possible; once it has to scroll anyway,
@@ -1803,11 +1826,12 @@ class HUD(HUDMessaging):
             self._panel(screen, cell, "#ffefc7" if has else "#e2e9ee", "#d8b25a" if has else None, 9)
             screen.blit(badge_image(achievement.id, has, badge_size), (cell.centerx - badge_size // 2, cell.y + pad))
             y = cell.y + pad + badge_size + 4
-            name = t.image(achievement.name, name_size, phone_art.INK if has else "#506078")
-            screen.blit(name, name.get_rect(midtop=(cell.centerx, y)))
+            for line_index, line in enumerate(names[index]):
+                name = t.image(line, name_size, phone_art.INK if has else "#506078")
+                screen.blit(name, name.get_rect(midtop=(cell.centerx, y + line_index * name_h)))
             for line_index, line in enumerate(lines):
                 detail = t.image(line, 11, "#775630" if has else "#5b7086")
-                screen.blit(detail, detail.get_rect(midtop=(cell.centerx, y + name_h + line_index * detail_h)))
+                screen.blit(detail, detail.get_rect(midtop=(cell.centerx, y + name_heights[row] + line_index * detail_h)))
         screen.set_clip(old_clip)
         if overflow:
             track = pygame.Rect(content.right + 5, content.y, 5, content.h)
@@ -1885,15 +1909,19 @@ class HUD(HUDMessaging):
         dialog, t = self.dialog, self.type
         width, height = screen.get_size()
         self._shade(screen, (9, 24, 19, 145))
-        dialog_w = min(568, max(320, width - 40))
-        lines = t.wrap(dialog.body, dialog_w - 60, 19)
-        dlg_line_h = t.scaled_size(19) + max(5, round(7 * t.text_scale))
+        dialog_w, body_size = min(568, max(320, width - 40)), 19
         opt_h = max(40, t.scaled_size(18) + 18)
         opt_step = opt_h + 9
         rows_h = (len(dialog.fields) + len(dialog.choices)) * opt_step
         # A page with numbers keeps room for the error, so it does not jump.
         error_lines = t.wrap(dialog.error, dialog_w - 60, 16) if dialog.error else []
         error_h = max(len(error_lines), bool(dialog.fields)) * (t.line_height(16) + 4)
+        room = max(220, height - 48) - 138 - error_h - rows_h
+        if len(t.wrap(dialog.body, dialog_w - 60, body_size)) * t.line_height(body_size) > room:
+            # A text too long for the window gets a wider page first and then smaller letters.
+            dialog_w = min(760, max(320, width - 40))
+            body_size = t.shrink_lines(dialog.body, dialog_w - 60, room, body_size, 11)
+        lines, dlg_line_h = t.wrap(dialog.body, dialog_w - 60, body_size), t.line_height(body_size)
         rect = pygame.Rect(0, 0, dialog_w, 138 + len(lines) * dlg_line_h + error_h + rows_h)
         rect.h = min(rect.h, max(220, height - 48))
         rect.center = screen.get_rect().center
@@ -1902,7 +1930,7 @@ class HUD(HUDMessaging):
         body_top = max(74, 23 + t.scaled_size(23) + 18)
         body_h = max(dlg_line_h, rect.h - (body_top + 55) - error_h - rows_h)
         body = pygame.Rect(rect.x + 28, rect.y + body_top, rect.w - 56, body_h)
-        t.paragraph(screen, dialog.body, body, 19, INK)
+        t.paragraph(screen, dialog.body, body, body_size, INK)
         top = rect.bottom - 49 - len(dialog.choices) * opt_step
         self._draw_dialog_fields(screen, pygame.Rect(body.x, rect.bottom - 49 - rows_h - error_h, body.w, opt_h), opt_step)
         for index, line in enumerate(error_lines):

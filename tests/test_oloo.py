@@ -125,7 +125,7 @@ class OlooTests(unittest.TestCase):
         walker = PlayerArt()
         frames = set()
         for i, facing in enumerate(FACINGS):
-            walker.facing = facing.split("_")[-1]
+            walker.facing = facing
             right = pygame.Vector2(0, 1).rotate(45 * i)
             for step in range(4):
                 walker.frame = step

@@ -315,6 +315,22 @@ class ToastTests(unittest.TestCase):
         self.tick(ui, 1)
         self.assertEqual((ui._toast.title, ui._toast_queue), ("第二則", []))
 
+    @patch("nthu_quest.hud.play_sfx")
+    def test_new_notices_wait_for_a_crash_but_the_current_one_stays(self, play):
+        ui = self.ui()
+        ui.progress.notify("舊通知", "")
+        self.tick(ui, 1)
+        ui.hold_toasts(.9)
+        ui.progress.notify("成就一", "", badge="pothole")
+        for _ in range(8):
+            self.tick(ui, .1)
+            self.assertEqual(ui._toast.title, "舊通知")
+        play.assert_not_called()
+        self.tick(ui, .11)
+        self.assertEqual((ui._toast.title, ui._toast_time), ("成就一", 6))
+        self.tick(ui, .1)
+        play.assert_called_once_with("achievement")
+
     def test_toast_waits_while_a_speech_box_covers_it(self):
         ui = self.ui()
         ui.progress.notify("成就一", "", badge="chinese_genius")

@@ -9,17 +9,18 @@ import time
 
 import pygame
 
+from . import strings
 from .achievements import ACHIEVEMENT_IDS, OLOO_SCOOTER
 from .course import ENROLLMENT_INFO_FIELDS, MailDraft, SentMail, TeacherReply
 from .dorm import RepairDraft, RepairReceipt
+from .language import SAVE_PATH
 from .phone import EXAMS
 from .places import PLACES
+from .player_art import FACINGS
 from .progress import ITEMS, TASK_IDS, Notification
 
-SAVE_PATH = Path(__file__).resolve().parents[1] / "savegame.json"
 SAVE_VERSION = 1
 VALID_TASKS = frozenset(TASK_IDS)
-VALID_FACINGS = frozenset({"up", "down", "left", "right"})
 
 
 def _repair_draft_to_dict(draft):
@@ -77,6 +78,7 @@ def dump_state(scenes, progress, phone, player_art, *, saved_at=None, remainder_
     r = progress.repair
     return {
         "version": SAVE_VERSION,
+        "language": strings.language(),  # Read by language.py before anything else is loaded.
         "saved_at": float(time.time() if saved_at is None else saved_at),
         "remainder_seconds": max(0.0, float(remainder_seconds)),
         "oloo": scenes.oloo.dump() if hasattr(scenes, "oloo") else None,
@@ -432,13 +434,16 @@ def apply_state(data, scenes, progress, phone, player_art, *, now=None):
             scenes.player._contact_normal = None
             scenes.player._contact_map = None
         scenes.begin_frame()
+    facing = player_data.get("facing")
+    if facing in FACINGS:
+        player_art.facing = facing
     if hasattr(scenes, "oloo"):
         scenes.oloo.restore(data.get("oloo"), scenes.player, scenes.scene == "campus")
         if scenes.oloo.riding:
             progress.unlock_achievement(OLOO_SCOOTER, announce=False)
-    facing = player_data.get("facing")
-    if facing in VALID_FACINGS:
-        player_art.facing = facing
+        elif scenes.oloo.pushing:
+            # Saves from before the diagonal walking views only turned the scooter.
+            player_art.facing = scenes.oloo.facing
 
     pre_offline_notifications = len(progress.notifications)
 

@@ -1,5 +1,5 @@
 """Campus exploration with concurrent tasks, phone apps and item handovers."""
-from .strings import tr
+from .strings import LANGUAGES, pace, tr
 import argparse
 import math
 import os
@@ -63,6 +63,10 @@ from .dorm import ROOM_SCENE, desk_position, RepairDraft, RESIDENCE, DESCRIPTION
 from .savegame import SAVE_PATH, load_game, save_game
 from .text_input import read_windows_ime_composition, reset_ime_rect_cache
 from .user_settings import UserSettings, load_user_settings, save_user_settings
+from .window import DEFAULT_WINDOW_SIZE, MIN_WINDOW_SIZE, enable_windows_dpi_awareness, initial_window_size
+
+CRASH_SECONDS = .9  # Length of scooter_fall.wav.
+CRASH_HEARING = 180  # Map units; about the width of the default view to either side.
 
 
 def preview_progress(progress, stage):
@@ -135,85 +139,6 @@ def preview_progress(progress, stage):
             e.submit(progress, item)
 
 
-DEFAULT_WINDOW_SIZE = (1200, 820)
-MIN_WINDOW_SIZE = (640, 480)
-
-
-def enable_windows_dpi_awareness():
-    """Enable per-monitor DPI awareness on Windows before pygame creates a window."""
-    if sys.platform != "win32":
-        return False
-    try:
-        import ctypes
-        user32 = getattr(ctypes, "windll", None)
-        if user32 is None:
-            return False
-        try:
-            # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
-            if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
-                return True
-        except Exception:
-            pass
-        try:
-            # PROCESS_PER_MONITOR_DPI_AWARE = 2
-            if ctypes.windll.shcore.SetProcessDpiAwareness(2) == 0:
-                return True
-        except Exception:
-            pass
-        try:
-            return bool(ctypes.windll.user32.SetProcessDPIAware())
-        except Exception:
-            return False
-    except Exception:
-        return False
-
-
-def _windows_work_area():
-    if sys.platform != "win32":
-        return None
-    try:
-        import ctypes
-        import ctypes.wintypes as wintypes
-        rect = wintypes.RECT()
-        if ctypes.windll.user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(rect), 0):
-            width = rect.right - rect.left
-            height = rect.bottom - rect.top
-            if width > 0 and height > 0:
-                return width, height
-    except Exception:
-        return None
-    return None
-
-
-def initial_window_size(preferred=DEFAULT_WINDOW_SIZE, *, work_area=None, desktop_size=None, ui_scale=1.0):
-    """Choose an initial window size that fits inside the usable screen area."""
-    pref_w, pref_h = preferred
-    if work_area is None and desktop_size is None:
-        if pygame.display.get_driver() == "dummy":
-            return pref_w, pref_h
-        work_area = _windows_work_area()
-        if work_area is None:
-            sizes = pygame.display.get_desktop_sizes()
-            if sizes and sizes[0][0] > 0 and sizes[0][1] > 0:
-                desktop_size = sizes[0]
-            else:
-                info = pygame.display.Info()
-                if info.current_w > 0 and info.current_h > 0:
-                    desktop_size = (info.current_w, info.current_h)
-    scale = max(1.0, float(ui_scale))
-    pref_w = round(pref_w * scale)
-    pref_h = round(pref_h * scale)
-    if work_area is not None:
-        avail_w = max(320, int(work_area[0]) - 40)
-        avail_h = max(240, int(work_area[1]) - 80)
-    elif desktop_size is not None:
-        avail_w = max(320, min(int(desktop_size[0]) - 60, round(desktop_size[0] * 0.92)))
-        avail_h = max(240, min(int(desktop_size[1]) - 120, round(desktop_size[1] * 0.86)))
-    else:
-        return pref_w, pref_h
-    return min(pref_w, avail_w), min(pref_h, avail_h)
-
-
 def _resize_event_size(event):
     if event.type == pygame.VIDEORESIZE:
         size = getattr(event, "size", None)
@@ -270,12 +195,17 @@ def draw_loading_screen(screen, font, small_font, stage, progress, *, detail="",
     screen.blit(hint_img, (card.x + pad, card.bottom - round(34 * s)))
 
 
-def main(argv=None):
-    """Run the game; the ending screen can ask for a fresh game, which reloads everything."""
+def main(argv=None, restart=None):
+    """Run the game; the ending screen can ask for a fresh game, which reloads everything.
+
+    `restart` may start that one in some other way, given the arguments for it."""
     argv = sys.argv[1:] if argv is None else list(argv)
     while _run(argv) == "new-game":
         if "--new-game" not in argv:
             argv = [*argv, "--new-game"]
+        if restart is not None:
+            restart(argv)
+            break
 
 
 def _run(argv):
@@ -302,6 +232,8 @@ def _run(argv):
     parser.add_argument("--cutscene-at", type=float, default=0.0, metavar="SECONDS", help=tr('game.run_28'))
     parser.add_argument("--save-file", type=Path, default=None, help=tr('game.run_08'))
     parser.add_argument("--new-game", action="store_true", help=tr('game.run_09'))
+    # main.py has already acted on this one.
+    parser.add_argument("--language", choices=tuple(LANGUAGES), help=tr('game.run_29'))
     args = parser.parse_args(argv)
     if args.card_loss_in is not None and args.card_loss_in < 0:
         parser.error(tr('game.run_10'))
@@ -322,7 +254,7 @@ def _run(argv):
         text_scale = load_text_scale()
         player_scale = load_player_scale()
         seconds_per_minute = load_real_seconds_per_game_minute()
-        dialogue_speed = load_dialogue_chars_per_second()
+        dialogue_speed = load_dialogue_chars_per_second() * pace()
         oloo_motion = load_oloo_motion()
         oloo_decel_seconds = load_oloo_off_road_decel_seconds()
         wind_strength = load_wind_strength()
@@ -578,6 +510,12 @@ def _run(argv):
         save_dirty = True
         return True
 
+    def scooter_crash():
+        # A badge for the fall, or for the gust behind it, waits until this is over.
+        ui.hold_toasts(CRASH_SECONDS)
+        if not args.smoke_test:
+            play_sfx("scooter_fall")
+
     while running:
         dt = clock.tick(60)/1000
         if play is not None:
@@ -771,7 +709,12 @@ def _run(argv):
         # A gust would sweep away someone who waits at the lights, so no new one rises there.
         wind.update(dt, enabled=outdoor_active and (wind.active or not lights.waiting))
         if outdoor_active:
+            standing = not oloo.fallen
             oloo.update_parked(dt, wind)
+            # After a spill the crash already sounded as the rider was thrown off.
+            if (standing and oloo.fallen and not spill.active
+                    and oloo.parked.distance_to(player.position) < CRASH_HEARING):
+                scooter_crash()
         if summon_plane and outdoor_active:
             plane.summon(viewport)
         plane.update(dt, viewport, enabled=outdoor_active)
@@ -781,6 +724,7 @@ def _run(argv):
             direction = oloo.ride(player, movement, dt, wind, progress, braking=braking)
             if spill.ride(player, player.position.distance_to(before), progress):
                 renderer.pothole = spill.hole
+                scooter_crash()
                 save_dirty = True
         elif can_control and spill.update(player, campus, dt):
             direction = player.position - before
@@ -817,7 +761,10 @@ def _run(argv):
             oloo.velocity.update(0, 0)
             player.cancel_sidestep()
             player_art.cancel_sidestep(clear_afterimages=True)
-        moved = scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
+        # However one moves, on foot, by scooter or in the wind, a red light holds.
+        if can_control and not scenes.indoors and lights.hold(player, before):
+            oloo.velocity.update(0, 0)
+        moved =scenes.scene != scene_before_move or player.position.distance_squared_to(before) > 1e-8
         player_art.update(direction, dt, moving=moved, sprint=sprint, position=player.position)
         if oloo.pushing:
             oloo.face_movement(direction)
@@ -892,10 +839,12 @@ def _run(argv):
                 plane.draw(screen, viewport, progress if outdoor_active else None)
             prompt = (world.prompt or scenes.prompt) if world.travel_gate() else (scenes.prompt or world.prompt)
             if prompt and can_control and (any(movement) or player.sidestepping):
-                prompt = tr('game.prompt_01') + prompt if prompt.startswith("空白鍵") else tr('game.prompt_02')
+                prompt = tr('game.prompt_01') + prompt if prompt.startswith(tr('game.space_key')) else tr('game.prompt_02')
             if not scenes.indoors and not (slope.active or spill.active):
                 prompt = oloo.prompt(player, prompt, any(movement) or player.sidestepping,
                                      at_door=scenes.prompt is not None)
+            if not scenes.indoors and lights.held:
+                prompt = tr('traffic_light.wait', seconds=(lights.seconds))
             ui.navigation_position = world.navigator.arrow_position
             if camera.overview and not ui.modal and not scenes.floor_menu_open:
                 hint = small_font.render(tr('game.hint_01'), True, "#f3f1e6", "#1a332d")

@@ -27,6 +27,7 @@ _EFFECTS = {
     "plane": (9, AUDIO_DIR / "campus_jet.wav", 0.32),
     "buzz": (5, AUDIO_DIR / "phone_buzz.wav", 0.3),
     "switch": (2, AUDIO_DIR / "light_switch.wav", 0.22),
+    "scooter_fall": (10, AUDIO_DIR / "scooter_fall.wav", 0.34),
 }
 
 DEFAULT_AUDIO_VOLUMES = {"bgm": BGM_VOLUME, **{name: gain for name, (_, _, gain) in _EFFECTS.items()}}

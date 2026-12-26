@@ -90,6 +90,22 @@ class SaveGameTests(unittest.TestCase):
         self.assertEqual(scenes.player.position, pygame.Vector2(90, 120))
         self.assertEqual((floor.elevation, scenes.player.elevation), ("bridge", "bridge"))
 
+    def test_diagonal_facing_returns_and_older_saves_turn_the_walker_with_the_scooter(self):
+        # Older saves kept a side view next to a scooter that pointed diagonally.
+        for saved, pushing, expected in (("up_left", False, "up_left"), ("right", False, "right"),
+                                         ("right", True, "down_right")):
+            with self.subTest(saved=saved, pushing=pushing), TemporaryDirectory() as directory:
+                scenes, progress, art = _StubScenes("campus"), Progress(), PlayerArt()
+                scenes.oloo = Mock(riding=False, pushing=pushing, facing="down_right")
+                scenes.oloo.dump.return_value = None
+                phone = Phone(progress)
+                art.facing = saved
+                path = Path(directory) / "facing.json"
+                save_game(path, scenes, progress, phone, art, saved_at=100)
+                art = PlayerArt()
+                self.assertTrue(load_game(path, scenes, progress, phone, art, now=100)[0])
+                self.assertEqual(art.facing, expected)
+
     def test_full_state_and_phone_drafts_roundtrip_across_restart(self):
         p1 = Progress()
         for i in range(len(LECTURE)):

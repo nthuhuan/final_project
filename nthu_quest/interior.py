@@ -173,7 +173,22 @@ class IndoorRenderer:
                 candidate.append(label)
         for group in self.label_groups:
             group.sort(key=lambda label: label["point"][1])
+        self.label_groups = self._without_repeats(self.label_groups)
         self.label_groups.sort(key=lambda group: (group[0]["kind"] != "area", -group[0]["size"]))
+
+    @staticmethod
+    def _without_repeats(groups):
+        """A bilingual sign would say the same thing twice once its Chinese line is translated."""
+        translated = [(display_name(label["text"]).casefold(), label["point"]) for group in groups for label in group
+                      if display_name(label["text"]) != label["text"]]
+
+        def repeats(label):
+            x, y = label["point"]
+            return any(label["text"].casefold() == words and abs(point[0]-x) < 1 and abs(point[1]-y) < 40
+                       for words, point in translated)
+
+        kept = ([label for label in group if not repeats(label)] for group in groups)
+        return [group for group in kept if group]
 
     def prepare_overview(self):
         # This modest indoor floor already has a complete native-resolution cache.

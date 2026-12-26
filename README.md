@@ -16,6 +16,14 @@ python -m venv .venv
 
 地圖依校園與建築分類存放於 `nthu_map/`；各圖位置、接入狀態與編輯方式見 [地圖素材索引](nthu_map/README.md)。
 
+### 選擇語言與換人遊玩
+
+開始新遊戲時會先出現語言畫面，可選中文或英文。用方向鍵或滑鼠選擇，按空白鍵確認後才開始載入。語言記在 `savegame.json` 的 `language`，之後直接以同一種語言繼續，遊戲中途不能切換。舊存檔沒有這一項，視為中文。
+
+要換下一個人玩，先關閉遊戲，再刪除專案根目錄的 `savegame.json`。遊戲開著時刪除，會被自動存檔寫回來。下次啟動就會重新詢問語言並從頭開始；音量與 API Key 存在 `user-settings.json`，不受影響。在結尾畫面按 N 開始新遊戲，也會重新詢問語言。
+
+建築外牆上的題字是實景招牌，英文版同樣顯示中文；結尾名單的組員姓名也保留中文。設定 OpenAI API Key 後，英文版的聊天與老師回信使用英文。
+
 ### 修改遊戲顯示文字
 
 編輯專案根目錄的 [game-text.json](game-text.json)，以 UTF-8 儲存後重新啟動遊戲即可。對話、任務、手機、通知、道具、成就、設定、載入畫面，以及地圖與室內 SVG 的文字都從這份檔案取得；不必逐一修改 Python 或 SVG。
@@ -27,13 +35,17 @@ python -m venv .venv
 
 新增文字時，在 `text` 的對應群組新增一個固定鍵名，再於程式使用 `from .strings import tr` 及 `tr("群組.鍵名", name=實際資料)` 讀取。顯示地圖／表單的固定識別名稱時使用 `strings.label()`，保留原始識別名稱供遊戲判定。
 
+英文文字在 [game-text.en.json](game-text.en.json)，鍵名與 `game-text.json` 相同，兩份要一起增減，測試會列出漏掉的鍵名。英文句子可以省略用不到的 `{參數}`，但不能使用原文沒有的參數。`map_labels` 是按 M 開啟的校園簡圖專用的短館名，沒有列出的館舍沿用 `labels`。館舍名稱依校方中英對照的[校園導覽圖](https://www.economia.unipd.it/sites/economia.unipd.it/files/NTHU%20Map.pdf)；導覽圖上沒有的自行翻譯，例如劉炯朗館為 C. L. Liu Building。
+
+要再加一種語言，複製 `game-text.en.json` 翻譯後，登記到 `nthu_quest/strings.py` 的 `LANGUAGES` 與 `PACE`。`PACE` 是讀一個中文字的時間能讀幾個字母，用來調整對話逐字顯示的速度。
+
 背景音樂使用 `assets/audio/nthu_adventure_v2.ogg`，地圖與場景載入完成後依設定音量循環播放，切換室內外場景時持續播放。按 F8 可靜音或恢復音樂與音效，恢復時會接續目前的播放位置。帶著未結帳的筆記本嘗試離開水木書苑，防盜門會閃紅光並響兩聲。
 
 ## 操作
 
 | 按鍵 | 功能 |
 | --- | --- |
-| WASD / 方向鍵 | 移動 |
+| WASD / 方向鍵 | 移動，同時按兩個方向可斜走，人物有八個方向的姿勢 |
 | 左 Shift | 按住加速到步行的 1.5 倍，室內外都有效。騎車和牽車時無效 |
 | 空白鍵（oloo） | 在站旁停下免費借車。站外牽車／放手，牽回任一站再按可還車。停在門口或 ATM 旁時，先進門或領錢 |
 | 空白鍵（騎乘中） | 按住煞車，預設從最高速約 0.12 秒煞停。按著方向鍵也能煞車，放開空白鍵後可再加速 |
@@ -60,11 +72,13 @@ python -m venv .venv
 
 按 M 查看薄荷綠站點與「我的 oloo」暫停位置。站點取自 `map.svg` 的 `oloo 站點` 圖層，每條直線各是一排車。借還會改變各排車數，系統自動調度，至少留一台可借和一個空位。車數、借車狀態和停車位置會一起存檔。
 
-借車後先牽車步行，只有在道路或小徑上才能按 F 上車。可往八個方向騎乘和牽車，牽行時車在角色的右手邊。按住方向鍵逐漸加速到步行的 2 倍，放開後滑行至停止。轉向約八分之一秒就到位，按反方向會先煞車再往回騎。騎進草地、廣場等可步行區域時，車速會逐漸降到步行速度，回到道路或小徑後可再加速。道路、小徑與階梯交會時仍能沿路通過。要走階梯須先停車放手，騎車和牽車時的導航也會改走沒有階梯的路線。
+借車後先牽車步行，只有在道路或小徑上才能按 F 上車。可往八個方向騎乘和牽車，牽行時車在角色的右手邊，人物與車面向同一個方向。按住方向鍵逐漸加速到步行的 2 倍，放開後滑行至停止。轉向約八分之一秒就到位，按反方向會先煞車再往回騎。騎進草地、廣場等可步行區域時，車速會逐漸降到步行速度，回到道路或小徑後可再加速。道路、小徑與階梯交會時仍能沿路通過。要走階梯須先停車放手，騎車和牽車時的導航也會改走沒有階梯的路線。
 
 在道路或小徑上，按的方向和路面走向相差 40 度以內時，車頭會自動順著路走，遇到岔路就選最接近按鍵方向的那條。按更偏的方向就能轉彎或離開道路。這項道路輔助可用 `oloo_road_assist` 調弱或關閉。
 
 騎乘時不能閃身或進室內。站外按 F 下車可保留車輛。放手後，陣風可能吹走保留車，按 G 可追蹤最新位置。靠近後按空白鍵牽走，或按 F：在道路或小徑上會直接上車，在其他地方則是牽車。牽車進門時，車會自動停在離門幾步遠、不擋互動的位置，出門後走過去就能牽回。車剛好停在門口或 ATM 旁時，空白鍵會先進門或領錢，這時改按 F 牽車。
+
+壓到坑洞摔車、高速時按 F 跳車、停著的車被側風吹倒，都會響起同一個倒地聲，每次倒下響一次。車倒在畫面外的遠處時不會出聲。音量可用 `audio_volumes` 的 `scooter_fall` 調整。
 
 角色對話和內心獨白會逐字顯示，字音跟著文字出現，遇到標點稍停。顯示期間按空白鍵或點擊對話框可顯示全文，再按一次才會繼續。一般確認視窗會直接顯示完整內容。
 
@@ -72,7 +86,7 @@ python -m venv .venv
 
 購買筆記本、繳交補卡費或支付影列印費時，只有實際扣款成功才會響起收銀機聲。從校園進入建築物或走回戶外時會聽到開門聲，室內換樓層不會觸發。
 
-音效素材來自 Kenney 的 [RPG Audio](https://kenney.nl/assets/rpg-audio)（[CC0](https://creativecommons.org/publicdomain/zero/1.0/)）。`cash_register.wav` 將 `metalLatch`、`handleCoins2` 與合成鈴聲混音，`door_open.ogg` 使用 `doorOpen_1.ogg`。動畫裡的手機震動與日光燈開關聲是原創合成音，可用 `python tools/build_room_audio.py` 重建。
+音效素材來自 Kenney 的 [RPG Audio](https://kenney.nl/assets/rpg-audio)（[CC0](https://creativecommons.org/publicdomain/zero/1.0/)）。`cash_register.wav` 將 `metalLatch`、`handleCoins2` 與合成鈴聲混音，`door_open.ogg` 使用 `doorOpen_1.ogg`。動畫裡的手機震動與日光燈開關聲是原創合成音，可用 `python tools/build_room_audio.py` 重建。滑板車倒地的 `scooter_fall.wav` 也是原創合成音，可用 `python tools/build_scooter_audio.py` 重建。
 
 紫色外套的像素人物為玩家，黃色圓圈與右上角箭頭顯示目前追蹤任務的下一個目標。導航會經過已接通的出入口與樓層，並區分綜二二樓不相通的兩翼。在校園裡，金線從主角腳下沿著道路和走得過去的地面，一路畫到目的地門口。建築有多個入口時，會依實際要走的距離選最近的一個。走到門前時金線收起，只留標記。按 N 可以關閉導航，開關狀態會存檔，在手機重新選導航目標時會自動打開。任務、物品、位置與手機紀錄會自動儲存於 `savegame.json`，關閉遊戲後重新開啟可接續遊玩。數字鍵不再切換任務。地圖、手機、道具欄、對話框與電梯選單開啟時暫停角色移動。
 
@@ -99,6 +113,8 @@ python -m venv .venv
 每次按下空白鍵只處理一件事。已開啟的介面優先，道具欄內只使用選中的物品。移動時按空白鍵會閃身，停下後再按才會檢查出入口與附近設施。所有實體操作都檢查場景、接觸範圍與可達性。按住空白鍵走進互動範圍不會延遲觸發動作，須放開後再按。
 
 設定 OpenAI API Key 後，遊戲會在首次進入通訊或 Email 時自動驗證已儲存的設定。修改 Key 或模型後會立即重新測試。測試只會送出簡短的連線請求，通過後才開放自由對話。測試失敗時可繼續使用快捷回覆，到「設定」可查看原因、更換模型或手動重試。
+
+英文版給 AI 的補充說明放在 `game-text.en.json` 的 `llm` 群組：`chat_language`、`family_language` 與 `email_language`，中文版這三項留空。遊戲字型沒有 emoji，AI 回覆中的 emoji 會自動拿掉；英文回覆若夾到中文，會自動重問一次。
 
 ## 第一堂中文課與加簽
 
@@ -191,7 +207,7 @@ python -m venv .venv
 | 校長夏威夷專機 | 看到高為元的飛機 | 專機實際飛入畫面 |
 | 我阿嬤都比你快 | 騎上 oloo 滑板車 | 在道路或小徑上按 F 成功上車，借車或牽車不算 |
 | 路見不平 | 騎 oloo 壓到坑洞摔車 | 在柏油路上快速騎一段隨機距離後，前輪會壓到坑洞，每個存檔只會發生一次 |
-| 虛度光陰 | 在小吃部前等完一次紅燈 | 待在小吃部前的路口，從紅燈開始等到變綠燈。離開路口，或闖紅燈走到另一個路角，都要從頭等 |
+| 虛度光陰 | 在小吃部前等完一次紅燈 | 待在小吃部前的路口，從紅燈開始等到變綠燈。離開路口就要從頭等 |
 
 在戶外按 T 使用手機時，飛機、陣風、環境音效、校犬與停放中的滑板車會繼續運作。角色會留在原地，收起手機後才會再受風吹動。
 
@@ -199,11 +215,15 @@ python -m venv .venv
 
 滑板車受風時會逐漸加速，風停後會滑一小段。遊戲以角色 60 公斤、滑板車 20 公斤估算，騎乘時的穩定風吹速度為步行受風時的 75%，按住煞車可停穩。已租借的空車以 40% 迎風面積估算，穩定風吹速度為步行受風時的 120%。站內未租出的車固定不動。
 
-小吃部前的路口有四支紅綠燈。平常行人是綠燈，玩家一走近就會轉成紅燈，從 75 秒開始倒數，秒數可用 `red_light_seconds` 調整。綠燈持續 20 秒，人還在路口就會再轉紅。紅燈不會擋住去路。使用手機時照常倒數，開啟校園簡圖、道具欄、設定或對話框時暫停，進入室內則重新計算。倒數期間不會颳起新的陣風，以免站著等的角色被吹走。實際的號誌在 2026 年 9 月啟用，只在中午與傍晚管制，行人等待時間後來也縮短了；遊戲改為全天運作，並保留最初的 75 秒。
+小吃部前的路口有四支紅綠燈。平常行人是綠燈，玩家一走近就會轉成紅燈，從 15 秒開始倒數，秒數可用 `red_light_seconds` 調整。
+
+紅燈時不能通過：路口和四條斑馬線都進不去，也不能從旁邊的路緣踏上馬路，走路、加速、閃身、騎車、牽車或被風吹都一樣。被擋住時，畫面下方會顯示還要等幾秒。變紅燈時已經走在路口裡的人可以走完，站在馬路上的人隨時可以走回路邊。綠燈持續 20 秒，人還在路口就會再轉紅。
+
+使用手機時照常倒數，開啟校園簡圖、道具欄、設定或對話框時暫停，進入室內則重新計算。倒數期間不會颳起新的陣風。實際的號誌在 2026 年 9 月啟用，只在中午與傍晚管制，行人最初要等 75 秒，後來縮短；遊戲改為全天運作，等 15 秒。
 
 清華紫尾翼的專機每個存檔只會飛過一次。進入遊戲的前 3 分鐘（現實時間，室內和選單都算，重新開啟遊戲會重新計算）不會出現，之後在戶外再隨機等 16～32 秒。專機在畫面上等速飛行，不受角色移動影響。航線從畫面右下飛往左上，實際看到飛機時解鎖成就。引擎聲會隨接近、遠離而改變音量，並跟著飛機左右移動。進入室內、開啟校園簡圖、道具欄、設定或對話框，以及視窗失去焦點時，戶外事件仍會暫停。風與飛機音效是原創合成音，可用 `python tools/build_weather_audio.py` 重建，同樣遵守 F8 靜音與設定音量。
 
-解鎖時，畫面上方的通知框會附上彩色徽章，手機通知也會保留一則紀錄。同時解鎖多項時輪流顯示，每個徽章出現時各播放一次慶祝音效。成就隨存檔保存，開始新遊戲時全部變回灰色。舊存檔中已達成的項目，讀取後直接顯示彩色，不再逐一通知。徽章圖檔放在 `assets/achievements/png/`，名稱與條件定義在 `nthu_quest/achievements.py`，地點與「靠近」的距離定義在 `nthu_quest/places.py`。
+解鎖時，畫面上方的通知框會附上彩色徽章，手機通知也會保留一則紀錄。同時解鎖多項時輪流顯示，每個徽章出現時各播放一次慶祝音效。滑板車倒地時，新的通知會等倒地聲播完（0.9 秒）才出現，兩個聲音不會疊在一起。成就隨存檔保存，開始新遊戲時全部變回灰色。舊存檔中已達成的項目，讀取後直接顯示彩色，不再逐一通知。徽章圖檔放在 `assets/achievements/png/`，名稱與條件定義在 `nthu_quest/achievements.py`，地點與「靠近」的距離定義在 `nthu_quest/places.py`。
 
 ## 地圖美術
 
@@ -254,7 +274,7 @@ python -m venv .venv
   "oloo_off_road_decel_seconds": 0.7,
   "sidestep_start_ms": 85,
   "wind_strength": 0.4,
-  "red_light_seconds": 75.0,
+  "red_light_seconds": 15.0,
   "plane_speed": 120.0,
   "plane_scale": 1.0,
   "plane_start": [1.0, 0.80],
@@ -264,7 +284,7 @@ python -m venv .venv
 
 `real_seconds_per_game_minute` 是每個遊戲分鐘需要的現實秒數，遊戲中和離線時共用。預設為 `8.0`，須為大於 0 的有限數字。數值越大，遊戲時間走得越慢。修改後重新啟動遊戲即可套用。
 
-`dialogue_chars_per_second` 控制角色對話與內心獨白每秒顯示的字數，須為大於 0 的有限數字。預設為 `20.0`，改成 `10` 會慢一倍，`40` 則快一倍。標點停頓也會等比例調整。修改後重新啟動遊戲即可套用。
+`dialogue_chars_per_second` 控制角色對話與內心獨白每秒顯示的字數，須為大於 0 的有限數字。預設為 `20.0`，改成 `10` 會慢一倍，`40` 則快一倍。標點停頓也會等比例調整。英文字母讀得比中文字快，英文版會自動乘上 2.6 倍，讀完一句的時間與中文版相近。修改後重新啟動遊戲即可套用。
 
 `follow_zoom` 越大，地圖越放大；`move_speed` 是每秒移動的遊戲座標，越小走得越慢，修改後重新啟動遊戲即可套用。兩者均須為大於 0 的有限數字。舊設定若沒有 `move_speed`，沿用原速 `87.75`；沒有 `follow_zoom` 時使用 `6.0`。格式錯誤會在啟動時顯示設定錯誤，設定檔位置不受啟動工作目錄影響。按 M 會以角色所在位置開啟放大的地圖，視窗大小變更時會重新計算比例。
 
@@ -287,7 +307,7 @@ python -m venv .venv
 
 `wind_strength` 是陣風推動步行角色的速度，以步速為 1 計算，範圍為 `0` 到 `1`，預設 `0.4` 即步速的 40%。設為 `0` 時風只有畫面和聲音，不會推動角色；越接近 `1` 越難逆風前進。滑板車受風的速度會等比例改變。風聲大小另由 `audio_volumes` 的 `wind` 控制。修改後重新啟動遊戲套用。
 
-`red_light_seconds` 是小吃部前行人紅燈的秒數，須大於 0，最多 `99`，預設為 `75`。展示時可以調短。修改後重新啟動遊戲套用。
+`red_light_seconds` 是小吃部前行人紅燈的秒數，這段時間內不能通過路口。須大於 0，最多 `99`，預設為 `15`。修改後重新啟動遊戲套用。
 
 `plane_speed` 是專機沿航線每秒飛過的畫面像素數，須大於 0，預設為 `120.0`。`plane_scale` 是專機的大小倍率，可設為 `0.25` 到 `3.0`，預設 `1.0` 時圖像長邊為 158 像素。改成 `0.8` 會縮小 20%，飛行速度不變。
 
@@ -389,13 +409,14 @@ python -m venv .venv
 | `nthu_quest/quest.py`、`course.py`、`english.py`、`student_card.py`、`dorm.py` | 首堂課與 ATM／筆記本、Email 與正式加簽、英文免修、學生證補發、宿舍報修各任務的狀態 |
 | `nthu_quest/achievements.py`、`places.py`、`badge_art.py` | 成就的名稱與達成條件、成就地點、徽章圖片載入 |
 | `nthu_quest/slope.py`、`pothole.py`、`campus_dog.py` | 二一坡滑落事件、騎車壓到坑洞摔車、校園小狗的移動與相遇 |
-| `nthu_quest/traffic_light.py`、`traffic_light_art.py` | 小吃部前紅綠燈的倒數與成就，以及燈桿和燈號的外觀 |
+| `nthu_quest/traffic_light.py`、`traffic_light_art.py` | 小吃部前紅綠燈的倒數、紅燈時擋住通行與成就，以及燈桿和燈號的外觀 |
 | `nthu_quest/oloo.py`、`road_assist.py` | 滑板車的借還、騎乘與停放，以及沿道路自動修正方向 |
 | `nthu_quest/phone.py`、`card_phone.py`、`repair_phone.py`、`payment_kiosk.py` | 手機 App、校務資訊系統、宿舍修繕系統與自動繳費機頁面 |
 | `nthu_quest/phone_form.py`、`form_art.py` | 手機上的單頁表單：欄位、換格與錯誤提示，以及畫面 |
 | `nthu_quest/cutscene.py`、`room_art.py`、`photos.py` | 開場與結尾動畫的分鏡、103 房側面場景、回顧用的相片 |
 | `nthu_quest/hud.py`、`hud_llm.py` | 介面繪製；`hud_llm.py` 放 OpenAI 聊天與信件流程 |
-| `game-text.json`、`nthu_quest/strings.py` | 所有顯示文字；`strings.py` 的 `tr()` 讀句子、`label()` 把固定識別名稱換成顯示名稱 |
+| `game-text.json`、`game-text.en.json`、`nthu_quest/strings.py` | 中文與英文的所有顯示文字；`strings.py` 的 `tr()` 讀句子、`label()` 把固定識別名稱換成顯示名稱 |
+| `nthu_quest/language.py`、`window.py` | 新遊戲的語言畫面與存檔語言的判斷，在匯入遊戲之前執行；視窗大小 |
 | `nthu_quest/text.py`、`ui_common.py` | 文字排版（含換行快取）、共用字型與色票 |
 | `nthu_quest/markers.py`、`place_names.py` | 地圖上的目標、座位與互動點標記，以及門口的「進入／離開」文字 |
 | `nthu_quest/interactions.py`、`navigation.py`、`road_navigation.py`、`foot_paths.py` | 附近操作與物品交付、跨場景導航、道路路線，以及道路到門口之間的步行路線 |
@@ -439,9 +460,10 @@ python -m venv .venv
 .venv\Scripts\python main.py --smoke-test --quest 7 --preview repair-filed --phone repair_record --screenshot artifacts\dorm-repair\receipt.png
 .venv\Scripts\python main.py --smoke-test --preview ending --screenshot artifacts\dorm-repair\ready-to-end.png
 .venv\Scripts\python main.py --smoke-test --cutscene opening --cutscene-at 10 --screenshot artifacts\cutscene\opening.png
+.venv\Scripts\python main.py --smoke-test --language en --phone home --screenshot artifacts\mission\phone-en.png
 ```
 
-`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--at X Y` 指定目前場景座標，`--screenshot` 儲存 PNG，`--overview` 查看全圖。`--quest 1～7` 是開發預覽，分別啟用並追蹤首堂中文課、ATM、筆記本、英文免修、中文課加簽、補卡及報修；遊戲內仍使用手機，數字鍵無作用。`--phone` 可選 `home/tasks/achievements/chat/browser/form/notifications/email/enrollment/compose/mail_inbox`，與 `--inventory` 擇一。免修及購物的 `--preview` 可選 `parcel/documents/accepted/shopping`；課程可選 `after-class/mail-pending/mail-replied/application-pending/enrollment-approved/enrolled`，分別建立下課、待回信、已回信、正式申請待審、審核通過待確認及已確認入課表的進度。不指定就從新遊戲開始。`--scene` 可用場景沿用上述範例，省略時從禮齋 103 房左下角 2 床書桌前開始；測校園座標時請明確加上 `--scene campus`。
+`--smoke-test` 使用離屏模式繪製一幀後結束，不開啟桌面視窗。`--language en` 指定語言；開發預覽不會出現語言畫面，省略時使用中文。`--at X Y` 指定目前場景座標，`--screenshot` 儲存 PNG，`--overview` 查看全圖。`--quest 1～7` 是開發預覽，分別啟用並追蹤首堂中文課、ATM、筆記本、英文免修、中文課加簽、補卡及報修；遊戲內仍使用手機，數字鍵無作用。`--phone` 可選 `home/tasks/achievements/chat/browser/form/notifications/email/enrollment/compose/mail_inbox`，與 `--inventory` 擇一。免修及購物的 `--preview` 可選 `parcel/documents/accepted/shopping`；課程可選 `after-class/mail-pending/mail-replied/application-pending/enrollment-approved/enrolled`，分別建立下課、待回信、已回信、正式申請待審、審核通過待確認及已確認入課表的進度。不指定就從新遊戲開始。`--scene` 可用場景沿用上述範例，省略時從禮齋 103 房左下角 2 床書桌前開始；測校園座標時請明確加上 `--scene campus`。
 
 補卡開發預覽使用 `--quest 6`，`--preview` 可選 `card-lost/card-reported/card-paid/card-ready/card-replaced`，分別代表遺失、已掛失、已繳費待製卡、可領卡及已領新卡。`--phone` 另可選 `card_system/card_report/wait`。`--card-loss-in N` 指定 N 分鐘遊戲時間後遺失，0 為立即發現；`--no-card-loss` 停用自動遺失。指定場景、座標、任務或介面的開發預覽預設不安排隨機遺失，除非明確提供 `--card-loss-in`；一般 `python main.py` 新遊戲則自動安排。
 

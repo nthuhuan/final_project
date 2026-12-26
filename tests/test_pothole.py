@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
 
 import pygame
 
-from nthu_quest import game
+from nthu_quest import audio, game, hud
 from nthu_quest.campus_renderer import CampusRenderer
 from nthu_quest.campus_weather import CampusPlane, WindGust
 from nthu_quest.map_manager import CampusMap
@@ -132,35 +132,88 @@ class PotholeSpillTests(unittest.TestCase):
                          pygame.image.tobytes(pygame.transform.flip(right, True, False), "RGBA"))
 
 
-class PotholeGameTests(unittest.TestCase):
-    def test_spill_locks_the_keys_then_lets_the_player_ride_on(self):
+class ScooterCrashGameTests(unittest.TestCase):
+    FRAME = .016
+
+    def setUp(self):
         pygame.init()
         self.addCleanup(pygame.init)
-        campus = campus_map()
-        rental = Oloo(campus)
-        roads = rental.roads
-        start = next(p for edge in roads.network.edges if edge.kind == "road_mid" for p in edge.points[::40]
-                     if roads.on_asphalt(p) and all(roads.on_asphalt(p + (x, 0)) and roads.can_move(p, p + (x, 0), 1)
-                                                    for x in range(0, 60, 5)))
-        progress, spills, art = Progress(), [], []
-        keys = defaultdict(bool)
+        self.campus = campus_map()
+        self.rental = Oloo(self.campus)
+        roads = self.rental.roads
+        self.start = next(p for edge in roads.network.edges if edge.kind == "road_mid" for p in edge.points[::40]
+                          if roads.on_asphalt(p) and all(roads.on_asphalt(p + (x, 0)) and roads.can_move(p, p + (x, 0), 1)
+                                                         for x in range(0, 60, 5)))
+        self.progress, self.keys = Progress(), defaultdict(bool)
+        self.wind = WindGust(Random(1))
+        self.wind.wait = 1e9
+        self.frame, self.sounds = 0, []  # (seconds, name) of every effect
+        self.ride_left = 1e9  # No pothole unless a test asks for one.
+
+    def press(self, code):
+        return [pygame.event.Event(kind, key=code) for kind in (pygame.KEYDOWN, pygame.KEYUP)]
+
+    def heard(self, name):
+        return [at for at, sound in self.sounds if sound == name]
+
+    def play(self, script):
+        """Run the real loop; every yield of the script is one frame and hands over its events."""
+        self.spill = self.art = None
 
         def make_spill(oloo):
-            spills.append(PotholeSpill(oloo, Random(3)))
-            spills[-1].left = 12
-            return spills[-1]
+            self.spill = PotholeSpill(oloo, Random(3))
+            self.spill.left = self.ride_left
+            return self.spill
 
         def make_art():
-            art.append(PlayerArt())
-            return art[-1]
+            self.art = PlayerArt()
+            return self.art
 
-        def press(code):
-            return [pygame.event.Event(kind, key=code) for kind in (pygame.KEYDOWN, pygame.KEYUP)]
+        def events():
+            yield from script
+            yield [pygame.event.Event(pygame.QUIT)]
 
-        rental.mode = "riding"
+        frames = events()
 
-        def frames():
-            spill = spills[0]
+        def next_events():
+            self.frame += 1
+            return next(frames)
+
+        def sound(name):
+            self.sounds.append((self.frame * self.FRAME, name))
+
+        with patch.object(game, "CampusMap", return_value=self.campus), \
+             patch.object(game, "Progress", return_value=self.progress), \
+             patch.object(game, "INDOOR_SCENES", ()), \
+             patch.object(game, "InteriorMap", return_value=interior_map()), \
+             patch.object(game, "Oloo", return_value=self.rental), \
+             patch.object(game, "PotholeSpill", side_effect=make_spill), \
+             patch.object(game, "PlayerArt", side_effect=make_art), \
+             patch.object(game, "WindGust", return_value=self.wind), \
+             patch.object(game, "CampusPlane", return_value=CampusPlane(Random(1))), \
+             patch.object(game, "start_background_music", return_value=False), \
+             patch.object(game, "play_sfx", side_effect=sound), \
+             patch.object(hud, "play_sfx", side_effect=sound), \
+             patch.object(pygame.time, "Clock") as clock, \
+             patch.object(pygame.event, "get", side_effect=next_events), \
+             patch.object(pygame.key, "get_pressed", return_value=self.keys), \
+             patch.object(pygame.key, "get_focused", return_value=True):
+            clock.return_value.tick.return_value = self.FRAME * 1000
+            game.main(["--scene", "campus", "--at", str(self.start.x), str(self.start.y), "--no-card-loss"])
+
+    def assert_badge_waits_for_the_crash(self):
+        crash, = self.heard("scooter_fall")
+        chimes = self.heard("achievement")
+        self.assertTrue(chimes)
+        self.assertGreaterEqual(min(chimes) - crash, game.CRASH_SECONDS)
+        self.assertLess(min(chimes) - crash, game.CRASH_SECONDS + .1)
+
+    def test_spill_locks_the_keys_then_lets_the_player_ride_on(self):
+        rental, keys = self.rental, self.keys
+        rental.mode, self.ride_left = "riding", 12
+
+        def script():
+            spill = self.spill
             keys[pygame.K_d] = True
             for _ in range(60):
                 yield []
@@ -168,42 +221,77 @@ class PotholeGameTests(unittest.TestCase):
                     break
             self.assertTrue(spill.active)
             self.assertFalse(rental.riding)
-            self.assertIn("pothole", progress.achievements)
-            with patch.object(art[0], "render", wraps=art[0].render) as render:
+            self.assertIn("pothole", self.progress.achievements)
+            self.assertEqual(len(self.heard("scooter_fall")), 1)
+            with patch.object(self.art, "render", wraps=self.art.render) as render:
                 # Neither remounting nor a sidestep works while sitting down.
-                yield press(pygame.K_f) + press(pygame.K_SPACE)
+                yield self.press(pygame.K_f) + self.press(pygame.K_SPACE)
                 self.assertTrue(render.call_args.kwargs["sliding"])
             self.assertFalse(rental.riding)
-            self.assertEqual(progress.sidesteps, 0)
+            self.assertEqual(self.progress.sidesteps, 0)
             keys.clear()
             for _ in range(80):
                 yield []
             self.assertFalse(spill.active)
             self.assertTrue(rental.fallen)
-            yield press(pygame.K_f)
+            # The scooter toppling after the throw belongs to the same crash.
+            self.assert_badge_waits_for_the_crash()
+            yield self.press(pygame.K_f)
             self.assertTrue(rental.riding)
-            yield [pygame.event.Event(pygame.QUIT)]
 
-        events = frames()
-        wind = WindGust(Random(1))
-        wind.wait = 1e9
-        with patch.object(game, "CampusMap", return_value=campus), \
-             patch.object(game, "Progress", return_value=progress), \
-             patch.object(game, "INDOOR_SCENES", ()), \
-             patch.object(game, "InteriorMap", return_value=interior_map()), \
-             patch.object(game, "Oloo", return_value=rental), \
-             patch.object(game, "PotholeSpill", side_effect=make_spill), \
-             patch.object(game, "PlayerArt", side_effect=make_art), \
-             patch.object(game, "WindGust", return_value=wind), \
-             patch.object(game, "CampusPlane", return_value=CampusPlane(Random(1))), \
-             patch.object(game, "start_background_music", return_value=False), \
-             patch.object(game, "play_sfx"), \
-             patch.object(pygame.time, "Clock") as clock, \
-             patch.object(pygame.event, "get", side_effect=lambda: next(events)), \
-             patch.object(pygame.key, "get_pressed", return_value=keys), \
-             patch.object(pygame.key, "get_focused", return_value=True):
-            clock.return_value.tick.return_value = 16
-            game.main(["--scene", "campus", "--at", str(start.x), str(start.y), "--no-card-loss"])
+        self.play(script())
+
+    def test_jumping_off_at_speed_crashes_as_the_scooter_topples(self):
+        rental = self.rental
+        rental.mode = "riding"
+
+        def script():
+            self.keys[pygame.K_d] = True
+            for _ in range(40):
+                yield []
+            self.assertTrue(rental.falls_at(rental.velocity.length()))
+            self.keys.clear()
+            yield self.press(pygame.K_f)
+            for _ in range(60):
+                self.assertEqual(len(self.heard("scooter_fall")), int(bool(rental.fallen)))
+                yield []
+            self.assertTrue(rental.fallen)
+
+        self.play(script())
+        self.assertEqual(len(self.heard("scooter_fall")), 1)
+
+    def blow_over(self, distance):
+        """A crosswind gust against a scooter parked this far from the player."""
+        rental = self.rental
+
+        def script():
+            yield []
+            rental.facing = "right"
+            rental._park_at(Player(self.start), self.start + (distance, 0), "ground")
+            yield []
+            self.wind.direction.update(0, 1)
+            self.wind.remaining = self.wind.duration = 3
+            for _ in range(80):
+                yield []
+            self.assertTrue(rental.fallen)
+
+        self.play(script())
+        self.assertIn("strong_wind", self.progress.achievements)
+
+    def test_a_gust_crashes_the_scooter_before_its_own_badge_chimes(self):
+        self.blow_over(12)
+        self.assert_badge_waits_for_the_crash()
+
+    def test_a_scooter_blown_over_out_of_earshot_is_silent(self):
+        self.blow_over(game.CRASH_HEARING + 5)
+        self.assertEqual(self.heard("scooter_fall"), [])
+        self.assertTrue(self.heard("achievement"))
+
+    def test_badges_wait_as_long_as_the_crash_lasts(self):
+        sound = pygame.mixer.Sound(str(audio.AUDIO_DIR / "scooter_fall.wav"))
+        self.assertAlmostEqual(sound.get_length(), game.CRASH_SECONDS, delta=.01)
+        # The rider is still sitting on the road when it ends.
+        self.assertLess(game.CRASH_SECONDS, PotholeSpill.SECONDS)
 
 
 if __name__ == "__main__":

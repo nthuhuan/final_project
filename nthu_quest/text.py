@@ -7,9 +7,10 @@ from .ui_common import PAPER, cjk_font_path
 from .strings import label as display_name
 
 
-_WRAP_TOKEN_RE = re.compile(r"[A-Za-z0-9]+(?:[._@:/-][A-Za-z0-9]+)*|[ \t]+|.")
-_NO_LINE_START = set("，。！？、；：」』）】》.,!?;:）…·")
-_NO_LINE_END = set("「『（【《(")
+# A word keeps its opening quote or bracket, its apostrophe and amounts like NT$1,000 together.
+_WRAP_TOKEN_RE = re.compile(r"[\"(\[]*[A-Za-z0-9]+(?:[._@:/'$-][A-Za-z0-9]+|,\d{3})*|[ \t]+|.")
+_NO_LINE_START = set("，。！？、；：」』）】》.,!?;:）…·)]\"")
+_NO_LINE_END = set("「『（【《([")
 
 
 class Type:
@@ -65,6 +66,19 @@ class Type:
 
     def wrap(self, text, width, size=18):
         return list(self._cached_layout("wrap", display_name(text), width, size, self._wrap))
+
+    def shrink(self, text, width, size, smallest):
+        """The largest size down to `smallest` at which the text fits; `fit` cuts what is still too long."""
+        text = display_name(text)
+        while size > smallest and self.font(size).size(text)[0] > width:
+            size -= 1
+        return size
+
+    def shrink_lines(self, text, width, height, size, smallest):
+        """The largest size down to `smallest` at which every line of the wrapped text fits the height."""
+        while size > smallest and len(self.wrap(text, width, size))*self.line_height(size) > height:
+            size -= 1
+        return size
 
     def _fit(self, text, width, size):
         font = self.font(size)

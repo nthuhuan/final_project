@@ -1,5 +1,5 @@
 """Short scenes that play instead of the game: waking up in room 103, and going back to bed."""
-from .strings import label, tr
+from .strings import label, pace, tr
 from collections.abc import Callable
 from dataclasses import dataclass
 import functools
@@ -15,7 +15,7 @@ from .portraits import portrait_image
 from .progress import TASK_IDS
 from .ui_common import cjk_font_path
 
-CHARS_PER_SECOND = 20
+CHARS_PER_SECOND = 20*pace()
 READING_SECONDS = 1.6  # A line stays at least this long after its last character.
 
 
@@ -141,8 +141,10 @@ class Cutscene:
             if line.kind == "thought":
                 spoken = min(len(line.text), int(max(0, self.time-line.start)*CHARS_PER_SECOND))
                 if spoken > self._spoken:
+                    # As in the game's conversations, quick letters do not get a note each.
+                    due = spoken//round(pace()) > self._spoken//round(pace())
                     self._spoken = spoken
-                    if line.text[spoken-1].isalnum():
+                    if due and line.text[spoken-1].isalnum():
                         play_sfx(f"voice_{2+ord(line.text[spoken-1]) % 2}")
         first, last = beat.music
         duck_music(first+(last-first)*min(1, self.time/beat.length))

@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".deps"))
+sys.modules.setdefault("numpy", None)  # As in main.py: the maps load three times as fast.
 
 from nthu_quest.interior import InteriorMap  # noqa: E402
 from nthu_quest.map_assets import indoor_map_path  # noqa: E402

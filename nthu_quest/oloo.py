@@ -8,8 +8,8 @@ from random import Random
 import pygame
 
 from .map_manager import BRIDGE_PATH
-from .oloo_art import FACINGS, facing_axis
 from .player import Player
+from .player_art import FACINGS, facing_axis, turned_facing
 from .road_assist import RoadAssist, turn
 from .settings import DEFAULT_OLOO_OFF_ROAD_DECEL_SECONDS, OlooMotion
 
@@ -196,11 +196,7 @@ class Oloo:
             self.navigation_target = ("campus", nearest.start.lerp(nearest.end, .5), tr('oloo.self_navigation_target_02'))
 
     def face_movement(self, movement):
-        x, y = movement
-        # Following a road that runs between two of the eight views would
-        # otherwise flicker between them.
-        if (x or y) and abs(turn(facing_axis(self.facing), pygame.Vector2(x, y))) > 30:
-            self.facing = FACINGS[round(math.atan2(y, x) * 4 / math.pi) % 8]
+        self.facing = turned_facing(self.facing, movement)
 
     @property
     def riding(self):

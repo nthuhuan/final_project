@@ -1,5 +1,5 @@
 """Clean vector-based campus schematic map with buildings, road network, and live route."""
-from .strings import tr, label as display_name
+from .strings import map_label, tr
 import math
 import pygame
 
@@ -260,7 +260,7 @@ class CampusSchematicMap:
             is_key = name in self._key_building_names
             return (0 if is_key else 2 if name in MINOR_BUILDINGS else 1, priority_index.get(name, 999), -lm.bounds.w * lm.bounds.h, name)
 
-        placed = []
+        placed, self.labelled = [], []
         label_clip = base.get_rect().inflate(-8, -8)
         rows = getattr(self.campus, "oloo_lines", ())
         for start, end in rows:
@@ -273,7 +273,7 @@ class CampusSchematicMap:
             if not name or name.lower().startswith("unknown") or name.startswith(("path", "rect", "polygon")):
                 continue
             is_key = name in self._key_building_names
-            text = display_name(SHORT_LABELS.get(name, name))
+            text = map_label(name, SHORT_LABELS.get(name, name))
             font = key_font if is_key else normal_font
             center = self._project_point(lm.bounds.center)
             if not label_clip.collidepoint(center):
@@ -293,6 +293,7 @@ class CampusSchematicMap:
             if any(pill.inflate(4, 3).colliderect(other) for other in placed):
                 continue
             placed.append(pill)
+            self.labelled.append(name)
             if is_key:
                 pygame.draw.rect(base, "#1d3d33", pill, border_radius=4)
                 pygame.draw.rect(base, "#8cc4a6", pill, 1, border_radius=4)

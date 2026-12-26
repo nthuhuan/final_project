@@ -1,5 +1,5 @@
 """Keyboard-operated, persistent in-game apps; no network access is needed."""
-from .strings import tr, label as display_name
+from .strings import tr, listed, label as display_name
 from dataclasses import dataclass, field, replace
 from .course import COURSE_ID, COURSE_NAME, TEACHER, MAIL_FIELDS, MailDraft
 from .achievements import ACHIEVEMENTS
@@ -336,7 +336,7 @@ class Phone(FormFocus):
         self.progress.advance(minutes)
         new_notes = self.progress.notifications[before:]
         if new_notes:
-            titles = "、".join(n.title for n in new_notes)
+            titles = listed(n.title for n in new_notes)
             self.wait_feedback = tr('phone.self_wait_feedback_01', label=(label), time_label=(self.progress.time_label), value=(len(new_notes)), titles=(titles))
         else:
             self.wait_feedback = tr('phone.self_wait_feedback_02', label=(label), time_label=(self.progress.time_label))

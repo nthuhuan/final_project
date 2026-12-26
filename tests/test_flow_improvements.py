@@ -14,10 +14,13 @@ import pygame
 from nthu_quest import game
 from nthu_quest.course import CLASS_SCENE, GOOD_MAIL, LECTURE, MailDraft
 from nthu_quest.dorm import ROOM_SCENE
+from nthu_quest.hud import HUD
 from nthu_quest.phone import Phone
 from nthu_quest.player_art import PlayerArt
 from nthu_quest.progress import Progress, Status
 from nthu_quest.savegame import load_game, save_game
+from nthu_quest.settings import load_text_scale, load_ui_scale
+from nthu_quest.text import Type
 
 from test_savegame import _StubScenes
 
@@ -101,6 +104,47 @@ class EndingTests(unittest.TestCase):
         self.assertIn(f"（{p.clock_label(p.completed_at['repair'])}）", record)
         spent = 1010 - (p.cash + p.bank + p.transit)
         self.assertIn(f"共花費 {spent} 元", record)
+
+    def test_the_whole_life_record_is_visible_at_the_desk_and_in_the_ending(self):
+        pygame.init()
+        hidden, paragraph = {}, Type.paragraph
+
+        def watched(self, screen, text, *args, **kwargs):
+            result = paragraph(self, screen, text, *args, **kwargs)
+            hidden[text] = result[1]
+            return result
+
+        for size in ((1200, 820), (1680, 952), (1680, 1148), (1920, 1040)):
+            for view in ("desk", "ending"):
+                with self.subTest(size=size, view=view), patch.object(Type, "paragraph", watched):
+                    p = Progress()
+                    game.preview_progress(p, "ending")
+                    ui = HUD(p)
+                    ui.set_ui_scale(load_ui_scale())
+                    ui.set_text_scale(load_text_scale())
+                    if view == "desk":
+                        ui.present("我的校園生活紀錄", p.life_record(), [("收好紀錄", lambda: None)])
+                    else:
+                        self.assertTrue(p.finish())
+                    ui.draw(pygame.Surface(size), "禮齋103", None, pygame.Vector2(), None)
+                    self.assertEqual(hidden[p.life_record()], 0)
+
+    def test_a_dialog_keeps_its_size_while_the_text_fits(self):
+        pygame.init()
+        ui = HUD(Progress())
+        sizes, paragraph = [], Type.paragraph
+
+        def watched(self, screen, text, rect, size=18, *args, **kwargs):
+            sizes.append((rect.w, size))
+            return paragraph(self, screen, text, rect, size, *args, **kwargs)
+
+        with patch.object(Type, "paragraph", watched):
+            for lines in (3, 40):
+                ui.present("標題", "\n".join(["很長的一行"]*lines))
+                ui.draw_dialog(pygame.Surface((1200, 820)))
+        self.assertEqual(sizes[0], (512, 19))
+        self.assertGreater(sizes[1][0], 512)
+        self.assertLess(sizes[1][1], 19)
 
     def test_main_restarts_with_new_game_flag_when_ending_asks(self):
         calls = []

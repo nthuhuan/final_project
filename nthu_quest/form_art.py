@@ -124,7 +124,8 @@ def draw_form(screen, content, t, view, index, hovered, pulse):
         room = card.w-tag.get_width()-54
         _tick(screen, (card.right-tag.get_width()-24, card.centery), DONE)
         for i, line in enumerate(form.card):
-            t.draw(screen, t.fit(line, room, 13), (card.x+12, card.y+6+i*21), 13, INK)
+            size = t.shrink(line, room, 13, 11)
+            t.draw(screen, t.fit(line, room, size), (card.x+12, card.y+6+i*21), size, INK)
         y += card_h
     if form.banner:
         middle = content.x+width//2, y+34

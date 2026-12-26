@@ -5,15 +5,7 @@ import math
 import pygame
 
 from .art_types import ART_SCALE, Prop
-from .player_art import character_frame
-
-
-# Clockwise from east in 45 degree steps, matching screen Y growing downwards.
-FACINGS = ("right", "down_right", "down", "down_left", "left", "up_left", "up", "up_right")
-
-
-def facing_axis(facing):
-    return pygame.Vector2(1, 0).rotate(45 * FACINGS.index(facing))
+from .player_art import character_frame, facing_axis
 
 
 INK = "#192535"
@@ -331,13 +323,13 @@ PUSH_FOOT_Y = 26
 _PUSH_POSES = {
     #              wheels      shoulder   elbow      grip
     "up":         ((13, 0),   (5, -10),  (8, -12),  (7, -16)),
-    "up_right":   ((10, 5),   (2, -10),  (6, -8),   (10, -10)),
+    "up_right":   ((12, 5),   (5, -11),  (7, -8),   (11, -10)),
     "right":      ((1, 6),    (1, -10),  (3, -8),   (5, -11)),
-    "down_right": ((-9, 6),   (0, -10),  (-3, -8),  (-1, -9)),
+    "down_right": ((-13, 6),  (-3, -11), (-5, -8),  (-3, -8)),
     "down":       ((-13, 0),  (-5, -10), (-8, -11), (-7, -13)),
-    "down_left":  ((-11, -1), (-4, -10), (-8, -10), (-11, -13)),
+    "down_left":  ((-13, -1), (-5, -10), (-8, -9),  (-11, -12)),
     "left":       ((-5, -3),  (-4, -10), (-8, -10), (-10, -14)),
-    "up_left":    ((11, -2),  (4, -10),  (8, -12),  (10, -17)),
+    "up_left":    ((16, -1),  (6, -10),  (8, -8),   (9, -12)),
 }
 
 
@@ -349,7 +341,7 @@ def _far_side_scooter():
 
 def pushing_sprite(walker, facing, *, tucked=False):
     """Draw the scooter on the walker's own right, including the far side."""
-    image = pygame.Surface((50, 32), pygame.SRCALPHA)
+    image = pygame.Surface((60, 32), pygame.SRCALPHA)
     feet = pygame.Vector2(image.get_width() // 2, PUSH_FOOT_Y)
     wheels, *joints = _PUSH_POSES[facing]
     scooter = _far_side_scooter() if facing == "left" else parked_sprite(facing)
@@ -366,13 +358,16 @@ def pushing_sprite(walker, facing, *, tucked=False):
     if not behind:
         image.blit(walker, body)
     image.blit(scooter, scooter.get_rect(midbottom=feet + wheels))
+    if behind and facing != "left":
+        # Only the side view hides the far arm behind the body.
+        image.blit(walker, body)
     arm = [feet + joint for joint in joints]
     grip = arm[-1]
     pygame.draw.lines(image, _INKS["#"], False, arm, 4)
     pygame.draw.lines(image, _INKS["p"], False, arm, 2)
     pygame.draw.rect(image, _INKS["s"], (grip[0]-1, grip[1]-1, 3, 3))
     pygame.draw.rect(image, _INKS["S"], (grip[0], grip[1]-1, 2, 1))
-    if behind:
+    if behind and facing == "left":
         image.blit(walker, body)
     return image
 
